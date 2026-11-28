@@ -18,7 +18,8 @@ data class LookalikeWarning(val kind: LookalikeKind, val shown: String, val bran
  */
 object Lookalike {
     private const val PUNYCODE_PREFIX = "xn--"
-    private const val MIN_NAME_FOR_TYPO = 5
+    /** Shorter brands are one letter away from ordinary words ("baixa" and "caixa", "apply" and "apple"). */
+    private const val MIN_BRAND_FOR_TYPO = 6
     private const val MIN_BRAND_IN_WORDS = 5
 
     private val BRANDS = setOf(
@@ -26,6 +27,12 @@ object Lookalike {
         "whatsapp", "linkedin", "twitter", "youtube", "outlook", "github", "dropbox", "spotify",
         "binance", "coinbase", "revolut", "santander", "millenniumbcp", "novobanco", "mbway", "caixa",
     )
+
+    /** Labels used before a country code, as in "example.com.pt" or "example.co.uk". */
+    private val SECOND_LEVEL = setOf("com", "co", "net", "org", "gov", "edu")
+
+    /** Endings that make "brand.ending" read like the brand's own address. */
+    private val FAMILIAR_ENDINGS = setOf("com", "net", "org", "pt")
 
     /** Characters often used in place of letters: 0 for o, 1 for l, and so on. */
     private val SUBSTITUTES = mapOf('0' to 'o', '1' to 'l', '3' to 'e', '5' to 's', '4' to 'a')
@@ -55,18 +62,27 @@ object Lookalike {
         .toSet()
 
     private fun brandWarning(domain: String, labels: List<String>): LookalikeWarning? {
-        val name = labels[labels.size - 2]
+        val twoPartEnding = labels.size >= 3 && labels.last().length == 2 && labels[labels.size - 2] in SECOND_LEVEL
+        val nameIndex = labels.size - if (twoPartEnding) 3 else 2
+        val name = labels[nameIndex]
         if (name in BRANDS) return null
-        val brand = similarBrand(name) ?: return null
+        val brand = similarBrand(name) ?: brandAsSubdomain(labels.take(nameIndex)) ?: return null
         return LookalikeWarning(LookalikeKind.SIMILAR_TO_BRAND, domain, brand)
     }
 
+    /** "paypal.com.evil.net": the start reads like a brand's address, but the domain is another one. */
+    private fun brandAsSubdomain(subdomains: List<String>): String? = subdomains.zipWithNext()
+        .firstOrNull { (label, next) -> next in FAMILIAR_ENDINGS && plainText(label) in BRANDS }
+        ?.let { (label, _) -> plainText(label) }
+
+    /** The name with the usual look-alike characters turned back into letters. */
+    private fun plainText(name: String): String =
+        name.map { SUBSTITUTES[it] ?: it }.joinToString("").replace("rn", "m").replace("vv", "w")
+
     private fun similarBrand(name: String): String? {
-        val plain = name.map { SUBSTITUTES[it] ?: it }.joinToString("").replace("rn", "m").replace("vv", "w")
+        val plain = plainText(name)
         if (plain in BRANDS) return plain
-        if (name.length >= MIN_NAME_FOR_TYPO) {
-            BRANDS.firstOrNull { it.length >= MIN_NAME_FOR_TYPO && oneEditApart(plain, it) }?.let { return it }
-        }
+        BRANDS.firstOrNull { it.length >= MIN_BRAND_FOR_TYPO && oneEditApart(plain, it) }?.let { return it }
         // "paypal-login", "secure-paypal": the brand is one word of a longer name.
         return name.split('-').firstOrNull { it in BRANDS && it.length >= MIN_BRAND_IN_WORDS }
             .takeIf { name.contains('-') }

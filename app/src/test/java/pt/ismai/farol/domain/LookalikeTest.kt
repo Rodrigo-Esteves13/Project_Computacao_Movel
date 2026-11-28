@@ -43,6 +43,28 @@ class LookalikeTest {
         assertNull(Lookalike.detect("appl.com"))
     }
 
+    @Test fun typoBeforeATwoPartEndingIsCaught() {
+        assertEquals("paypal", brandOf("paypa1.com.pt"))
+        assertEquals("google", brandOf("www.g00gle.co.uk"))
+        assertNull(Lookalike.detect("www.google.com.br"))
+    }
+
+    @Test fun brandAddressUsedAsASubdomainIsCaught() {
+        assertEquals("paypal", brandOf("paypal.com.evil.net"))
+        assertEquals("caixa", brandOf("www.caixa.pt.example.org"))
+        assertEquals("paypal", brandOf("paypa1.com.evil.net"))
+    }
+
+    @Test fun brandAloneAsASubdomainIsNotFlagged() {
+        assertNull(Lookalike.detect("amazon.example.com"))
+        assertNull(Lookalike.detect("docs.github.example.org"))
+    }
+
+    @Test fun ordinaryWordsNearAShortBrandAreNotFlagged() {
+        assertNull(Lookalike.detect("baixa.pt"))
+        assertNull(Lookalike.detect("apply.com"))
+    }
+
     @Test fun mixedAlphabetsAreCaught() {
         // "a" in Cyrillic inside a Latin word
         val domain = IDN.toASCII("pаypal.com")

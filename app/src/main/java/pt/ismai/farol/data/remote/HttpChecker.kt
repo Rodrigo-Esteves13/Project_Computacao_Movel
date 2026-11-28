@@ -54,9 +54,10 @@ fun describeError(error: Throwable): String {
 /**
  * An HTTPS request to the site: yields the certificate (handshake) and headers.
  *
- * Every connection goes through [GuardedDns], so a site that points at a private address is
- * refused with [BlockedAddressException]. Redirects are followed here, not by OkHttp: at most
- * [MAX_REDIRECTS] hops, HTTPS only, and each hop is resolved (and guarded) again.
+ * A site that points at a private address is refused with [BlockedAddressException]: host names are
+ * checked by [GuardedDns] and literal IP addresses, which skip DNS, by [AddressGuard] before the
+ * request. Redirects are followed here, not by OkHttp: at most [MAX_REDIRECTS] hops, HTTPS only,
+ * and each hop is guarded again.
  */
 class HttpChecker(client: OkHttpClient) {
     private val client = client.newBuilder()
@@ -88,6 +89,7 @@ class HttpChecker(client: OkHttpClient) {
         var url = start
         var hops = 0
         while (true) {
+            if (AddressGuard.isBlockedLiteral(url.host)) throw BlockedAddressException(url.host)
             val response = client.newCall(Request.Builder().url(url).get().build()).await()
             val next = response.header("Location")?.let { response.request.url.resolve(it) }
             if (response.code !in REDIRECT_CODES || next == null) return Fetched(response, false)

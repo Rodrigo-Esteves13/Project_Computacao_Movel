@@ -155,6 +155,17 @@ class ScoreCalculatorTest {
     }
 
     @Test
+    fun manyOpenPortsWithoutCveDoNotCapTheScore() {
+        val list = listOf(
+            full(CheckId.CERTIFICATE, 85),
+            ExposureEvaluator.evaluate(listOf(21, 22, 23, 25, 3306), emptyList()),
+        )
+        // 85 / 100 = 85: lower because of the lost points, but not held at 60
+        assertEquals(85, ScoreCalculator.calculate(list))
+        assertNull(ScoreCalculator.cap(list))
+    }
+
+    @Test
     fun ipWithExposureOnly() {
         val list = listOf(
             ExposureEvaluator.evaluate(listOf(53, 443), emptyList()),

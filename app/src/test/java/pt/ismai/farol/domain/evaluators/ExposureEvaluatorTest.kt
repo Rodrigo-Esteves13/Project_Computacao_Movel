@@ -33,9 +33,10 @@ class ExposureEvaluatorTest {
     }
 
     @Test
-    fun minimumZero() {
-        verify(listOf(21, 22, 23, 25, 110), emptyList(), 0, CheckState.FAIL)
-        verify(listOf(21, 22, 23, 25, 110, 3306, 5432), emptyList(), 0, CheckState.FAIL)
+    fun portsAloneStopAtZeroAndStayAWarning() {
+        // FAIL means a known flaw (it caps the score and the screen says CVE), so open ports never give it.
+        verify(listOf(21, 22, 23, 25, 110), emptyList(), 0, CheckState.WARNING)
+        verify(listOf(21, 22, 23, 25, 110, 3306, 5432), emptyList(), 0, CheckState.WARNING)
     }
 
     @Test

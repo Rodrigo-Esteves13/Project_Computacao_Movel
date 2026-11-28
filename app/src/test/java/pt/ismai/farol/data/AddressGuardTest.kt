@@ -34,5 +34,6 @@ class AddressGuardTest {
     @Test fun textThatIsNotAnIp_isNotTreatedAsBlocked() {
         assertFalse(blocked(""))
         assertFalse(blocked("example.com"))
+        assertFalse(blocked("cafe.de")) // only hex letters and dots, still a host name
     }
 }

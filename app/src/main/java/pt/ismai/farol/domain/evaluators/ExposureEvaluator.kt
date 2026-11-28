@@ -8,7 +8,8 @@ import pt.ismai.farol.domain.model.Check
 
 /**
  * Weight 15. Empty ports/cves = "no known ports" (InternetDB 404) -> 15 points.
- * -3 for each port beyond 80/443 (min. 0); any CVE = 0 FAIL.
+ * -3 for each port beyond 80/443 (min. 0), at most a WARNING; any CVE = 0 FAIL.
+ * FAIL is kept for known flaws because it caps the total score.
  */
 object ExposureEvaluator {
     private const val ID = CheckId.EXPOSURE
@@ -30,7 +31,8 @@ object ExposureEvaluator {
             extra.size == 1 -> "1 open port beyond the website ports"
             else -> "${extra.size} open ports beyond the website ports"
         }
-        return create(stateForPoints(points, WEIGHT), points, summary, portList(openPorts))
+        val state = if (points == WEIGHT) CheckState.OK else CheckState.WARNING
+        return create(state, points, summary, portList(openPorts))
     }
 
     private fun withVulnerabilities(openPorts: List<Int>, vulns: List<String>): Check {

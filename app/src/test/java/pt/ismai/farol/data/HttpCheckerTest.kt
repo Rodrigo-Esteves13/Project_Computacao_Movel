@@ -10,6 +10,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import pt.ismai.farol.data.remote.BlockedAddressException
 import pt.ismai.farol.data.remote.HttpChecker
 
 /** Redirect handling, with an interceptor that plays the site: no network. */
@@ -48,6 +49,16 @@ class HttpCheckerTest {
         val result = checker { 302 to "http://a.com/insecure" }.check("a.com")
         assertEquals(listOf("https://a.com/"), requested)
         assertTrue(result.downgradedToHttp)
+    }
+
+    @Test fun redirectToAPrivateIpAddress_isRefusedBeforeTheRequest() = runTest {
+        for (target in listOf("https://192.168.1.1/", "https://127.0.0.1:8443/admin", "https://[::1]/")) {
+            requested.clear()
+            val site = checker { 302 to target }
+            val error = runCatching { site.check("a.com") }.exceptionOrNull()
+            assertTrue("$target should be refused", error is BlockedAddressException)
+            assertEquals(listOf("https://a.com/"), requested)
+        }
     }
 
     @Test fun redirectLoop_stopsAfterThreeHops() = runTest {

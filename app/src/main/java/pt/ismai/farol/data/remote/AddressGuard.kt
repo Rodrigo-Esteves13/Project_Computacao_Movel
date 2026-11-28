@@ -22,11 +22,16 @@ object AddressGuard {
         else -> true
     }
 
-    /** True for a literal IP text that is private or reserved; false for anything else. */
+    /**
+     * True for a literal IP text that is private or reserved; false for anything else, including host
+     * names made only of hex letters, such as "cafe.de". The rule matches OkHttp's own test for
+     * "this host is already an address, do not ask DNS".
+     */
     fun isBlockedLiteral(ip: String): Boolean {
-        val looksLikeIp = ip.isNotBlank() &&
+        val looksLikeIpv4 = ip.isNotBlank() && ip.all { it.isDigit() || it == '.' }
+        val looksLikeIpv6 = ':' in ip &&
             ip.all { it.isDigit() || it == '.' || it == ':' || it in 'a'..'f' || it in 'A'..'F' }
-        if (!looksLikeIp) return false
+        if (!looksLikeIpv4 && !looksLikeIpv6) return false
         return runCatching { isBlocked(InetAddress.getByName(ip)) }.getOrDefault(true)
     }
 
@@ -63,9 +68,9 @@ object AddressGuard {
 }
 
 /**
- * System DNS that refuses private answers. OkHttp connects to the addresses returned here, so the
- * check also covers every redirect hop and cannot be dodged by a DNS answer that changes between
- * a check and the connection.
+ * System DNS that refuses private answers. OkHttp connects to the addresses returned here, so a
+ * host name cannot be dodged by a DNS answer that changes between a check and the connection.
+ * OkHttp never asks DNS about a literal IP address: [HttpChecker] checks those itself.
  *
  * IPv4-mapped IPv6 answers (::ffff:a.b.c.d) are already returned by Java as plain IPv4 addresses.
  */
