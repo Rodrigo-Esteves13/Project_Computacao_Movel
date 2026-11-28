@@ -20,6 +20,7 @@ import pt.ismai.farol.data.remote.ConfigurableTimeout
 import pt.ismai.farol.data.remote.DnsApi
 import pt.ismai.farol.data.remote.HttpChecker
 import pt.ismai.farol.data.remote.InternetDbApi
+import pt.ismai.farol.data.remote.PtWhoisClient
 import pt.ismai.farol.data.remote.IpifyApi
 import pt.ismai.farol.data.remote.RdapApi
 import pt.ismai.farol.data.remote.VirusTotalApi
@@ -104,6 +105,7 @@ class AppContainer(context: Context) {
                 virusTotal = createApi<VirusTotalApi>(okHttp, VirusTotalApi.BASE_URL),
                 virusTotalKey = BuildConfig.VIRUSTOTAL_API_KEY,
                 texts = texts,
+                ptWhois = PtWhoisClient(timeoutSeconds = { timeout.seconds }),
             ),
             connectivity = Connectivity(appContext),
             texts = texts,

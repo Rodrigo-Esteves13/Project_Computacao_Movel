@@ -15,7 +15,7 @@ object AgeEvaluator {
     private const val EXPLANATION = "Scam sites often use domains registered only a few days or " +
         "weeks ago. An old domain guarantees nothing, but a very recent one calls for caution."
     private const val NO_DATE = "Could not find out when the domain was registered. " +
-        "Some registries (such as many .pt domains) do not publish this information."
+        "Some registries do not publish this information."
 
     /** [daysToExpiry] is informative only: it adds a line to the detail and never changes the points. */
     fun evaluate(daysSinceRegistration: Long?, daysToExpiry: Long? = null): Check {

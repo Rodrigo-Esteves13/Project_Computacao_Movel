@@ -34,6 +34,11 @@ fun authErrorFor(error: Throwable): AuthError = when (error) {
     else -> AuthError.UNKNOWN
 }
 
+/** Firebase deletes an account only shortly (about 5 minutes) after a sign-in; kept under that limit. */
+private const val RECENT_SIGN_IN_MS = 4 * 60 * 1000L
+
+internal fun isRecentSignIn(lastSignInMs: Long, nowMs: Long): Boolean = nowMs - lastSignInMs <= RECENT_SIGN_IN_MS
+
 /**
  * [eraseUserData] removes what is stored under an account; it runs before the account itself is
  * deleted, because after that the security rules no longer let anyone reach the data.
@@ -66,6 +71,9 @@ internal class FirebaseAuthRepository(
 
     override suspend fun deleteAccount(): Result<Unit> = call {
         val user = auth.currentUser ?: return@call
+        // Checked before erasing: otherwise an old session would lose its data and keep the account.
+        val lastSignIn = user.metadata?.lastSignInTimestamp ?: 0L
+        if (!isRecentSignIn(lastSignIn, System.currentTimeMillis())) throw AuthException(AuthError.REQUIRES_RECENT_LOGIN)
         eraseUserData(user.uid)
         user.delete().await()
     }
@@ -77,7 +85,7 @@ internal class FirebaseAuthRepository(
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        Result.failure(AuthException(authErrorFor(e), e))
+        Result.failure(e as? AuthException ?: AuthException(authErrorFor(e), e))
     }
 }
 

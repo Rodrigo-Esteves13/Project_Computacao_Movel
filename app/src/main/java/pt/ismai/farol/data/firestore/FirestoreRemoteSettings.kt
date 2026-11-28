@@ -33,6 +33,7 @@ internal class FirestoreRemoteSettings(
 
     override fun observe(): Flow<SyncedSettings?> = uid.flatMapLatest { id ->
         if (id == null) emptyFlow() else callbackFlow {
+            val snapshots = SettingsSnapshots()
             val registration = document(id).addSnapshotListener { snapshot, error ->
                 when {
                     error != null -> {
@@ -40,9 +41,14 @@ internal class FirestoreRemoteSettings(
                         close()
                     }
                     snapshot == null -> Unit
-                    snapshot.exists() -> trySend(SettingsMapper.fromMap(snapshot.data.orEmpty()))
-                    // "Missing" only counts when the server said so, not when the local cache is still empty.
-                    !snapshot.metadata.isFromCache -> trySend(null)
+                    else -> {
+                        val answer = snapshots.read(snapshot.exists(), snapshot.metadata.isFromCache, snapshot.data.orEmpty())
+                        when (answer) {
+                            is SettingsSnapshots.Answer.Saved -> trySend(answer.settings)
+                            SettingsSnapshots.Answer.NewAccount -> trySend(null)
+                            SettingsSnapshots.Answer.Ignore -> Unit
+                        }
+                    }
                 }
             }
             awaitClose { registration.remove() }

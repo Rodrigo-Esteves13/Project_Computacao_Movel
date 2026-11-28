@@ -32,6 +32,26 @@ class TargetNormalizerTest {
         assertEquals(domain("xn--caf-dma.pt"), TargetNormalizer.parse("https://CAFÉ.pt/menu"))
     }
 
+    /** "name@host" in a link: the browser goes to what comes after the @, so that is what is analyzed. */
+    @Test
+    fun textBeforeAnAtSignIsNeverTakenAsTheHost() {
+        listOf(
+            "https://paypal.com@evil.example/login",
+            "https://paypal.com:443@evil.example/login",
+            "http://user:secret@evil.example:8080",
+            "https://a@paypal.com@evil.example",
+            "paypal.com:443@evil.example",
+        ).forEach { assertEquals(it, domain("evil.example"), TargetNormalizer.parse(it)) }
+    }
+
+    /** An @ after the host (path or query) changes nothing, and a backslash ends the host like a slash. */
+    @Test
+    fun atSignAfterTheHostAndBackslashes() {
+        assertEquals(domain("example.com"), TargetNormalizer.parse("https://example.com/a@evil.example"))
+        assertEquals(domain("example.com"), TargetNormalizer.parse("https://example.com?mail=a@evil.example"))
+        assertEquals(domain("evil.example"), TargetNormalizer.parse("https://evil.example\\@paypal.com"))
+    }
+
     @Test
     fun validIpv4() {
         assertEquals(ip("8.8.8.8"), TargetNormalizer.parse("8.8.8.8"))

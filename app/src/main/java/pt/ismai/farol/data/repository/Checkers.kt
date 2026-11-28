@@ -5,6 +5,8 @@ import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.time.Instant
+import java.time.ZoneOffset
+import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import pt.ismai.farol.data.remote.AddressGuard
@@ -12,6 +14,7 @@ import pt.ismai.farol.data.remote.BlockedAddressException
 import pt.ismai.farol.data.remote.DnsApi
 import pt.ismai.farol.data.remote.HttpChecker
 import pt.ismai.farol.data.remote.InternetDbApi
+import pt.ismai.farol.data.remote.PtWhois
 import pt.ismai.farol.data.remote.IpifyApi
 import pt.ismai.farol.data.remote.RdapApi
 import pt.ismai.farol.data.remote.VirusTotalApi
@@ -43,6 +46,7 @@ private const val MTA_STS_PREFIX = "v=STSv1"
 private const val TLS_RPT_DNS_PREFIX = "_smtp._tls."
 private const val TLS_RPT_PREFIX = "v=TLSRPTv1"
 private const val MAX_MX_SHOWN = 5
+private const val PT_SUFFIX = ".pt"
 
 /** Response body; 429 -> FarolException; other HTTP errors -> null. */
 internal fun <T> Response<T>.bodyOrNull(): T? {
@@ -61,6 +65,7 @@ internal class Checkers(
     /** Empty when the build has no key: the reputation check then reports itself unavailable. */
     private val virusTotalKey: String,
     private val texts: DataTexts,
+    private val ptWhois: PtWhois,
     private val now: () -> Instant = Instant::now,
 ) {
     /** First IPv4 of the domain (null if none). NXDOMAIN -> DOMAIN_NOT_FOUND. */
@@ -118,10 +123,21 @@ internal class Checkers(
 
     /**
      * RDAP only knows the registrable domain: on 404 it goes up one label (up to 2 levels).
+     * .pt has no RDAP service, so those domains are then asked to the .PT registry.
      * Final 404, 429 or no date -> UNAVAILABLE.
      */
     suspend fun age(domain: String): Check {
-        val found = try {
+        val found = ageFromRdap(domain) ?: if (domain.endsWith(PT_SUFFIX)) ageFromPtRegistry(domain) else null
+        return if (found == null) {
+            Checks.unavailable(CheckId.AGE, texts.noRdap)
+        } else {
+            AgeEvaluator.evaluate(found.first, found.second)
+        }
+    }
+
+    /** Days since registration and days to expiry (when published), or null. */
+    private suspend fun ageFromRdap(domain: String): Pair<Long, Long?>? =
+        try {
             hostHierarchy(domain).firstNotNullOfOrNull { host ->
                 rdap.domain(host).bodyOrNull()?.let { body ->
                     daysSinceRegistration(body.events, now())?.let { it to daysUntilExpiry(body.events, now()) }
@@ -130,11 +146,15 @@ internal class Checkers(
         } catch (e: FarolException) {
             null
         }
-        return if (found == null) {
-            Checks.unavailable(CheckId.AGE, texts.noRdap)
-        } else {
-            AgeEvaluator.evaluate(found.first, found.second)
+
+    private suspend fun ageFromPtRegistry(domain: String): Pair<Long, Long?>? = try {
+        val today = now().atZone(ZoneOffset.UTC).toLocalDate()
+        hostHierarchy(domain).firstNotNullOfOrNull { host -> ptWhois.lookup(host) }?.let { registration ->
+            val age = ChronoUnit.DAYS.between(registration.created, today).coerceAtLeast(0)
+            age to registration.expires?.let { ChronoUnit.DAYS.between(today, it) }
         }
+    } catch (e: IOException) {
+        null
     }
 
     /** Owner = RDAP registrant (vcard fn/org); if none, the network name. */

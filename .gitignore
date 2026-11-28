@@ -17,3 +17,6 @@
 keystore.properties
 *.jks
 *.keystore
+
+# Personal study documents stay out of the repository
+docs/

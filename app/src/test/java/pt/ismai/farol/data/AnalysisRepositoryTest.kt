@@ -15,6 +15,9 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import java.time.LocalDate
+import pt.ismai.farol.data.remote.PtRegistration
+import pt.ismai.farol.data.remote.PtWhois
 import pt.ismai.farol.data.remote.DnsApi
 import pt.ismai.farol.data.remote.HttpChecker
 import pt.ismai.farol.data.remote.InternetDbApi
@@ -72,6 +75,14 @@ class AnalysisRepositoryTest {
         var dnsStatus = 0
         var dnsHttpCode = 200
         var dnssec = false
+        var ptRegistration: PtRegistration? = null
+        var ptFails = false
+        val ptAsked = mutableListOf<String>()
+        val ptWhois = PtWhois { domain ->
+            ptAsked += domain
+            if (ptFails) throw java.io.IOException("registry unreachable")
+            ptRegistration
+        }
         var mtaSts = false
         var ipv6 = false
         var caa = false
@@ -138,8 +149,8 @@ class AnalysisRepositoryTest {
         }.build()
         val checkers = Checkers(
             fakes.dns, fakes.internetDbApi, fakes.ipify, fakes.rdap, HttpChecker(okHttp),
-            fakes.virusTotalApi, virusTotalKey, Texts,
-        )
+            fakes.virusTotalApi, virusTotalKey, Texts, fakes.ptWhois,
+        ) { java.time.Instant.parse("2026-01-11T12:00:00Z") }
         val store = InMemoryAnalysisStore()
         val repo = AnalysisRepositoryImpl(checkers, network, Texts, store) { clock[0] }
         return Setup(repo, store, fakes, network, clock)
@@ -264,6 +275,29 @@ class AnalysisRepositoryTest {
         assertTrue(email.detail.contains("MTA-STS: present"))
         assertTrue(email.detail.contains("TLS-RPT: not set."))
         assertEquals(before.score, last.score)
+    }
+
+    @Test fun ptDomainWithoutRdap_getsItsAgeFromTheRegistry() = runTest {
+        val s = setup()
+        s.fakes.ptRegistration = PtRegistration(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 21))
+        val last = s.repo.analyze("example.pt").last()
+        val age = last.completed.first { it.id == CheckId.AGE }
+        assertEquals("Very recent: registered 10 days ago", age.summary)
+        assertTrue(age.detail.contains("expires in 10 days"))
+    }
+
+    @Test fun otherDomainsNeverReachThePtRegistry() = runTest {
+        val s = setup()
+        s.repo.analyze("example.com").last()
+        assertTrue(s.fakes.ptAsked.isEmpty())
+    }
+
+    @Test fun unreachablePtRegistry_leavesOnlyTheAgeUnavailable() = runTest {
+        val s = setup()
+        s.fakes.ptFails = true
+        val last = s.repo.analyze("example.pt").last()
+        assertEquals(CheckState.UNAVAILABLE, last.completed.first { it.id == CheckId.AGE }.state)
+        assertTrue(last.finished)
     }
 
     @Test fun withoutAKey_virusTotalIsNeverCalled() = runTest {

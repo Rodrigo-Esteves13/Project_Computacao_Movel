@@ -8,7 +8,8 @@ import java.util.Locale
 /** Validates and normalizes what the user types (URL, domain or IPv4). */
 object TargetNormalizer {
     private val SCHEMES = listOf("https://", "http://")
-    private val SEPARATORS = charArrayOf('/', '?', '#', ':')
+    /** What ends the authority part of an address; browsers read a backslash as a slash. */
+    private val AUTHORITY_END = charArrayOf('/', '?', '#', '\\')
     private val OCTET = Regex("^(0|[1-9][0-9]{0,2})$")
     private val LABEL = Regex("^[a-z0-9]([a-z0-9-]*[a-z0-9])?$")
     private val TLD_LETTERS = Regex("^[a-z]{2,}$")
@@ -27,13 +28,17 @@ object TargetNormalizer {
         return if (isDomain(ascii)) Target(ascii, TargetType.DOMAIN) else null
     }
 
-    /** trim, lowercase, no scheme, cut at the first '/', '?', '#' or ':' (port). */
+    /**
+     * trim, lowercase, no scheme, only the authority (up to the path, query or fragment), without
+     * "user:password@" and without the port. The order matters: cutting at ':' first would take
+     * "https://paypal.com:443@evil.example" for paypal.com, while a browser opens evil.example.
+     */
     private fun extractHost(input: String): String? {
         var text = input.trim().lowercase(Locale.ROOT)
         SCHEMES.firstOrNull { text.startsWith(it) }?.let { text = text.removePrefix(it) }
-        val cut = text.indexOfAny(SEPARATORS)
-        if (cut >= 0) text = text.substring(0, cut)
-        text = text.removeSuffix(".")
+        val end = text.indexOfAny(AUTHORITY_END)
+        if (end >= 0) text = text.substring(0, end)
+        text = text.substringAfterLast('@').substringBefore(':').removeSuffix(".")
         return text.ifEmpty { null }
     }
 
