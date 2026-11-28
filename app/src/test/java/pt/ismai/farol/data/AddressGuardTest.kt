@@ -26,6 +26,18 @@ class AddressGuardTest {
             .forEach { assertTrue("$it should be blocked", blocked(it)) }
     }
 
+    @Test fun ipv6FormsThatCarryAPrivateAddress_areBlocked() {
+        listOf(
+            "64:ff9b::c0a8:101", "64:ff9b:1::1", "2002:c0a8:101::1", "2001:0:4136:e378::1",
+            "::192.168.1.1", "fec0::1",
+        ).forEach { assertTrue("$it should be blocked", blocked(it)) }
+    }
+
+    @Test fun ipv6FormsThatCarryAPublicAddress_areAllowed() {
+        // Mobile networks that are IPv6 only reach IPv4 sites through 64:ff9b::/96.
+        listOf("64:ff9b::808:808", "2002:808:808::1").forEach { assertFalse("$it should be allowed", blocked(it)) }
+    }
+
     @Test fun publicV6_isAllowed() {
         assertFalse(blocked("2606:4700:4700::1111"))
         assertFalse(blocked("2001:4860:4860::8888"))

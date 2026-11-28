@@ -46,6 +46,7 @@ private const val MTA_STS_PREFIX = "v=STSv1"
 private const val TLS_RPT_DNS_PREFIX = "_smtp._tls."
 private const val TLS_RPT_PREFIX = "v=TLSRPTv1"
 private const val MAX_MX_SHOWN = 5
+private const val MAX_CAUSE_DEPTH = 10
 private const val PT_SUFFIX = ".pt"
 
 /** Response body; 429 -> FarolException; other HTTP errors -> null. */
@@ -68,12 +69,15 @@ internal class Checkers(
     private val ptWhois: PtWhois,
     private val now: () -> Instant = Instant::now,
 ) {
-    /** First IPv4 of the domain (null if none). NXDOMAIN -> DOMAIN_NOT_FOUND. */
-    suspend fun resolveIpv4(domain: String): String? {
-        val response = mapNetworkErrors { dns.resolve(domain, DnsApi.TYPE_A).bodyOrNull() }
+    /** First IPv4 (null if none) and whether the answer was DNSSEC-validated (null if it could not tell). */
+    class Resolution(val ipv4: String?, val dnssec: Boolean?)
+
+    /** The one A query of an analysis. NXDOMAIN -> DOMAIN_NOT_FOUND. */
+    suspend fun resolve(domain: String): Resolution {
+        val response = mapNetworkErrors { dns.resolve(domain, DnsApi.TYPE_A, dnssecOk = true).bodyOrNull() }
             ?: throw FarolException(ErrorType.UNKNOWN)
         if (response.status == DNS_NXDOMAIN) throw FarolException(ErrorType.DOMAIN_NOT_FOUND)
-        return firstIpv4(response)
+        return Resolution(firstIpv4(response), response.takeIf { it.status == DNS_OK }?.authenticated)
     }
 
     /** The device's public IPv4 as seen from the internet. */
@@ -92,8 +96,9 @@ internal class Checkers(
                 Checks.unavailable(CheckId.HEADERS, texts.blockedAddress),
             )
         } catch (e: ConnectException) {
-            return noHttps()
-        } catch (e: UnknownHostException) {
+            // Only a refusal says something about the site. A DNS or network failure propagates
+            // and leaves the two checks unavailable.
+            if (!isRefusal(e)) throw e
             return noHttps()
         }
         val days = daysRemaining(r.expiresAt, now())
@@ -107,6 +112,10 @@ internal class Checkers(
         }
         return listOf(withRedirectNote(cert, domain, r.finalHost), headers)
     }
+
+    private fun isRefusal(error: Throwable): Boolean = generateSequence(error) { it.cause }
+        .take(MAX_CAUSE_DEPTH)
+        .any { it.message?.contains("refused", ignoreCase = true) == true }
 
     /** If the site redirected to another host, records it in the detail (the certificate belongs to that host). */
     private fun withRedirectNote(v: Check, requestedHost: String, finalHost: String?): Check =
@@ -122,7 +131,7 @@ internal class Checkers(
     )
 
     /**
-     * RDAP only knows the registrable domain: on 404 it goes up one label (up to 2 levels).
+     * A registry only knows the registered domain, so that is the one asked (see [registrationHost]).
      * .pt has no RDAP service, so those domains are then asked to the .PT registry.
      * Final 404, 429 or no date -> UNAVAILABLE.
      */
@@ -138,10 +147,8 @@ internal class Checkers(
     /** Days since registration and days to expiry (when published), or null. */
     private suspend fun ageFromRdap(domain: String): Pair<Long, Long?>? =
         try {
-            hostHierarchy(domain).firstNotNullOfOrNull { host ->
-                rdap.domain(host).bodyOrNull()?.let { body ->
-                    daysSinceRegistration(body.events, now())?.let { it to daysUntilExpiry(body.events, now()) }
-                }
+            rdap.domain(registrationHost(domain)).bodyOrNull()?.let { body ->
+                daysSinceRegistration(body.events, now())?.let { it to daysUntilExpiry(body.events, now()) }
             }
         } catch (e: FarolException) {
             null
@@ -149,7 +156,7 @@ internal class Checkers(
 
     private suspend fun ageFromPtRegistry(domain: String): Pair<Long, Long?>? = try {
         val today = now().atZone(ZoneOffset.UTC).toLocalDate()
-        hostHierarchy(domain).firstNotNullOfOrNull { host -> ptWhois.lookup(host) }?.let { registration ->
+        ptWhois.lookup(registrationHost(domain))?.let { registration ->
             val age = ChronoUnit.DAYS.between(registration.created, today).coerceAtLeast(0)
             age to registration.expires?.let { ChronoUnit.DAYS.between(today, it) }
         }
@@ -169,28 +176,40 @@ internal class Checkers(
     }
 
     /**
-     * SPF and DMARC (looked up on the host and its parent domains) + informational MX in the detail.
+     * SPF of the host itself ("www." counts as its parent, the same site), DMARC of the host or else of
+     * the registered domain, plus informational MX in the detail.
      * If any TXT query fails, the result is UNAVAILABLE (no penalty).
      */
     suspend fun email(domain: String): Check = try {
         coroutineScope {
-            val hosts = hostHierarchy(domain)
-            val spf = async { findTxt(hosts, SPF_PREFIX, "") }
-            val dmarc = async { findTxt(hosts, DMARC_PREFIX, DMARC_DNS_PREFIX) }
+            val site = domain.removePrefix("www.").takeIf { '.' in it } ?: domain
+            val spf = async { findTxt(listOf(site), SPF_PREFIX, "") }
+            val dmarcHosts = listOf(domain, registrationHost(domain)).distinct()
+            val dmarc = async { findTxt(dmarcHosts, DMARC_PREFIX, DMARC_DNS_PREFIX) }
             val mx = async { queryMx(domain) }
             val mtaSts = async { hasTxt(MTA_STS_DNS_PREFIX + domain, MTA_STS_PREFIX) }
             val tlsRpt = async { hasTxt(TLS_RPT_DNS_PREFIX + domain, TLS_RPT_PREFIX) }
-            combineEmail(spf.await(), dmarc.await(), mx.await(), EmailExtras.note(mtaSts.await(), tlsRpt.await()))
+            val found = dmarc.await()
+            combineEmail(
+                spf.await(), found, found.host != null && found.host != domain, mx.await(),
+                EmailExtras.note(mtaSts.await(), tlsRpt.await()),
+            )
         }
     } catch (e: FarolException) {
         Checks.unavailable(CheckId.EMAIL, texts.noDns)
     }
 
-    private fun combineEmail(spf: TxtResult, dmarc: TxtResult, mx: List<String>?, extras: String?): Check {
+    private fun combineEmail(
+        spf: TxtResult,
+        dmarc: TxtResult,
+        dmarcInherited: Boolean,
+        mx: List<String>?,
+        extras: String?,
+    ): Check {
         if (spf.value == null && spf.failed || dmarc.value == null && dmarc.failed) {
             return Checks.unavailable(CheckId.EMAIL, texts.noDns)
         }
-        val evaluated = EmailEvaluator.evaluate(spf.value, dmarc.value)
+        val evaluated = EmailEvaluator.evaluate(spf.value, dmarc.value, dmarcInherited)
         val base = if (extras == null) evaluated else evaluated.copy(detail = evaluated.detail + "\n" + extras)
         val note = when {
             mx == null -> return base
@@ -209,7 +228,8 @@ internal class Checkers(
         null
     }
 
-    private class TxtResult(val value: String?, val failed: Boolean)
+    /** [host] is where the record was found. */
+    private class TxtResult(val value: String?, val failed: Boolean, val host: String? = null)
 
     /** First TXT with [prefix] at [namePrefix]+host, walking the hosts in order. */
     private suspend fun findTxt(hosts: List<String>, prefix: String, namePrefix: String): TxtResult {
@@ -220,7 +240,7 @@ internal class Checkers(
                 failed = true
                 continue
             }
-            txtWithPrefix(response, prefix)?.let { return TxtResult(it, false) }
+            txtWithPrefix(response, prefix)?.let { return TxtResult(it, false, host) }
         }
         return TxtResult(null, failed)
     }
@@ -277,22 +297,14 @@ internal class Checkers(
      * DNSSEC (the resolver's "AD" flag), CAA records and IPv6 support, read through dns.google.
      * A signal that cannot be read stays unknown; a rate limit makes the whole check UNAVAILABLE.
      */
-    suspend fun dnsSignals(domain: String): Check = try {
+    suspend fun dnsSignals(domain: String, dnssec: Boolean?): Check = try {
         coroutineScope {
-            val signed = async { signedOrNull(domain) }
             val ipv6 = async { ipv6OrNull(domain) }
             val caa = async { caaOrNull(hostHierarchy(domain)) }
-            DnsSignalsEvaluator.evaluate(signed.await(), caa.await(), ipv6.await())
+            DnsSignalsEvaluator.evaluate(dnssec, caa.await(), ipv6.await())
         }
     } catch (e: FarolException) {
         Checks.unavailable(CheckId.DNS_SIGNALS, texts.noDns)
-    }
-
-    private suspend fun signedOrNull(domain: String): Boolean? = try {
-        dns.resolve(domain, DnsApi.TYPE_A, dnssecOk = true).bodyOrNull()
-            ?.takeIf { it.status == DNS_OK }?.authenticated
-    } catch (e: IOException) {
-        null
     }
 
     private suspend fun ipv6OrNull(domain: String): Boolean? = try {

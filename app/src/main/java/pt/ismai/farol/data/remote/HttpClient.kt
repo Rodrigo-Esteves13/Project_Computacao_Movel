@@ -7,7 +7,7 @@ import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 
 private const val USER_AGENT = "Farol/1.0 (ISMAI academic project)"
-private const val TIMEOUT_DEFAULT_S = 10
+internal const val TIMEOUT_DEFAULT_S = 10
 private const val CALL_LIMIT_S = 60L
 
 /** Timeout (seconds) read by the client on every request; updated from the settings. */

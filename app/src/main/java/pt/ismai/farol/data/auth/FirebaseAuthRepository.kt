@@ -8,6 +8,7 @@ import com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException
 import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.FirebaseAuthWeakPasswordException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -46,7 +47,11 @@ internal fun isRecentSignIn(lastSignInMs: Long, nowMs: Long): Boolean = nowMs - 
 internal class FirebaseAuthRepository(
     private val auth: FirebaseAuth,
     private val eraseUserData: suspend (uid: String) -> Unit,
+    /** Lives as long as the app: a deletion must not stop halfway because a screen closed. */
+    scope: CoroutineScope,
 ) : AuthRepository {
+
+    private val deletion = SingleRun<Result<Unit>>(scope)
 
     override val session: Flow<AuthSession> = callbackFlow {
         val listener = FirebaseAuth.AuthStateListener { firebase ->
@@ -69,13 +74,20 @@ internal class FirebaseAuthRepository(
 
     override fun signOut() = auth.signOut()
 
-    override suspend fun deleteAccount(): Result<Unit> = call {
-        val user = auth.currentUser ?: return@call
-        // Checked before erasing: otherwise an old session would lose its data and keep the account.
-        val lastSignIn = user.metadata?.lastSignInTimestamp ?: 0L
-        if (!isRecentSignIn(lastSignIn, System.currentTimeMillis())) throw AuthException(AuthError.REQUIRES_RECENT_LOGIN)
-        eraseUserData(user.uid)
-        user.delete().await()
+    override suspend fun deleteAccount(): Result<Unit> = deletion.run {
+        call {
+            val user = auth.currentUser ?: return@call
+            // Checked before erasing: otherwise an old session would lose its data and keep the account.
+            val lastSignIn = user.metadata?.lastSignInTimestamp ?: 0L
+            if (!isRecentSignIn(lastSignIn, System.currentTimeMillis())) {
+                throw AuthException(AuthError.REQUIRES_RECENT_LOGIN)
+            }
+            eraseThenDelete(
+                confirmServer = { user.getIdToken(true).await() },
+                erase = { eraseUserData(user.uid) },
+                delete = { user.delete().await() },
+            )
+        }
     }
 
     /** Like runCatching, but cancellation is not a failure and errors are already mapped. */

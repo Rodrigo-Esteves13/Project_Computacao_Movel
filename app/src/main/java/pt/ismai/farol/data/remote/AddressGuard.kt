@@ -61,9 +61,26 @@ object AddressGuard {
         val documentation = first == 0x20 && second == 0x01 &&
             b[2].toInt() == 0x0D && (b[3].toInt() and 0xFF) == 0xB8
         return address.isAnyLocalAddress || address.isLoopbackAddress || address.isLinkLocalAddress ||
-            address.isMulticastAddress ||
+            address.isMulticastAddress || address.isSiteLocalAddress ||
+            blockedTransition(b) ||
             (first and 0xFE) == 0xFC || // unique local fc00::/7
             documentation
+    }
+
+    /**
+     * IPv6 forms that lead to an IPv4 address: the one inside is judged by the IPv4 rules. Teredo,
+     * the local NAT64 prefix and the old "IPv4-compatible" form are refused outright.
+     */
+    private fun blockedTransition(b: ByteArray): Boolean {
+        fun starts(vararg prefix: Int) = prefix.indices.all { (b[it].toInt() and 0xFF) == prefix[it] }
+        fun zeros(from: Int, to: Int) = (from until to).all { b[it].toInt() == 0 }
+        return when {
+            starts(0x00, 0x64, 0xFF, 0x9B) && zeros(4, 12) -> blockedV4(b.copyOfRange(12, 16)) // NAT64
+            starts(0x00, 0x64, 0xFF, 0x9B, 0x00, 0x01) -> true
+            starts(0x20, 0x02) -> blockedV4(b.copyOfRange(2, 6)) // 6to4
+            starts(0x20, 0x01, 0x00, 0x00) -> true // Teredo
+            else -> zeros(0, 12)
+        }
     }
 }
 

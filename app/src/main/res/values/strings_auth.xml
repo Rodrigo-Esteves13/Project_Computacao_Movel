@@ -25,6 +25,7 @@
     <string name="settings_account_email">Signed in as %1$s</string>
     <string name="settings_sign_out">Sign out</string>
     <string name="settings_delete_account">Delete account</string>
+    <string name="settings_deleting">Deleting account…</string>
     <string name="settings_delete_title">Delete your account?</string>
     <string name="settings_delete_text">Your account and everything stored under it will be removed. This cannot be undone.</string>
     <string name="settings_delete_confirm">Delete</string>

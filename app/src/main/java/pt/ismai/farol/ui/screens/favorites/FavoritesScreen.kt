@@ -1,6 +1,5 @@
 package pt.ismai.farol.ui.screens.favorites
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -121,7 +120,7 @@ private fun FavoritesBody(state: FavoritesUiState, onOpen: (String) -> Unit, onR
 
 @Composable
 private fun FavoriteItem(info: FavoriteInfo, onOpen: () -> Unit, onRemove: () -> Unit) {
-    Card(Modifier.fillMaxWidth().clickable(onClick = onOpen)) {
+    Card(onClick = onOpen, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(info.target, style = MaterialTheme.typography.titleMedium)

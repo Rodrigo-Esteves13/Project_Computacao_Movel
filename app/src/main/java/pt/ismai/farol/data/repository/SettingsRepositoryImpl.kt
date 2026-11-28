@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import pt.ismai.farol.data.remote.TIMEOUT_DEFAULT_S
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
@@ -15,7 +16,6 @@ import kotlinx.coroutines.flow.map
 import pt.ismai.farol.domain.SettingsRepository
 import pt.ismai.farol.domain.model.ThemePref
 
-private const val TIMEOUT_DEFAULT_S = 10
 internal const val TIMEOUT_MIN_S = 1
 internal const val TIMEOUT_MAX_S = 120
 

@@ -28,7 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -135,16 +135,21 @@ private fun DailyCheckSection(enabled: Boolean, onChoose: (Boolean) -> Unit) {
 
 @Composable
 private fun AccountSection(email: String, vm: SettingsViewModel) {
-    var confirming by remember { mutableStateOf(false) }
+    var confirming by rememberSaveable { mutableStateOf(false) }
     val error by vm.accountError.collectAsStateWithLifecycle()
+    val deleting by vm.deleting.collectAsStateWithLifecycle()
     SectionTitle(R.string.settings_account)
     Text(stringResource(R.string.settings_account_email, email), style = MaterialTheme.typography.bodyMedium)
     error?.let { Text(stringResource(it.messageRes()), color = MaterialTheme.colorScheme.error) }
-    OutlinedButton(onClick = vm::signOut, modifier = Modifier.fillMaxWidth()) {
+    OutlinedButton(onClick = vm::signOut, enabled = !deleting, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.settings_sign_out))
     }
-    Button(onClick = { vm.dismissAccountError(); confirming = true }, modifier = Modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.settings_delete_account))
+    Button(
+        onClick = { vm.dismissAccountError(); confirming = true },
+        enabled = !deleting,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(stringResource(if (deleting) R.string.settings_deleting else R.string.settings_delete_account))
     }
     if (confirming) {
         AlertDialog(

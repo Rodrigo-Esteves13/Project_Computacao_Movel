@@ -10,6 +10,8 @@ object TargetNormalizer {
     private val SCHEMES = listOf("https://", "http://")
     /** What ends the authority part of an address; browsers read a backslash as a slash. */
     private val AUTHORITY_END = charArrayOf('/', '?', '#', '\\')
+    /** Sharp s, final sigma and the two zero-width joiners. */
+    private val BROWSER_DIFFERENCES = charArrayOf('\u00DF', '\u03C2', '\u200C', '\u200D').toSet()
     private val OCTET = Regex("^(0|[1-9][0-9]{0,2})$")
     private val LABEL = Regex("^[a-z0-9]([a-z0-9-]*[a-z0-9])?$")
     private val TLD_LETTERS = Regex("^[a-z]{2,}$")
@@ -48,13 +50,19 @@ object TargetNormalizer {
             parts.all { OCTET.matches(it) && it.toInt() <= OCTET_MAX }
     }
 
-    /** IDN (e.g. accents) -> punycode. null if Java rejects the name. */
-    private fun toAscii(text: String): String? =
-        try {
+    /**
+     * IDN (e.g. accents) -> punycode. null if Java rejects the name, or if it has a character that
+     * Java's older rules rewrite and browsers keep: analyzing another domain would be worse than
+     * refusing. The "xn--" form of such a name is accepted.
+     */
+    private fun toAscii(text: String): String? {
+        if (text.any { it in BROWSER_DIFFERENCES }) return null
+        return try {
             IDN.toASCII(text).lowercase(Locale.ROOT)
         } catch (e: IllegalArgumentException) {
             null
         }
+    }
 
     private fun isDomain(text: String): Boolean {
         if (text.length > DOMAIN_MAX) return false

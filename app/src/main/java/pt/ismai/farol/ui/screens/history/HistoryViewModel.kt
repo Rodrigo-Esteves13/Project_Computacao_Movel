@@ -15,9 +15,17 @@ import pt.ismai.farol.AppContainer
 import pt.ismai.farol.domain.AnalysisRepository
 import pt.ismai.farol.domain.model.AnalysisSummary
 
+/** How many analyses the history shows before the older ones go to the archive. */
+const val RECENT_ANALYSES = 15
+
 sealed interface HistoryUiState {
     data object Loading : HistoryUiState
-    data class Ready(val items: List<AnalysisSummary>) : HistoryUiState
+
+    /** [items] newest first. Archiving is only how they are shown: nothing is moved or deleted. */
+    data class Ready(val items: List<AnalysisSummary>) : HistoryUiState {
+        val recent: List<AnalysisSummary> get() = items.take(RECENT_ANALYSES)
+        val archived: List<AnalysisSummary> get() = items.drop(RECENT_ANALYSES)
+    }
 }
 
 class HistoryViewModel(private val repository: AnalysisRepository) : ViewModel() {

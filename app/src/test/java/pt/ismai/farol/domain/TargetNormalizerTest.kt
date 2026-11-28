@@ -27,6 +27,14 @@ class TargetNormalizerTest {
     }
 
     @Test
+    fun charactersThatBrowsersReadDifferentlyAreRefused() {
+        // Java would turn "faß.de" into "fass.de"; a browser opens another domain.
+        assertNull(TargetNormalizer.parse("faß.de"))
+        assertNull(TargetNormalizer.parse("pay\u200Dpal.com"))
+        assertNull(TargetNormalizer.parse("pay\u200Cpal.com"))
+    }
+
+    @Test
     fun domainWithAccentsBecomesPunycode() {
         assertEquals(domain("xn--caf-dma.pt"), TargetNormalizer.parse("café.pt"))
         assertEquals(domain("xn--caf-dma.pt"), TargetNormalizer.parse("https://CAFÉ.pt/menu"))

@@ -4,6 +4,7 @@ import android.util.Log
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.QuerySnapshot
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -11,12 +12,14 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
 import pt.ismai.farol.data.repository.AnalysisStore
 import pt.ismai.farol.domain.model.AnalysisResult
 
 private const val TAG = "FirestoreStore"
-private const val USERS = "users"
+internal const val USERS = "users"
 private const val ANALYSES = "analyses"
 private const val FAVORITES = "favorites"
 private const val FIELD_ADDED_AT = "addedAt"
@@ -84,9 +87,6 @@ internal class FirestoreAnalysisStore(
         deleteAll(analysesOf(owner), waitForServer = false)
     }
 
-    /** Nothing to forget: each account reads its own branch, so another sign-in sees other data. */
-    override suspend fun reset() = Unit
-
     override suspend fun setFavorite(target: String, favorite: Boolean) {
         val owner = uid.first() ?: return
         val doc = favoritesOf(owner).document(target)
@@ -119,16 +119,20 @@ internal class FirestoreAnalysisStore(
      * Live view of a query. A listener error (for example right after sign-out) ends the flow
      * after one empty answer instead of crashing the collector.
      */
-    private fun <T> listen(query: Query, transform: (QuerySnapshot) -> List<T>): Flow<List<T>> = callbackFlow {
-        val registration = query.addSnapshotListener { snapshot, error ->
-            if (error != null) {
-                Log.w(TAG, "Listener failed", error)
-                trySend(emptyList())
-                close()
-            } else if (snapshot != null) {
-                trySend(transform(snapshot))
+    private fun <T> listen(query: Query, transform: (QuerySnapshot) -> List<T>): Flow<List<T>> =
+        callbackFlow<QuerySnapshot?> {
+            val registration = query.addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    Log.w(TAG, "Listener failed", error)
+                    trySend(null)
+                    close()
+                } else if (snapshot != null) {
+                    trySend(snapshot)
+                }
             }
+            awaitClose { registration.remove() }
         }
-        awaitClose { registration.remove() }
-    }
+            // Firestore answers on the main thread; reading the stored JSON happens elsewhere.
+            .map { snapshot -> snapshot?.let(transform) ?: emptyList() }
+            .flowOn(Dispatchers.Default)
 }

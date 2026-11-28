@@ -20,6 +20,7 @@ import androidx.work.WorkerParameters
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import pt.ismai.farol.FarolApp
 import pt.ismai.farol.MainActivity
 import pt.ismai.farol.R
@@ -32,6 +33,7 @@ import pt.ismai.farol.domain.model.FavoriteInfo
 private const val WORK_NAME = "favorites-daily-check"
 private const val CHANNEL_ID = "favorite-changes"
 private const val NOTIFICATION_ID = 1
+private const val TIME_BUDGET_MS = 8 * 60 * 1000L
 
 /**
  * Re-checks the favorites of the signed-in account and notifies the user if any changed.
@@ -46,17 +48,20 @@ class FavoritesWorker(context: Context, params: WorkerParameters) : CoroutineWor
 
         val startedAt = System.currentTimeMillis()
         val repository = container.analysisRepository
+        var tryLater = false
         try {
-            repository.recheckFavorites().collect { }
+            // Android stops a job after ten minutes: stop earlier and leave the rest for the next run.
+            withTimeoutOrNull(TIME_BUDGET_MS) { repository.recheckFavorites().collect { } }
         } catch (e: CancellationException) {
             throw e
         } catch (e: FarolException) {
             // No connection or rate limit: try again later with WorkManager's back-off.
-            if (e.type == ErrorType.NO_INTERNET || e.type == ErrorType.RATE_LIMITED) return Result.retry()
+            tryLater = e.type == ErrorType.NO_INTERNET || e.type == ErrorType.RATE_LIMITED
         }
+        // Also after a cut-short run: what was already found would not show as new next time.
         val changed = FavoriteAlerts.changedSince(repository.favorites().first(), startedAt)
         if (changed.isNotEmpty()) notify(applicationContext, changed)
-        return Result.success()
+        return if (tryLater) Result.retry() else Result.success()
     }
 
     private fun notify(context: Context, changed: List<FavoriteInfo>) {

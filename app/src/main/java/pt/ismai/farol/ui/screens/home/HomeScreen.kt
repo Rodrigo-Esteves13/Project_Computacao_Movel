@@ -110,7 +110,7 @@ private fun Header() {
 /** The only shortcut left here: the other screens are in the bottom bar. */
 @Composable
 private fun NetworkCard(onClick: () -> Unit) {
-    OutlinedCard(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+    OutlinedCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(SPACING), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Wifi, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             Text(

@@ -36,7 +36,7 @@ Debug APK: `./gradlew :app:assembleDebug` (output in `app/build/outputs/apk/debu
 
 ## Privacy and ethics
 - Passive reconnaissance only (Portuguese Law no. 109/2009, art. 6): the app reads public data and does not probe third-party systems.
-- Searched targets are sent to third parties: Google (DNS), Shodan (InternetDB), RDAP registries, DNS.PT (.pt domains only, over WHOIS, which is not encrypted) and ipify. The app has no server of its own.
+- Searched targets are sent to third parties: Google (DNS), Shodan (InternetDB), RDAP registries, DNS.PT (.pt domains only, over WHOIS, which is not encrypted), VirusTotal (only when the build has a key) and the analyzed site itself. ipify sees your public IP in "My network". With an account, history and favorites are kept in Firebase. The app has no server of its own.
 - Accounts (email and password) are handled by Firebase Authentication; the account can be deleted in Settings.
 - History and favorites are stored per account in Cloud Firestore (EU region), readable only by their owner (`firestore.rules`), and are removed when the account is deleted.
 - A high score does not guarantee that a site is legitimate.

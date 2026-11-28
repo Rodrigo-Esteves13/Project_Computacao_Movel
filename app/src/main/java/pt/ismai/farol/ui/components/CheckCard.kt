@@ -1,6 +1,5 @@
 package pt.ismai.farol.ui.components
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,17 +22,22 @@ import pt.ismai.farol.ui.theme.FarolTheme
 @Composable
 fun CheckCard(v: Check, onClick: (() -> Unit)?, modifier: Modifier = Modifier) {
     // One TalkBack stop per card: state, title and summary are read together.
-    Card(
-        modifier.fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .semantics(mergeDescendants = true) {},
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(16.dp)) {
-            StateIcon(v.state)
-            Column(Modifier.padding(start = 12.dp)) {
-                Text(v.title, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-                Text(v.summary, style = MaterialTheme.typography.bodyMedium)
-            }
+    val cardModifier = modifier.fillMaxWidth().semantics(mergeDescendants = true) {}
+    // The clickable Card keeps the touch ripple inside its rounded corners.
+    if (onClick != null) {
+        Card(onClick = onClick, modifier = cardModifier) { CheckContent(v) }
+    } else {
+        Card(cardModifier) { CheckContent(v) }
+    }
+}
+
+@Composable
+private fun CheckContent(v: Check) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(16.dp)) {
+        StateIcon(v.state)
+        Column(Modifier.padding(start = 12.dp)) {
+            Text(v.title, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+            Text(v.summary, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }

@@ -1,6 +1,5 @@
 package pt.ismai.farol.ui.screens.history
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,12 +12,15 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,6 +42,8 @@ import pt.ismai.farol.ui.components.EmptyState
 import pt.ismai.farol.ui.screens.common.BackTopBar
 import pt.ismai.farol.ui.screens.common.CompactScore
 import pt.ismai.farol.ui.screens.common.formatDate
+
+private const val ARCHIVE_KEY = "archive"
 
 @Composable
 fun HistoryScreen(
@@ -77,12 +81,13 @@ fun HistoryScreen(
 }
 
 @Composable
-private fun HistoryBody(
+internal fun HistoryBody(
     state: HistoryUiState,
     modifier: Modifier,
     onOpen: (Long, String) -> Unit,
     onDelete: (Long) -> Unit,
 ) {
+    var showArchived by rememberSaveable { mutableStateOf(false) }
     when (state) {
         HistoryUiState.Loading -> Unit
         is HistoryUiState.Ready -> if (state.items.isEmpty()) {
@@ -93,17 +98,47 @@ private fun HistoryBody(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(state.items, key = { it.id }) { item ->
+                items(state.recent, key = { it.id }) { item ->
                     HistoryItem(item, { onOpen(item.id, item.target) }, { onDelete(item.id) })
+                }
+                if (state.archived.isNotEmpty()) {
+                    item(key = ARCHIVE_KEY) {
+                        ArchiveHeader(state.archived.size, showArchived) { showArchived = !showArchived }
+                    }
+                    if (showArchived) {
+                        items(state.archived, key = { it.id }) { item ->
+                            HistoryItem(item, { onOpen(item.id, item.target) }, { onDelete(item.id) })
+                        }
+                    }
                 }
             }
         }
     }
 }
 
+/** Opens and closes the area with the analyses older than the recent ones. */
+@Composable
+private fun ArchiveHeader(count: Int, open: Boolean, onToggle: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        OutlinedButton(onClick = onToggle, modifier = Modifier.fillMaxWidth()) {
+            Icon(if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, contentDescription = null)
+            Text(
+                stringResource(if (open) R.string.history_archive_hide else R.string.history_archive_show, count),
+                Modifier.padding(start = 8.dp),
+            )
+        }
+        if (open) {
+            Text(
+                stringResource(R.string.history_archive_note, RECENT_ANALYSES),
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+    }
+}
+
 @Composable
 private fun HistoryItem(item: AnalysisSummary, onOpen: () -> Unit, onDelete: () -> Unit) {
-    Card(Modifier.fillMaxWidth().clickable(onClick = onOpen)) {
+    Card(onClick = onOpen, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(item.target, style = MaterialTheme.typography.titleMedium)

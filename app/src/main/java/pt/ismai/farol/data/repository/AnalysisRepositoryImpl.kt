@@ -76,14 +76,14 @@ internal class AnalysisRepositoryImpl(
 
     private suspend fun domainTasks(domain: String): List<Task> {
         // Resolving first makes a missing domain abort the whole analysis (DOMAIN_NOT_FOUND).
-        val ip = checkers.resolveIpv4(domain)
+        val resolved = checkers.resolve(domain)
         return listOf(
             Task(listOf(CheckId.CERTIFICATE, CheckId.HEADERS)) { checkers.certificateAndHeaders(domain) },
             Task(listOf(CheckId.AGE)) { listOf(checkers.age(domain)) },
             Task(listOf(CheckId.EMAIL)) { listOf(checkers.email(domain)) },
-            Task(listOf(CheckId.EXPOSURE)) { listOf(checkers.exposure(ip)) },
+            Task(listOf(CheckId.EXPOSURE)) { listOf(checkers.exposure(resolved.ipv4)) },
             Task(listOf(CheckId.REPUTATION)) { listOf(checkers.reputation(domain)) },
-            Task(listOf(CheckId.DNS_SIGNALS)) { listOf(checkers.dnsSignals(domain)) },
+            Task(listOf(CheckId.DNS_SIGNALS)) { listOf(checkers.dnsSignals(domain, resolved.dnssec)) },
         )
     }
 
@@ -172,8 +172,13 @@ internal class AnalysisRepositoryImpl(
 
     private fun key(target: String): String = TargetNormalizer.parse(target)?.value ?: target.trim().lowercase()
 
+    /** Oldest analysis first, so a run that was cut short is continued by the next one. */
     override fun recheckFavorites(): Flow<String> = flow {
-        for (target in store.favorites.first()) {
+        val saved = store.analyses.first()
+        val oldestFirst = store.favorites.first().sortedBy { target ->
+            saved.filter { it.target == target }.maxOfOrNull { it.date } ?: 0L
+        }
+        for (target in oldestFirst) {
             try {
                 analyze(target, force = true).collect { }
             } catch (e: CancellationException) {

@@ -19,6 +19,8 @@ import pt.ismai.farol.ui.navigation.MainProgram
 import pt.ismai.farol.ui.theme.FarolTheme
 import pt.ismai.farol.ui.theme.isDark
 
+private const val KEY_SHARED = "shared_target"
+
 class MainActivity : ComponentActivity() {
     /** A domain or IP received through the share sheet, waiting for the navigation to open it. */
     private var sharedTarget by mutableStateOf<String?>(null)
@@ -27,7 +29,12 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Only a fresh launch reads the intent: after a rotation or a restore it would open the link again.
         val fromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
-        if (savedInstanceState == null && !fromHistory) readShared(intent)
+        if (savedInstanceState == null) {
+            if (!fromHistory) readShared(intent)
+        } else {
+            // Still waiting, for example for a sign-in, when the screen was rotated.
+            sharedTarget = savedInstanceState.getString(KEY_SHARED)
+        }
         val container = (applicationContext as FarolApp).container
         setContent {
             // Draws nothing until the saved preference arrives: avoids a flash of the wrong theme.
@@ -44,6 +51,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(KEY_SHARED, sharedTarget)
     }
 
     /** The app is already open and the user shares another link to it. */

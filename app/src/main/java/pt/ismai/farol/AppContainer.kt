@@ -5,10 +5,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -62,7 +60,11 @@ class AppContainer(context: Context) {
     /** Accounts need app/google-services.json; without it the app runs with no sign-in gate. */
     val auth: AuthRepository by lazy {
         if (firebaseConfigured) {
-            FirebaseAuthRepository(FirebaseAuth.getInstance()) { uid -> firestoreStore.deleteAllFor(uid) }
+            FirebaseAuthRepository(
+                FirebaseAuth.getInstance(),
+                eraseUserData = { uid -> firestoreStore.deleteAllFor(uid) },
+                scope = scope,
+            )
         } else {
             UnavailableAuthRepository()
         }
@@ -87,8 +89,7 @@ class AppContainer(context: Context) {
     }
 
     private val okHttp by lazy {
-        // Load the saved timeout before the first request, then follow later changes.
-        timeout.seconds = runBlocking(Dispatchers.IO) { settings.timeoutSeconds.first() }
+        // Follows the saved timeout; a request made in the first instants uses the default.
         scope.launch { settings.timeoutSeconds.collect { timeout.seconds = it } }
         createOkHttp(timeout)
     }

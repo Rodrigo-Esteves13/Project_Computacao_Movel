@@ -53,12 +53,21 @@ class SettingsViewModel(
     private val _accountError = MutableStateFlow<AuthError?>(null)
     val accountError: StateFlow<AuthError?> = _accountError.asStateFlow()
 
+    private val _deleting = MutableStateFlow(false)
+    val deleting: StateFlow<Boolean> = _deleting.asStateFlow()
+
     fun signOut() = auth.signOut()
 
     fun deleteAccount() {
+        if (_deleting.value) return
+        _deleting.value = true
         viewModelScope.launch(errorHandler) {
-            val failure = auth.deleteAccount().exceptionOrNull()
-            _accountError.value = failure?.let { (it as? AuthException)?.error ?: AuthError.UNKNOWN }
+            try {
+                val failure = auth.deleteAccount().exceptionOrNull()
+                _accountError.value = failure?.let { (it as? AuthException)?.error ?: AuthError.UNKNOWN }
+            } finally {
+                _deleting.value = false
+            }
         }
     }
 

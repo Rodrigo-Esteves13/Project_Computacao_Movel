@@ -19,11 +19,13 @@ object EmailEvaluator {
     private const val EXPLANATION = "SPF and DMARC are public records that say who may send email on behalf of " +
         "this domain. Without them, it is easier for someone to send fake emails pretending to be this site."
 
-    fun evaluate(spf: String?, dmarc: String?): Check {
+    /** [dmarcInherited]: the DMARC record belongs to a parent domain, so its "sp=" policy applies if present. */
+    fun evaluate(spf: String?, dmarc: String?, dmarcInherited: Boolean = false): Check {
         val hasSpf = beginsWith(spf, "v=spf1")
         val spfPoints = if (hasSpf) spfPoints(allQualifier(spf.orEmpty())) else 0
         val hasDmarc = beginsWith(dmarc, "v=dmarc1")
-        val strong = hasDmarc && policy(dmarc.orEmpty()) in STRONG_POLICIES
+        val inherited = if (dmarcInherited) tag(dmarc.orEmpty(), "sp=") else null
+        val strong = hasDmarc && (inherited ?: tag(dmarc.orEmpty(), "p=")) in STRONG_POLICIES
         val partial = strong && (pct(dmarc.orEmpty()) ?: ScoreWeights.DMARC_FULL_PCT) < ScoreWeights.DMARC_FULL_PCT
         val policyPoints = when {
             !strong -> 0
@@ -82,18 +84,13 @@ object EmailEvaluator {
     private fun beginsWith(record: String?, prefix: String): Boolean =
         record?.trim()?.lowercase(Locale.ROOT)?.startsWith(prefix) == true
 
-    /** Value of the "p=" tag (not to be confused with "sp="). */
-    private fun policy(dmarc: String): String? = dmarc.split(';')
+    /** Value of a DMARC tag such as "p=" or "sp="; null if absent. */
+    private fun tag(dmarc: String, name: String): String? = dmarc.split(';')
         .map { it.trim().lowercase(Locale.ROOT) }
-        .firstOrNull { it.startsWith("p=") }
-        ?.removePrefix("p=")
+        .firstOrNull { it.startsWith(name) }
+        ?.removePrefix(name)
         ?.trim()
 
     /** Value of the "pct=" tag as a number; null if absent or not a number. */
-    private fun pct(dmarc: String): Int? = dmarc.split(';')
-        .map { it.trim().lowercase(Locale.ROOT) }
-        .firstOrNull { it.startsWith("pct=") }
-        ?.removePrefix("pct=")
-        ?.trim()
-        ?.toIntOrNull()
+    private fun pct(dmarc: String): Int? = tag(dmarc, "pct=")?.toIntOrNull()
 }

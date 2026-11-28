@@ -76,16 +76,11 @@ class ResultViewModel(
             repository.analyze(target, force)
                 .catch { _state.value = ResultUiState.Error(it.messageRes()) }
                 .collect { progress ->
-                    if (progress.finished) analysisDate = analysisDateOf(progress)
+                    // Cached analyses keep the date they were performed.
+                    if (progress.finished) analysisDate = progress.date ?: System.currentTimeMillis()
                     _state.value = ResultUiState.Success(progress)
                 }
         }
-    }
-
-    /** Analyses served from the cache keep the date they were performed. */
-    private suspend fun analysisDateOf(p: AnalysisProgress): Long {
-        val saved = if (p.fromCache) p.analysisId?.let { repository.getAnalysis(it) } else null
-        return saved?.date ?: System.currentTimeMillis()
     }
 
     private fun loadSaved() {

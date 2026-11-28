@@ -6,9 +6,11 @@ import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import pt.ismai.farol.data.remote.dto.DnsResponse
 import pt.ismai.farol.data.remote.dto.RdapEntity
 import pt.ismai.farol.data.remote.dto.RdapEvent
+import pt.ismai.farol.domain.ScoreCalculator
 import pt.ismai.farol.domain.cleanTxt
 import pt.ismai.farol.domain.model.AnalysisResult
 import pt.ismai.farol.domain.model.Check
@@ -58,6 +60,14 @@ fun hostHierarchy(host: String, levels: Int = 2): List<String> {
         labels.drop(n).takeIf { it.size >= MIN_LABELS }?.joinToString(".")
     }
 }
+
+/**
+ * The name a registry knows: "www.example.co.uk" gives "example.co.uk". Free hosting names such as
+ * "someone.github.io" stay whole (the Public Suffix List counts "github.io" as a suffix), so they
+ * never borrow the provider's age. A host that is itself a suffix is returned unchanged.
+ */
+fun registrationHost(host: String): String =
+    "https://$host".toHttpUrlOrNull()?.topPrivateDomain() ?: host
 
 /** MX server names ("10 aspmx.l.google.com." -> "aspmx.l.google.com"), in order of appearance. */
 fun mxServers(response: DnsResponse?): List<String> =
@@ -142,20 +152,33 @@ fun issuerName(dn: String?): String? {
     return (name ?: dn).trim()
 }
 
-/** true if the score or the status of any check changed compared to the previous analysis. */
+/** The checks that produced data, by id. */
+private fun answered(result: AnalysisResult): Map<String, Check> =
+    result.checks.filter { it.state != CheckState.UNAVAILABLE }.associateBy { it.id }
+
+/**
+ * true if the score or the status of a check changed compared to the previous analysis.
+ * A source that did not answer says nothing about the site, so when the two analyses did not get
+ * the same answers only the checks answered by both are compared.
+ */
 fun resultChanged(previous: AnalysisResult?, latest: AnalysisResult): Boolean {
     if (previous == null) return false
-    if (previous.score != latest.score) return true
-    val before = previous.checks.associate { it.id to it.state }
-    val after = latest.checks.associate { it.id to it.state }
-    return before != after
+    if (changedChecks(previous, latest).isNotEmpty()) return true
+    val before = answered(previous).keys
+    val after = answered(latest).keys
+    if (before == after) return previous.score != latest.score
+    val common = before intersect after
+    fun commonScore(r: AnalysisResult) = ScoreCalculator.calculate(r.checks.filter { it.id in common })
+    return commonScore(previous) != commonScore(latest)
 }
 
-/** Titles of the checks whose state differs between two analyses (a check that only exists in one counts). */
+/** Titles of the checks answered by both analyses whose state differs. */
 fun changedChecks(previous: AnalysisResult?, latest: AnalysisResult): List<String> {
     if (previous == null) return emptyList()
-    val before = previous.checks.associate { it.id to it.state }
-    return latest.checks.filter { before[it.id] != it.state }.map { it.title }
+    val before = answered(previous)
+    return answered(latest).values
+        .filter { check -> before[check.id]?.let { it.state != check.state } == true }
+        .map { it.title }
 }
 
 /** true if all checks are unavailable (nothing useful to save). */

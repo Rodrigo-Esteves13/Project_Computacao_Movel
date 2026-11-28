@@ -84,6 +84,9 @@ class AnalysisRepositoryTest {
             ptRegistration
         }
         var mtaSts = false
+        /** TXT records by DNS name. */
+        var txt: Map<String, String> = emptyMap()
+        var siteError: (() -> java.io.IOException)? = null
         var ipv6 = false
         var caa = false
         var internetDb: () -> Response<InternetDbResponse> = { Response.success(InternetDbResponse(ports = listOf(443))) }
@@ -93,6 +96,7 @@ class AnalysisRepositoryTest {
             override suspend fun resolve(name: String, type: String, dnssecOk: Boolean?): Response<DnsResponse> {
                 if (dnsHttpCode != 200) return Response.error(dnsHttpCode, "".toResponseBody())
                 val answers = when {
+                    type == DnsApi.TYPE_TXT && name in txt -> listOf(DnsRecord(name, 16, "\"${txt.getValue(name)}\""))
                     type == DnsApi.TYPE_TXT && mtaSts && name.startsWith("_mta-sts.") ->
                         listOf(DnsRecord(name, 16, "\"v=STSv1; id=1\""))
                     type == DnsApi.TYPE_A -> listOf(DnsRecord(name, 1, "93.184.216.34"))
@@ -124,8 +128,12 @@ class AnalysisRepositoryTest {
                 return virusTotal()
             }
         }
+        val rdapDomains = mutableListOf<String>()
         val rdap = object : RdapApi {
-            override suspend fun domain(domain: String) = Response.success(RdapDomain())
+            override suspend fun domain(domain: String): Response<RdapDomain> {
+                rdapDomains += domain
+                return Response.success(RdapDomain())
+            }
             override suspend fun ip(ip: String): Response<RdapIp> = rdapIp()
         }
     }
@@ -144,6 +152,7 @@ class AnalysisRepositoryTest {
         val clock = longArrayOf(1_000_000L)
         // The site answers 200 with no certificate details, which counts as a valid connection.
         val okHttp = OkHttpClient.Builder().addInterceptor { chain ->
+            fakes.siteError?.let { throw it() }
             okhttp3.Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
                 .code(200).message("OK").body("".toResponseBody()).build()
         }.build()
@@ -203,6 +212,40 @@ class AnalysisRepositoryTest {
         assertEquals(null, fresh.date)
         assertFalse(s.repo.analyze("8.8.8.8", force = true).last().fromCache)
         assertEquals(3, s.store.analyses.first().size)
+    }
+
+    private suspend fun certificateWhenTheSiteFails(error: java.io.IOException): CheckState {
+        val s = setup()
+        s.fakes.siteError = { error }
+        return s.repo.analyze("example.com").last().completed.first { it.id == CheckId.CERTIFICATE }.state
+    }
+
+    @Test fun onlyARefusedConnectionMeansNoHttps() = runTest {
+        assertEquals(CheckState.FAIL, certificateWhenTheSiteFails(java.net.ConnectException("Connection refused")))
+        assertEquals(
+            CheckState.UNAVAILABLE,
+            certificateWhenTheSiteFails(java.net.ConnectException("connect failed: ENETUNREACH (Network is unreachable)")),
+        )
+        assertEquals(CheckState.UNAVAILABLE, certificateWhenTheSiteFails(java.net.UnknownHostException("example.com")))
+    }
+
+    private suspend fun emailSummary(typed: String, txt: Map<String, String>): Pair<String, Int> {
+        val s = setup()
+        s.fakes.txt = txt
+        val email = s.repo.analyze(typed).last().completed.first { it.id == CheckId.EMAIL }
+        return email.summary to email.points
+    }
+
+    @Test fun spfIsNotInheritedFromAParentDomain_exceptForWww() = runTest {
+        val spf = mapOf("example.com" to "v=spf1 -all")
+        assertEquals(0, emailSummary("mail.example.com", spf).second)
+        assertEquals(8, emailSummary("www.example.com", spf).second)
+    }
+
+    @Test fun anInheritedDmarcRecordUsesItsSubdomainPolicy() = runTest {
+        val records = mapOf("_dmarc.example.com" to "v=DMARC1; p=reject; sp=none")
+        assertEquals(12, emailSummary("example.com", records).second)
+        assertEquals(6, emailSummary("mail.example.com", records).second)
     }
 
     @Test fun invalidInput_failsWithInvalidInput() = runTest {
@@ -275,6 +318,19 @@ class AnalysisRepositoryTest {
         assertTrue(email.detail.contains("MTA-STS: present"))
         assertTrue(email.detail.contains("TLS-RPT: not set."))
         assertEquals(before.score, last.score)
+    }
+
+    @Test fun ageIsAskedForTheRegisteredDomain_neverForTheHostingProvider() = runTest {
+        for ((typed, asked) in listOf(
+            "www.shop.example.com" to "example.com",
+            "someone.github.io" to "someone.github.io",
+            "a.b.someone.github.io" to "someone.github.io",
+            "github.io" to "github.io",
+        )) {
+            val s = setup()
+            s.repo.analyze(typed).last()
+            assertEquals(typed, listOf(asked), s.fakes.rdapDomains)
+        }
     }
 
     @Test fun ptDomainWithoutRdap_getsItsAgeFromTheRegistry() = runTest {
@@ -363,6 +419,16 @@ class AnalysisRepositoryTest {
         assertNotNull(s.repo.favorites().first().single().score)
         s.repo.toggleFavorite("8.8.8.8")
         assertTrue(s.repo.favorites().first().isEmpty())
+    }
+
+    @Test fun recheckFavorites_startsWithTheOldestAnalysis() = runTest {
+        val s = setup()
+        listOf("8.8.8.8", "1.1.1.1", "9.9.9.9").forEach { s.repo.toggleFavorite(it) }
+        s.repo.analyze("1.1.1.1").last()
+        s.clock[0] += 60_000
+        s.repo.analyze("8.8.8.8").last()
+        // never analyzed first, then the older of the two
+        assertEquals(listOf("9.9.9.9", "1.1.1.1", "8.8.8.8"), s.repo.recheckFavorites().toList())
     }
 
     @Test fun recheckFavorites_forcesAFreshAnalysisOfEach() = runTest {

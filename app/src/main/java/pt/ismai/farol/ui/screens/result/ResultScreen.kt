@@ -68,8 +68,9 @@ fun ResultScreen(
     val favorite by viewModel.isFavorite.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val title = stringResource(R.string.result_share)
-    // Checked again whenever the state changes, so the banner follows a lost or regained connection.
-    val offline = remember(state) { !Connectivity(context).hasInternet() }
+    val connectivity = remember(context) { Connectivity(context) }
+    val offlineChanges = remember(connectivity) { connectivity.offlineChanges() }
+    val offline by offlineChanges.collectAsStateWithLifecycle(initialValue = !connectivity.hasInternet())
     Scaffold(
         topBar = {
             BackTopBar(target, onBack) {

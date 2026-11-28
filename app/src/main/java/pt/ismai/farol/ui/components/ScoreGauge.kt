@@ -14,9 +14,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import pt.ismai.farol.R
 import pt.ismai.farol.domain.model.CheckState
+import pt.ismai.farol.ui.theme.FarolTheme
 
 /** Critical 0-49, Warning 50-79, Good 80-100. */
 fun stateForScore(score: Int): CheckState = when {
@@ -78,5 +80,13 @@ private fun StateLabel(state: CheckState) {
             modifier = Modifier.padding(start = 8.dp),
             style = MaterialTheme.typography.titleMedium,
         )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun ScoreGaugePreview() {
+    FarolTheme {
+        ScoreGauge(score = 72)
     }
 }

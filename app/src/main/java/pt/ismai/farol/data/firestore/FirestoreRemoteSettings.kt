@@ -14,7 +14,6 @@ import pt.ismai.farol.data.repository.RemoteSettings
 import pt.ismai.farol.data.repository.SyncedSettings
 
 private const val TAG = "FirestoreSettings"
-private const val USERS = "users"
 internal const val SETTINGS = "settings"
 private const val PREFERENCES = "preferences"
 
