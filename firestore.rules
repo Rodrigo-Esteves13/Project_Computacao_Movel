@@ -4,12 +4,66 @@
 // published by pasting it in the Firebase console (Firestore Database > Rules).
 //
 // Every document lives under users/{uid}/... and only the signed-in owner of that uid can
-// read or write it. Anything not matched below is denied by default.
+// reach it. Writes must also have the shape the app saves: known collections, known fields,
+// their types and a size limit. Reading and deleting do not check the shape, so documents
+// saved before these rules stay readable and can be deleted.
+// Anything not matched below is denied by default.
+//
+// The rules cannot limit how many documents an account creates.
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /users/{uid}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+    match /users/{uid} {
+
+      function isOwner() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+
+      // History: see AnalysisMapper. The score is null when there was not enough data.
+      match /analyses/{analysisId} {
+        allow read, delete: if isOwner();
+        allow create, update: if isOwner()
+          && analysisId.matches('^[0-9]{1,19}$')
+          && request.resource.data.keys().hasAll(['target', 'type', 'score', 'date', 'resultJson'])
+          && request.resource.data.keys().hasOnly(['target', 'type', 'score', 'date', 'resultJson'])
+          && request.resource.data.target is string
+          && request.resource.data.target.size() > 0
+          && request.resource.data.target.size() <= 253
+          && request.resource.data.type in ['DOMAIN', 'IP']
+          && (request.resource.data.score == null
+            || (request.resource.data.score is int
+              && request.resource.data.score >= 0
+              && request.resource.data.score <= 100))
+          && request.resource.data.date is int
+          && request.resource.data.date > 0
+          && request.resource.data.resultJson is string
+          && request.resource.data.resultJson.size() <= 100000;
+      }
+
+      // Favorites: the document id is the target itself.
+      match /favorites/{favoriteId} {
+        allow read, delete: if isOwner();
+        allow create, update: if isOwner()
+          && request.resource.data.keys().hasAll(['target', 'addedAt'])
+          && request.resource.data.keys().hasOnly(['target', 'addedAt'])
+          && request.resource.data.target == favoriteId
+          && favoriteId.size() <= 253
+          && request.resource.data.addedAt is int;
+      }
+
+      // Settings: one document; a save may carry only one of the two fields (merge).
+      match /settings/{settingsId} {
+        allow read, delete: if isOwner();
+        allow create, update: if isOwner()
+          && settingsId == 'preferences'
+          && request.resource.data.keys().hasOnly(['theme', 'timeoutSeconds'])
+          && (!('theme' in request.resource.data)
+            || request.resource.data.theme in ['SYSTEM', 'DARK', 'LIGHT'])
+          && (!('timeoutSeconds' in request.resource.data)
+            || (request.resource.data.timeoutSeconds is int
+              && request.resource.data.timeoutSeconds >= 1
+              && request.resource.data.timeoutSeconds <= 120));
+      }
     }
   }
 }
