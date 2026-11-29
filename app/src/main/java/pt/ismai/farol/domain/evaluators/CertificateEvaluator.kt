@@ -8,8 +8,8 @@ import pt.ismai.farol.domain.model.Check
 import java.util.Locale
 
 /**
- * Weight 25. >30 days = 25 OK; 8..30 = 15 WARNING; 0..7 = 5 WARNING; expired = 5 FAIL;
- * SSL error or no HTTPS = 0 FAIL. HTTPS ok with no known date counts as valid.
+ * Weight 25. >30 days = 25 OK; 8..30 = 15 WARNING; 0..7 = 5 WARNING;
+ * expired, SSL error or no HTTPS = 0 FAIL. HTTPS ok with no known date counts as valid.
  */
 object CertificateEvaluator {
     private const val ID = CheckId.CERTIFICATE
@@ -57,7 +57,7 @@ object CertificateEvaluator {
         val issuedNote = issuedBy(issuer)
         return when {
             days < 0 -> create(
-                CheckState.FAIL, ScoreWeights.CERT_POINTS_CRITICAL, "Certificate expired",
+                CheckState.FAIL, 0, "Certificate expired",
                 "The certificate expired ${plural(-days)} ago. The browser will show a danger warning.$issuedNote",
             )
             days <= ScoreWeights.CERT_DAYS_CRITICAL -> create(

@@ -77,6 +77,20 @@ class EmailEvaluatorTest {
     }
 
     @Test
+    fun duplicatedSpfRecordsGiveNoSpfPoints() {
+        val v = EmailEvaluator.evaluate("v=spf1 -all", "v=DMARC1; p=reject", spfDuplicated = true)
+        assertEquals(12, v.points)
+        assertTrue(v.detail.contains("more than one SPF record"))
+    }
+
+    @Test
+    fun duplicatedDmarcRecordsGiveNoDmarcPoints() {
+        val v = EmailEvaluator.evaluate("v=spf1 -all", "v=DMARC1; p=reject", dmarcDuplicated = true)
+        assertEquals(8, v.points)
+        assertTrue(v.detail.contains("more than one DMARC record"))
+    }
+
+    @Test
     fun uppercaseAndSpacesAreAccepted() {
         verify("  V=SPF1 -all", "V=dmarc1; P=REJECT", 20, CheckState.OK)
     }

@@ -16,6 +16,8 @@
     <string name="result_cap_certificate">Score limited to %1$d because the certificate has a serious problem.</string>
     <string name="result_cap_reputation">Score limited to %1$d because several security engines at VirusTotal flag this site.</string>
     <string name="result_cap_exposure">Score limited to %1$d because known vulnerabilities (CVE) were found.</string>
+    <string name="result_cap_redirect">Score limited to %1$d because the site redirects to another address.</string>
+    <string name="result_no_score">Not enough data for a score. A domain needs its certificate and at least %1$d checks; an IP address needs port data.</string>
     <string name="result_notice">A high score does not guarantee that a site is legitimate.</string>
     <string name="result_try_again">Try again</string>
     <string name="result_not_found">Analysis not found.</string>

@@ -32,7 +32,7 @@ fun reportText(r: AnalysisResult): String {
             val coverage = ScoreCalculator.coverage(r.checks)
             appendLine("Based on ${coverage.available} of ${coverage.total} checks")
             ScoreCalculator.cap(r.checks)?.let {
-                appendLine("Score limited to ${it.limit} because of a critical ${Checks.title(it.checkId)} result")
+                appendLine("Score limited to ${it.limit} because of the ${Checks.title(it.checkId)} result")
             }
         }
         appendLine()

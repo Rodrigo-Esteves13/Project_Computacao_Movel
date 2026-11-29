@@ -19,7 +19,12 @@ class SharedTextTest {
 
     @Test fun bareDomainAndIp_areAccepted() {
         assertEquals("github.com", SharedText.extractTarget("github.com"))
-        assertEquals("8.8.8.8", SharedText.extractTarget("check 8.8.8.8 please"))
+        assertEquals("8.8.8.8", SharedText.extractTarget("8.8.8.8"))
+    }
+
+    @Test fun bareIpInsideASentence_isNotATarget() {
+        assertNull(SharedText.extractTarget("check 8.8.8.8 please"))
+        assertEquals("8.8.8.8", SharedText.extractTarget("check http://8.8.8.8 please"))
     }
 
     @Test fun parenthesesAndTrailingDotAreIgnored() {

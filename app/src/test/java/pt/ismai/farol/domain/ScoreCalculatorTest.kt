@@ -130,10 +130,14 @@ class ScoreCalculatorTest {
 
     @Test
     fun noCapIsReportedWhenTheScoreIsAlreadyBelowTheLimit() {
-        // raw = 20 / 45 = 44 is above 40, so the cap applies; raw = 0 / 25 is not.
+        // raw = 20 / 45 = 44 is above 40, so the cap applies; raw = 0 / 65 is not.
         val above = listOf(CertificateEvaluator.evaluate(false, null, null, null), full(CheckId.AGE, 20))
         assertEquals(40, ScoreCalculator.cap(above)?.limit)
-        val below = listOf(CertificateEvaluator.evaluate(false, null, null, null))
+        val below = listOf(
+            CertificateEvaluator.evaluate(false, null, null, null),
+            Check(CheckId.AGE, "", CheckState.FAIL, "", "", 0, 20),
+            Check(CheckId.EMAIL, "", CheckState.FAIL, "", "", 0, 20),
+        )
         assertEquals(0, ScoreCalculator.calculate(below))
         assertNull(ScoreCalculator.cap(below))
     }
@@ -157,7 +161,8 @@ class ScoreCalculatorTest {
     @Test
     fun manyOpenPortsWithoutCveDoNotCapTheScore() {
         val list = listOf(
-            full(CheckId.CERTIFICATE, 85),
+            full(CheckId.CERTIFICATE, 45),
+            full(CheckId.AGE, 40),
             ExposureEvaluator.evaluate(listOf(21, 22, 23, 25, 3306), emptyList()),
         )
         // 85 / 100 = 85: lower because of the lost points, but not held at 60

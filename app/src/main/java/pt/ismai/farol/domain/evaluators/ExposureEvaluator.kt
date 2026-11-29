@@ -7,7 +7,8 @@ import pt.ismai.farol.domain.model.CheckId
 import pt.ismai.farol.domain.model.Check
 
 /**
- * Weight 15. Empty ports/cves = "no known ports" (InternetDB 404) -> 15 points.
+ * Weight 15. A record with no ports and no CVEs = "no known ports" -> 15 points (an address that
+ * InternetDB does not know is not scored in an analysis: see Checkers.exposure).
  * -3 for each port beyond 80/443 (min. 0), at most a WARNING; any CVE = 0 FAIL.
  * FAIL is kept for known flaws because it caps the total score.
  */

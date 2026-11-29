@@ -62,6 +62,7 @@ class AnalysisRepositoryTest {
         override val mxNone = "no mx"
         override val noReputationKey = "no key"
         override val unknownToVirusTotal = "unknown to vt"
+        override val noExposureData = "no exposure data"
     }
 
     private class FakeNetwork(var online: Boolean = true) : NetworkStatus {

@@ -15,6 +15,8 @@ object CheckId {
     const val IP_OWNER = "ip_owner"
     const val REPUTATION = "reputation"
     const val DNS_SIGNALS = "dns_signals"
+    /** Only present when the site sends visitors to another domain. */
+    const val REDIRECT = "redirect"
 }
 
 /**
@@ -92,7 +94,7 @@ data class NetworkResult(
     val exposure: Check,
 )
 
-enum class ErrorType { NO_INTERNET, DOMAIN_NOT_FOUND, RATE_LIMITED, INVALID_INPUT, UNKNOWN }
+enum class ErrorType { NO_INTERNET, DOMAIN_NOT_FOUND, RATE_LIMITED, INVALID_INPUT, PRIVATE_ADDRESS, UNKNOWN }
 
 /** The repositories throw this; the ViewModel catches it and maps it to an error string. */
 class FarolException(val type: ErrorType, cause: Throwable? = null) : Exception(type.name, cause)

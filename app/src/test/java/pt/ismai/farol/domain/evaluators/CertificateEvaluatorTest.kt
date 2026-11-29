@@ -41,8 +41,8 @@ class CertificateEvaluatorTest {
     }
 
     @Test
-    fun expiredIsFailWith5() {
-        verify(days(-1), CheckState.FAIL, 5)
+    fun expiredIsFailWithNoPoints() {
+        verify(days(-1), CheckState.FAIL, 0)
     }
 
     @Test

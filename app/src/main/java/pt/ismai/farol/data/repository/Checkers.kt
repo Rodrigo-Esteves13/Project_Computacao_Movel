@@ -18,6 +18,7 @@ import pt.ismai.farol.data.remote.PtWhois
 import pt.ismai.farol.data.remote.IpifyApi
 import pt.ismai.farol.data.remote.RdapApi
 import pt.ismai.farol.data.remote.VirusTotalApi
+import pt.ismai.farol.data.remote.dto.DnsResponse
 import pt.ismai.farol.domain.Checks
 import pt.ismai.farol.domain.evaluators.AgeEvaluator
 import pt.ismai.farol.domain.evaluators.DnsSignalsEvaluator
@@ -27,6 +28,7 @@ import pt.ismai.farol.domain.evaluators.EmailExtras
 import pt.ismai.farol.domain.evaluators.ExposureEvaluator
 import pt.ismai.farol.domain.evaluators.HeadersEvaluator
 import pt.ismai.farol.domain.evaluators.IpOwnerEvaluator
+import pt.ismai.farol.domain.evaluators.RedirectEvaluator
 import pt.ismai.farol.domain.evaluators.ReputationEvaluator
 import pt.ismai.farol.domain.model.Check
 import pt.ismai.farol.domain.model.CheckId
@@ -38,8 +40,10 @@ private const val HTTP_NOT_FOUND = 404
 private const val HTTP_TOO_MANY_REQUESTS = 429
 private const val DNS_NXDOMAIN = 3
 private const val DNS_OK = 0
-private const val SPF_PREFIX = "v=spf1"
-private const val DMARC_PREFIX = "v=DMARC1"
+/** "v=spf1" followed by a space or the end, so that "v=spf10" is something else. */
+private val SPF_RECORD = Regex("^v=spf1( |$)", RegexOption.IGNORE_CASE)
+/** The DMARC version tag, which may have spaces around "=". */
+private val DMARC_RECORD = Regex("^v\\s*=\\s*DMARC1", RegexOption.IGNORE_CASE)
 private const val DMARC_DNS_PREFIX = "_dmarc."
 private const val MTA_STS_DNS_PREFIX = "_mta-sts."
 private const val MTA_STS_PREFIX = "v=STSv1"
@@ -86,7 +90,7 @@ internal class Checkers(
         return ip ?: throw FarolException(ErrorType.UNKNOWN)
     }
 
-    /** A single HTTPS request -> [Certificate, Headers]. */
+    /** The HTTPS request(s) -> [Certificate, Headers], plus Redirect when the site sends visitors elsewhere. */
     suspend fun certificateAndHeaders(domain: String): List<Check> {
         val r = try {
             http.check(domain)
@@ -110,14 +114,15 @@ internal class Checkers(
         } else {
             Checks.unavailable(CheckId.HEADERS, texts.noHeaders)
         }
-        return listOf(withRedirectNote(cert, domain, r.finalHost), headers)
+        val redirect = r.redirectedElsewhere?.let { RedirectEvaluator.evaluate(it) }
+        return listOfNotNull(cert, withRedirectNote(headers, domain, r.finalHost), redirect)
     }
 
     private fun isRefusal(error: Throwable): Boolean = generateSequence(error) { it.cause }
         .take(MAX_CAUSE_DEPTH)
         .any { it.message?.contains("refused", ignoreCase = true) == true }
 
-    /** If the site redirected to another host, records it in the detail (the certificate belongs to that host). */
+    /** If the headers came from another host of the same domain, records it in their detail. */
     private fun withRedirectNote(v: Check, requestedHost: String, finalHost: String?): Check =
         if (finalHost == null || finalHost.equals(requestedHost, ignoreCase = true)) {
             v
@@ -152,6 +157,10 @@ internal class Checkers(
             }
         } catch (e: FarolException) {
             null
+        } catch (e: IOException) {
+            // For .pt the registry is still to be asked; for the others the failure is reported.
+            if (!domain.endsWith(PT_SUFFIX)) throw e
+            null
         }
 
     private suspend fun ageFromPtRegistry(domain: String): Pair<Long, Long?>? = try {
@@ -176,22 +185,22 @@ internal class Checkers(
     }
 
     /**
-     * SPF of the host itself ("www." counts as its parent, the same site), DMARC of the host or else of
-     * the registered domain, plus informational MX in the detail.
-     * If any TXT query fails, the result is UNAVAILABLE (no penalty).
+     * "www." counts as its parent, the same site, in every lookup. SPF of that name, DMARC of it or
+     * else of the registered domain, plus informational MX in the detail.
+     * If a TXT query fails, the result is UNAVAILABLE (no penalty).
      */
     suspend fun email(domain: String): Check = try {
         coroutineScope {
             val site = domain.removePrefix("www.").takeIf { '.' in it } ?: domain
-            val spf = async { findTxt(listOf(site), SPF_PREFIX, "") }
-            val dmarcHosts = listOf(domain, registrationHost(domain)).distinct()
-            val dmarc = async { findTxt(dmarcHosts, DMARC_PREFIX, DMARC_DNS_PREFIX) }
-            val mx = async { queryMx(domain) }
-            val mtaSts = async { hasTxt(MTA_STS_DNS_PREFIX + domain, MTA_STS_PREFIX) }
-            val tlsRpt = async { hasTxt(TLS_RPT_DNS_PREFIX + domain, TLS_RPT_PREFIX) }
+            val spf = async { findTxt(listOf(site), SPF_RECORD, "") }
+            val dmarcHosts = listOf(site, registrationHost(site)).distinct()
+            val dmarc = async { findTxt(dmarcHosts, DMARC_RECORD, DMARC_DNS_PREFIX) }
+            val mx = async { queryMx(site) }
+            val mtaSts = async { hasTxt(MTA_STS_DNS_PREFIX + site, MTA_STS_PREFIX) }
+            val tlsRpt = async { hasTxt(TLS_RPT_DNS_PREFIX + site, TLS_RPT_PREFIX) }
             val found = dmarc.await()
             combineEmail(
-                spf.await(), found, found.host != null && found.host != domain, mx.await(),
+                spf.await(), found, found.host != null && found.host != site, mx.await(),
                 EmailExtras.note(mtaSts.await(), tlsRpt.await()),
             )
         }
@@ -206,10 +215,14 @@ internal class Checkers(
         mx: List<String>?,
         extras: String?,
     ): Check {
-        if (spf.value == null && spf.failed || dmarc.value == null && dmarc.failed) {
+        if (spf.records.isEmpty() && spf.failed || dmarc.records.isEmpty() && dmarc.failed) {
             return Checks.unavailable(CheckId.EMAIL, texts.noDns)
         }
-        val evaluated = EmailEvaluator.evaluate(spf.value, dmarc.value, dmarcInherited)
+        // Two records of the same kind are an error that receivers answer by ignoring both.
+        val evaluated = EmailEvaluator.evaluate(
+            spf.records.singleOrNull(), dmarc.records.singleOrNull(), dmarcInherited,
+            spfDuplicated = spf.records.size > 1, dmarcDuplicated = dmarc.records.size > 1,
+        )
         val base = if (extras == null) evaluated else evaluated.copy(detail = evaluated.detail + "\n" + extras)
         val note = when {
             mx == null -> return base
@@ -219,35 +232,40 @@ internal class Checkers(
         return base.copy(detail = base.detail + "\n" + note)
     }
 
+    /** A usable DNS answer, or null: an HTTP error or a status such as SERVFAIL says nothing about the record. */
+    private suspend fun query(name: String, type: String): DnsResponse? =
+        dns.resolve(name, type).bodyOrNull()?.takeIf { it.status == DNS_OK || it.status == DNS_NXDOMAIN }
+
     /** Whether a TXT record with [prefix] exists at [name]; null if the lookup failed (nothing is claimed). */
     private suspend fun hasTxt(name: String, prefix: String): Boolean? = try {
-        dns.resolve(name, DnsApi.TYPE_TXT).bodyOrNull()?.let { txtWithPrefix(it, prefix) != null }
+        query(name, DnsApi.TYPE_TXT)?.let { txtWithPrefix(it, prefix) != null }
     } catch (e: IOException) {
         null
     } catch (e: FarolException) {
         null
     }
 
-    /** [host] is where the record was found. */
-    private class TxtResult(val value: String?, val failed: Boolean, val host: String? = null)
+    /** [host] is where the records were found. */
+    private class TxtResult(val records: List<String>, val failed: Boolean, val host: String? = null)
 
-    /** First TXT with [prefix] at [namePrefix]+host, walking the hosts in order. */
-    private suspend fun findTxt(hosts: List<String>, prefix: String, namePrefix: String): TxtResult {
+    /** The TXT records matching [record] at [namePrefix]+host, from the first host that has any. */
+    private suspend fun findTxt(hosts: List<String>, record: Regex, namePrefix: String): TxtResult {
         var failed = false
         for (host in hosts) {
-            val response = dns.resolve(namePrefix + host, DnsApi.TYPE_TXT).bodyOrNull()
+            val response = query(namePrefix + host, DnsApi.TYPE_TXT)
             if (response == null) {
                 failed = true
                 continue
             }
-            txtWithPrefix(response, prefix)?.let { return TxtResult(it, false, host) }
+            val records = txtRecords(response).filter { record.containsMatchIn(it) }
+            if (records.isNotEmpty()) return TxtResult(records, false, host)
         }
-        return TxtResult(null, failed)
+        return TxtResult(emptyList(), failed)
     }
 
     /** MX is informational only: any failure -> null (no note). */
     private suspend fun queryMx(domain: String): List<String>? = try {
-        dns.resolve(domain, DnsApi.TYPE_MX).bodyOrNull()?.let { mxServers(it) }
+        query(domain, DnsApi.TYPE_MX)?.let { mxServers(it) }
     } catch (e: IOException) {
         null
     } catch (e: FarolException) {
@@ -255,19 +273,27 @@ internal class Checkers(
     }
 
     /** InternetDB: known ports and CVEs. 404 = no data (empty lists). */
-    suspend fun portsAndCves(ip: String): Pair<List<Int>, List<String>> {
+    suspend fun portsAndCves(ip: String): Pair<List<Int>, List<String>> =
+        knownPortsAndCves(ip) ?: (emptyList<Int>() to emptyList())
+
+    /** null if InternetDB has no record of the address (404). */
+    private suspend fun knownPortsAndCves(ip: String): Pair<List<Int>, List<String>>? {
         val response = internetDb.lookup(ip)
-        if (response.code() == HTTP_NOT_FOUND) return emptyList<Int>() to emptyList()
+        if (response.code() == HTTP_NOT_FOUND) return null
         val body = response.bodyOrNull() ?: throw FarolException(ErrorType.UNKNOWN)
         return body.ports.orEmpty() to body.vulns.orEmpty()
     }
 
-    /** InternetDB errors (5xx, 403, 429) make only this check UNAVAILABLE. */
+    /**
+     * No record of the address and InternetDB errors (5xx, 403, 429) make only this check
+     * UNAVAILABLE: an unknown address is not a safe one.
+     */
     suspend fun exposure(ip: String?): Check {
         if (ip == null) return Checks.unavailable(CheckId.EXPOSURE, texts.noIp)
         if (AddressGuard.isBlockedLiteral(ip)) return Checks.unavailable(CheckId.EXPOSURE, texts.blockedAddress)
         return try {
-            val (ports, cves) = portsAndCves(ip)
+            val (ports, cves) = knownPortsAndCves(ip)
+                ?: return Checks.unavailable(CheckId.EXPOSURE, texts.noExposureData)
             ExposureEvaluator.evaluate(ports, cves)
         } catch (e: FarolException) {
             Checks.unavailable(CheckId.EXPOSURE, texts.error)
@@ -308,7 +334,7 @@ internal class Checkers(
     }
 
     private suspend fun ipv6OrNull(domain: String): Boolean? = try {
-        dns.resolve(domain, DnsApi.TYPE_AAAA).bodyOrNull()?.let { hasIpv6(it) }
+        query(domain, DnsApi.TYPE_AAAA)?.let { hasIpv6(it) }
     } catch (e: IOException) {
         null
     }
@@ -318,7 +344,7 @@ internal class Checkers(
         var failed = false
         var found = false
         for (host in hosts) {
-            val response = dns.resolve(host, DnsApi.TYPE_CAA).bodyOrNull()
+            val response = query(host, DnsApi.TYPE_CAA)
             if (response == null) {
                 failed = true
             } else if (hasCaa(response)) {

@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import pt.ismai.farol.data.remote.AddressGuard
 import pt.ismai.farol.domain.AnalysisRepository
 import pt.ismai.farol.domain.Checks
 import pt.ismai.farol.domain.ScoreCalculator
@@ -52,6 +53,10 @@ internal class AnalysisRepositoryImpl(
     override fun analyze(input: String, force: Boolean): Flow<AnalysisProgress> = channelFlow {
         val target = TargetNormalizer.parse(input)
             ?: throw FarolException(ErrorType.INVALID_INPUT)
+        // A private or reserved address means nothing outside this network: ask nobody about it.
+        if (target.type == TargetType.IP && AddressGuard.isBlockedLiteral(target.value)) {
+            throw FarolException(ErrorType.PRIVATE_ADDRESS)
+        }
         val cached = if (force) null else readCache(target)
         if (cached != null) {
             send(cached)
@@ -201,9 +206,12 @@ internal class AnalysisRepositoryImpl(
     }
 }
 
-/** Newest saved analysis of [target] if it is at most 10 minutes old and had real data. */
+/**
+ * Newest saved analysis of [target] if it is at most 10 minutes old and had real data. A date in the
+ * future (saved by a device whose clock is ahead) is ignored.
+ */
 internal fun freshResult(all: List<AnalysisResult>, target: String, nowMs: Long): AnalysisResult? =
-    all.filter { it.target == target }.maxByOrNull { it.date }
+    all.filter { it.target == target && it.date <= nowMs }.maxByOrNull { it.date }
         ?.takeIf { nowMs - it.date <= CACHE_MS && !allUnavailable(it.checks) }
 
 /** Last and previous scores come from the saved analyses of the target. */

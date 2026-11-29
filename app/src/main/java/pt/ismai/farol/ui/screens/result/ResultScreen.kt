@@ -44,6 +44,7 @@ import pt.ismai.farol.domain.Lookalike
 import pt.ismai.farol.domain.LookalikeKind
 import pt.ismai.farol.domain.LookalikeWarning
 import pt.ismai.farol.domain.ScoreCalculator
+import pt.ismai.farol.domain.ScoreWeights
 import pt.ismai.farol.domain.model.TargetType
 import pt.ismai.farol.domain.model.AnalysisProgress
 import pt.ismai.farol.domain.model.Check
@@ -135,7 +136,7 @@ private fun ResultList(
     ) {
         item { ScoreGauge(progress.score, Modifier.fillMaxWidth(), analyzing = !progress.finished) }
         lookalike?.let { warning -> item { LookalikeCard(warning) } }
-        if (progress.finished && progress.score != null) item { ScoreBasis(progress.completed) }
+        if (progress.finished) item { ScoreBasis(progress.completed, progress.score) }
         progress.date?.let { date -> item { SavedDataNote(date, offline) } }
         items(progress.completed, key = { it.id }) { v ->
             CheckCard(v, onClick = progress.analysisId?.let { id -> { onDetail(id, v.id) } })
@@ -181,9 +182,16 @@ private fun LookalikeCard(warning: LookalikeWarning) {
     }
 }
 
-/** Says how many checks the score rests on and, when it applies, why the score was held down. */
+/** Says how many checks the score rests on and why it was held down, or why there is no score. */
 @Composable
-private fun ScoreBasis(checks: List<Check>) {
+private fun ScoreBasis(checks: List<Check>, score: Int?) {
+    if (score == null) {
+        Text(
+            stringResource(R.string.result_no_score, ScoreWeights.MIN_ANSWERED_CHECKS),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        return
+    }
     val coverage = ScoreCalculator.coverage(checks)
     val cap = ScoreCalculator.cap(checks)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -195,6 +203,7 @@ private fun ScoreBasis(checks: List<Check>) {
             val reason = when (cap.checkId) {
                 CheckId.CERTIFICATE -> R.string.result_cap_certificate
                 CheckId.REPUTATION -> R.string.result_cap_reputation
+                CheckId.REDIRECT -> R.string.result_cap_redirect
                 else -> R.string.result_cap_exposure
             }
             Text(stringResource(reason, cap.limit), style = MaterialTheme.typography.bodyMedium)

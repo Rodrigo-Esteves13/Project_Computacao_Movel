@@ -57,7 +57,12 @@ class LookalikeTest {
 
     @Test fun brandAloneAsASubdomainIsNotFlagged() {
         assertNull(Lookalike.detect("amazon.example.com"))
-        assertNull(Lookalike.detect("docs.github.example.org"))
+    }
+
+    @Test fun distinctiveBrandAsASubdomainIsCaught() {
+        assertEquals("github", brandOf("docs.github.example.org"))
+        assertEquals("paypal", brandOf("paypal.evil.com"))
+        assertEquals("apple", brandOf("apple-support.evil.com"))
     }
 
     @Test fun ordinaryWordsNearAShortBrandAreNotFlagged() {

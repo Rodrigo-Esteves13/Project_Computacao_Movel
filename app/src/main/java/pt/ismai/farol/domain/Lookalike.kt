@@ -20,13 +20,30 @@ object Lookalike {
     private const val PUNYCODE_PREFIX = "xn--"
     /** Shorter brands are one letter away from ordinary words ("baixa" and "caixa", "apply" and "apple"). */
     private const val MIN_BRAND_FOR_TYPO = 6
-    private const val MIN_BRAND_IN_WORDS = 5
 
     private val BRANDS = setOf(
         "google", "paypal", "facebook", "amazon", "microsoft", "apple", "netflix", "instagram",
         "whatsapp", "linkedin", "twitter", "youtube", "outlook", "github", "dropbox", "spotify",
         "binance", "coinbase", "revolut", "santander", "millenniumbcp", "novobanco", "mbway", "caixa",
     )
+
+    /** Real names that are one letter away from a brand. */
+    private val REAL_NAMES = setOf("revolt")
+
+    /** Brands that are also ordinary words: as a subdomain they need a familiar ending after them. */
+    private val ORDINARY_WORDS = setOf("apple", "amazon", "caixa", "outlook")
+
+    /** Words that fake pages put next to a brand, as in "paypal-login". */
+    private val BAIT_WORDS = setOf(
+        "login", "signin", "secure", "security", "verify", "account", "support", "update", "confirm",
+        "password", "pay", "bank",
+    )
+
+    /** Japanese and Korean normally write these scripts together. */
+    private val JAPANESE = setOf(
+        Character.UnicodeScript.HAN, Character.UnicodeScript.HIRAGANA, Character.UnicodeScript.KATAKANA,
+    )
+    private val KOREAN = setOf(Character.UnicodeScript.HAN, Character.UnicodeScript.HANGUL)
 
     /** Labels used before a country code, as in "example.com.pt" or "example.co.uk". */
     private val SECOND_LEVEL = setOf("com", "co", "net", "org", "gov", "edu")
@@ -49,31 +66,45 @@ object Lookalike {
         val shown = runCatching { IDN.toUnicode(domain) }.getOrDefault(domain)
         val scriptsPerLabel = shown.split('.').map { scriptsOf(it) }
         return when {
-            scriptsPerLabel.any { it.size > 1 } -> LookalikeWarning(LookalikeKind.MIXED_ALPHABETS, shown)
+            scriptsPerLabel.any { isMixed(it) } -> LookalikeWarning(LookalikeKind.MIXED_ALPHABETS, shown)
             scriptsPerLabel.any { s -> s.any { it != Character.UnicodeScript.LATIN } } ->
                 LookalikeWarning(LookalikeKind.OTHER_ALPHABET, shown)
             else -> null // accents only (cafe with an accent): ordinary international name
         }
     }
 
+    /** COMMON and INHERITED characters belong to no single alphabet (the Japanese long vowel mark). */
     private fun scriptsOf(label: String): Set<Character.UnicodeScript> = label
         .filter { it.isLetter() }
         .map { Character.UnicodeScript.of(it.code) }
+        .filter { it != Character.UnicodeScript.COMMON && it != Character.UnicodeScript.INHERITED }
         .toSet()
+
+    private fun isMixed(scripts: Set<Character.UnicodeScript>): Boolean =
+        scripts.size > 1 && !JAPANESE.containsAll(scripts) && !KOREAN.containsAll(scripts)
 
     private fun brandWarning(domain: String, labels: List<String>): LookalikeWarning? {
         val twoPartEnding = labels.size >= 3 && labels.last().length == 2 && labels[labels.size - 2] in SECOND_LEVEL
         val nameIndex = labels.size - if (twoPartEnding) 3 else 2
         val name = labels[nameIndex]
         if (name in BRANDS) return null
-        val brand = similarBrand(name) ?: brandAsSubdomain(labels.take(nameIndex)) ?: return null
+        val brand = similarBrand(name) ?: brandInSubdomains(labels.take(nameIndex)) ?: return null
         return LookalikeWarning(LookalikeKind.SIMILAR_TO_BRAND, domain, brand)
     }
 
-    /** "paypal.com.evil.net": the start reads like a brand's address, but the domain is another one. */
-    private fun brandAsSubdomain(subdomains: List<String>): String? = subdomains.zipWithNext()
-        .firstOrNull { (label, next) -> next in FAMILIAR_ENDINGS && plainText(label) in BRANDS }
-        ?.let { (label, _) -> plainText(label) }
+    /**
+     * "paypal.evil.net": a subdomain shows a brand, but the domain is another one. A brand that is an
+     * ordinary word counts only when it reads like an address, as in "caixa.pt.evil.net".
+     */
+    private fun brandInSubdomains(subdomains: List<String>): String? {
+        subdomains.forEachIndexed { index, label ->
+            val plain = plainText(label)
+            val readsLikeAddress = subdomains.getOrNull(index + 1) in FAMILIAR_ENDINGS
+            if (plain in BRANDS && (plain !in ORDINARY_WORDS || readsLikeAddress)) return plain
+            brandWithBait(plain)?.let { return it }
+        }
+        return null
+    }
 
     /** The name with the usual look-alike characters turned back into letters. */
     private fun plainText(name: String): String =
@@ -82,10 +113,17 @@ object Lookalike {
     private fun similarBrand(name: String): String? {
         val plain = plainText(name)
         if (plain in BRANDS) return plain
-        BRANDS.firstOrNull { it.length >= MIN_BRAND_FOR_TYPO && oneEditApart(plain, it) }?.let { return it }
-        // "paypal-login", "secure-paypal": the brand is one word of a longer name.
-        return name.split('-').firstOrNull { it in BRANDS && it.length >= MIN_BRAND_IN_WORDS }
-            .takeIf { name.contains('-') }
+        if (plain !in REAL_NAMES) {
+            BRANDS.firstOrNull { it.length >= MIN_BRAND_FOR_TYPO && oneEditApart(plain, it) }?.let { return it }
+        }
+        return brandWithBait(plain)
+    }
+
+    /** "paypal-login", "secure-paypal": the brand is one word of a longer name, next to a bait word. */
+    private fun brandWithBait(plain: String): String? {
+        val words = plain.split('-')
+        if (words.none { it in BAIT_WORDS }) return null
+        return words.firstOrNull { it in BRANDS }
     }
 
     /** true if the texts differ by exactly one insertion, deletion or substitution. */

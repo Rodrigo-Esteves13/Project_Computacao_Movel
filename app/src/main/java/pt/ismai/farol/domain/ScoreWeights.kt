@@ -27,7 +27,13 @@ object ScoreWeights {
     const val CAP_EXPOSURE_FAIL = 60
     const val CAP_REPUTATION_FAIL = 40
 
-    // Certificate: >30 days = maximum; 8..30 = medium; <=7 (or expired) = short; invalid = 0.
+    /** A redirect that leaves the registered domain is not followed, and holds the score down. */
+    const val CAP_REDIRECT_ELSEWHERE = 60
+
+    /** A domain needs its certificate and at least this many scored checks to get a number. */
+    const val MIN_ANSWERED_CHECKS = 3
+
+    // Certificate: >30 days = maximum; 8..30 = medium; <=7 = short; expired or invalid = 0.
     const val CERT_DAYS_SAFE = 30
     const val CERT_DAYS_CRITICAL = 7
     const val CERT_POINTS_MEDIUM = 15
@@ -64,7 +70,7 @@ object ScoreWeights {
     const val EMAIL_SPF = 8
     const val EMAIL_DMARC = 6
     const val EMAIL_DMARC_POLICY = 6
-    /** SPF ending in ?all (neutral) says nothing about unknown senders: half the points. */
+    /** A neutral SPF (?all, or no "all" and no redirect) says nothing about unknown senders: half the points. */
     const val EMAIL_SPF_NEUTRAL = 4
     /** A strong DMARC policy applied to only part of the mail (pct below 100): half the points. */
     const val EMAIL_DMARC_POLICY_PARTIAL = 3

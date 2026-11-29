@@ -17,6 +17,7 @@ interface DataTexts {
     val mxNone: String
     val noReputationKey: String
     val unknownToVirusTotal: String
+    val noExposureData: String
 }
 
 /** The real texts, from strings_data.xml. */
@@ -34,4 +35,5 @@ class AndroidDataTexts(context: Context) : DataTexts {
     override val mxNone: String get() = ctx.getString(R.string.data_mx_none)
     override val noReputationKey: String get() = ctx.getString(R.string.data_reason_no_reputation_key)
     override val unknownToVirusTotal: String get() = ctx.getString(R.string.data_reason_unknown_to_virustotal)
+    override val noExposureData: String get() = ctx.getString(R.string.data_reason_no_exposure_data)
 }

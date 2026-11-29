@@ -14,6 +14,7 @@ import pt.ismai.farol.domain.ScoreCalculator
 import pt.ismai.farol.domain.cleanTxt
 import pt.ismai.farol.domain.model.AnalysisResult
 import pt.ismai.farol.domain.model.Check
+import pt.ismai.farol.domain.model.CheckId
 import pt.ismai.farol.domain.model.CheckState
 
 /** Pure logic for interpreting the responses (testable without Android). */
@@ -46,19 +47,20 @@ fun hasIpv6(response: DnsResponse?): Boolean = response?.answers.orEmpty().any {
 /** true if the answer holds at least one CAA record (which authorities may issue certificates). */
 fun hasCaa(response: DnsResponse?): Boolean = response?.answers.orEmpty().any { it.type == DNS_TYPE_CAA }
 
-/** First TXT record (quotes removed) that starts with [prefix], case-insensitive. */
-fun txtWithPrefix(response: DnsResponse?, prefix: String): String? =
+/** The TXT records of an answer, quotes removed. */
+fun txtRecords(response: DnsResponse?): List<String> =
     response?.answers.orEmpty()
         .filter { it.type == DNS_TYPE_TXT }
         .mapNotNull { it.data?.cleanTxt()?.trim() }
-        .firstOrNull { it.startsWith(prefix, ignoreCase = true) }
 
-/** [host] followed by its parent domains (up to [levels]), always keeping >= 2 labels. */
-fun hostHierarchy(host: String, levels: Int = 2): List<String> {
+/** First TXT record that starts with [prefix], case-insensitive. */
+fun txtWithPrefix(response: DnsResponse?, prefix: String): String? =
+    txtRecords(response).firstOrNull { it.startsWith(prefix, ignoreCase = true) }
+
+/** [host] followed by all its parent domains, always keeping >= 2 labels. */
+fun hostHierarchy(host: String): List<String> {
     val labels = host.trim('.').split('.')
-    return (0..levels).mapNotNull { n ->
-        labels.drop(n).takeIf { it.size >= MIN_LABELS }?.joinToString(".")
-    }
+    return (0..labels.size - MIN_LABELS).map { n -> labels.drop(n).joinToString(".") }
 }
 
 /**
@@ -141,9 +143,11 @@ fun vcardValue(vcard: JsonArray?, field: String): String? {
     return null
 }
 
-/** Days until expiry (negative if already expired); null without a date. */
+private const val SECONDS_PER_DAY = 86_400L
+
+/** Whole days until expiry, rounded down (so one hour after expiry is -1); null without a date. */
 fun daysRemaining(expiresAt: Instant?, now: Instant): Long? =
-    expiresAt?.let { ChronoUnit.DAYS.between(now, it) }
+    expiresAt?.let { Math.floorDiv(ChronoUnit.SECONDS.between(now, it), SECONDS_PER_DAY) }
 
 /** Readable issuer name from the DN ("CN=R3,O=Lets Encrypt,C=US" -> "Lets Encrypt"). */
 fun issuerName(dn: String?): String? {
@@ -168,8 +172,10 @@ fun resultChanged(previous: AnalysisResult?, latest: AnalysisResult): Boolean {
     val after = answered(latest).keys
     if (before == after) return previous.score != latest.score
     val common = before intersect after
-    fun commonScore(r: AnalysisResult) = ScoreCalculator.calculate(r.checks.filter { it.id in common })
-    return commonScore(previous) != commonScore(latest)
+    fun commonScore(r: AnalysisResult) = ScoreCalculator.cappedScore(r.checks.filter { it.id in common })
+    // A site that starts (or stops) redirecting elsewhere changed, though no shared check shows it.
+    val redirectChanged = CheckId.CERTIFICATE in common && (CheckId.REDIRECT in before) != (CheckId.REDIRECT in after)
+    return redirectChanged || commonScore(previous) != commonScore(latest)
 }
 
 /** Titles of the checks answered by both analyses whose state differs. */

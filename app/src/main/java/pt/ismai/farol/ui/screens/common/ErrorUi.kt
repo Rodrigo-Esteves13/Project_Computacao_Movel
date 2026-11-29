@@ -12,5 +12,6 @@ fun Throwable.messageRes(): Int = when ((this as? FarolException)?.type) {
     ErrorType.DOMAIN_NOT_FOUND -> R.string.error_domain
     ErrorType.RATE_LIMITED -> R.string.error_rate_limit
     ErrorType.INVALID_INPUT -> R.string.error_invalid
+    ErrorType.PRIVATE_ADDRESS -> R.string.error_private_address
     ErrorType.UNKNOWN, null -> R.string.error_generic
 }

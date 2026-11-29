@@ -47,9 +47,10 @@ class HeadersEvaluatorTest {
     }
 
     @Test
-    fun hstsWithoutAMaxAgeIsWeak() {
+    fun hstsWithoutAMaxAgeCountsAsMissing() {
         val v = HeadersEvaluator.evaluate(mapOf("strict-transport-security" to "includeSubDomains", csp, xcto, xfo, ref))
-        assertEquals(17, v.points)
+        assertEquals(14, v.points)
+        assertEquals("4 of 5 protections active", v.summary)
     }
 
     @Test
@@ -65,7 +66,9 @@ class HeadersEvaluatorTest {
     fun threshold16IsOk() {
         // 16 is not reachable: the neighbours are 15 (WARNING) and 17 (OK).
         // frame-ancestors in the CSP counts as X-Frame-Options: 6 + 5 + 3 + 3 = 17
-        val v = HeadersEvaluator.evaluate(mapOf(hsts, "content-security-policy" to "frame-ancestors 'none'", xcto))
+        val v = HeadersEvaluator.evaluate(
+            mapOf(hsts, "content-security-policy" to "default-src 'self'; frame-ancestors 'none'", xcto),
+        )
         assertEquals(17, v.points)
         assertEquals(CheckState.OK, v.state)
         assertFalse(v.detail.contains("X-Frame-Options:"))

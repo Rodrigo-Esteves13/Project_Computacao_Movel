@@ -51,11 +51,11 @@ class ParsersTest {
         assertEquals("v=dmarc1; p=reject", txtWithPrefix(r, "v=DMARC1"))
     }
 
-    @Test fun hostHierarchy_climbsUpTo2LevelsKeepingTwoLabels() {
+    @Test fun hostHierarchy_climbsToTheLastTwoLabels() {
         assertEquals(listOf("www.github.com", "github.com"), hostHierarchy("www.github.com"))
         assertEquals(listOf("github.com"), hostHierarchy("github.com"))
         assertEquals(
-            listOf("a.b.c.d.pt", "b.c.d.pt", "c.d.pt"),
+            listOf("a.b.c.d.pt", "b.c.d.pt", "c.d.pt", "d.pt"),
             hostHierarchy("a.b.c.d.pt"),
         )
     }
