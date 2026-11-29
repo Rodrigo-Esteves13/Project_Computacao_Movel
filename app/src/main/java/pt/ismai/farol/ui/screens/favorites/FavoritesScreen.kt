@@ -25,6 +25,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -35,6 +38,7 @@ import pt.ismai.farol.ui.components.SearchField
 import pt.ismai.farol.ui.components.EmptyState
 import pt.ismai.farol.ui.screens.common.BackTopBar
 import pt.ismai.farol.ui.screens.common.CompactScore
+import pt.ismai.farol.ui.screens.common.ErrorWithRetry
 import pt.ismai.farol.domain.model.CheckState
 import pt.ismai.farol.ui.components.color
 
@@ -53,7 +57,7 @@ fun FavoritesScreen(container: AppContainer, onBack: () -> Unit, onOpen: (target
                 onRecheck = vm::recheck,
             )
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                FavoritesBody(state, onOpen, vm::remove)
+                FavoritesBody(state, onOpen, vm::remove, vm::retry)
             }
         }
     }
@@ -85,7 +89,11 @@ private fun RecheckBar(recheckState: RecheckState, active: Boolean, onRecheck: (
     ) { Text(stringResource(R.string.favorites_recheck)) }
     if (running != null) RecheckProgress(running)
     if (recheckState is RecheckState.Failed) {
-        Text(stringResource(recheckState.message), color = MaterialTheme.colorScheme.error)
+        Text(
+            stringResource(recheckState.message),
+            Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            color = MaterialTheme.colorScheme.error,
+        )
     }
 }
 
@@ -103,9 +111,15 @@ private fun RecheckProgress(r: RecheckState.Running) {
 }
 
 @Composable
-private fun FavoritesBody(state: FavoritesUiState, onOpen: (String) -> Unit, onRemove: (String) -> Unit) {
+private fun FavoritesBody(
+    state: FavoritesUiState,
+    onOpen: (String) -> Unit,
+    onRemove: (String) -> Unit,
+    onRetry: () -> Unit,
+) {
     when (state) {
         FavoritesUiState.Loading -> Unit
+        is FavoritesUiState.Error -> ErrorWithRetry(state.message, onRetry)
         is FavoritesUiState.Ready -> if (state.items.isEmpty()) {
             EmptyState(Icons.Filled.StarBorder, stringResource(R.string.favorites_empty))
         } else {

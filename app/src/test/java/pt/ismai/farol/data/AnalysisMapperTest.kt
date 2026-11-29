@@ -37,6 +37,27 @@ class AnalysisMapperTest {
         assertNull(AnalysisMapper.fromMap(1L, mapOf(AnalysisMapper.FIELD_RESULT_JSON to "not json")))
     }
 
+    private fun json(type: String = "\"DOMAIN\"", state: String = "\"OK\"", target: String = "\"a.com\""): Map<String, Any?> {
+        val check = """{"id":"email","title":"Email","state":$state,"summary":"s","detail":"d","points":1,"weight":2}"""
+        return mapOf(
+            AnalysisMapper.FIELD_RESULT_JSON to """{"target":$target,"type":$type,"checks":[$check],"score":5,"date":1}""",
+        )
+    }
+
+    @Test fun aCompleteDocumentIsRead() {
+        assertEquals("a.com", AnalysisMapper.fromMap(1L, json())?.target)
+    }
+
+    @Test fun documentsWithNullsInNonNullFields_areSkipped() {
+        assertNull("unknown enum", AnalysisMapper.fromMap(1L, json(type = "\"PHONE\"")))
+        assertNull("unknown check state", AnalysisMapper.fromMap(1L, json(state = "\"MAYBE\"")))
+        assertNull("missing target", AnalysisMapper.fromMap(1L, json(target = "null")))
+        val noChecks = """{"target":"a.com","type":"DOMAIN","score":5,"date":1}"""
+        assertNull("missing checks", AnalysisMapper.fromMap(1L, mapOf(AnalysisMapper.FIELD_RESULT_JSON to noChecks)))
+        val noTitle = """{"target":"a.com","type":"DOMAIN","checks":[{"id":"email","state":"OK","summary":"s","detail":"d"}],"date":1}"""
+        assertNull("check without title", AnalysisMapper.fromMap(1L, mapOf(AnalysisMapper.FIELD_RESULT_JSON to noTitle)))
+    }
+
     @Test fun resultWithoutScore_roundTrips() {
         val noScore = result.copy(score = null)
         assertEquals(noScore.copy(id = 7L), AnalysisMapper.fromMap(7L, AnalysisMapper.toMap(noScore)))

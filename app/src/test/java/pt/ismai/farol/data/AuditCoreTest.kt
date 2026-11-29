@@ -49,6 +49,8 @@ import pt.ismai.farol.domain.model.FarolException
 import pt.ismai.farol.domain.model.TargetType
 import pt.ismai.farol.util.NetworkStatus
 import retrofit2.Response
+import pt.ismai.farol.domain.model.ConnectionType
+import pt.ismai.farol.TestTexts
 
 /** One test per audit finding of the scoring, network and repository code. */
 class AuditCoreTest {
@@ -66,6 +68,7 @@ class AuditCoreTest {
         override val mxNone = "no mx"
         override val noReputationKey = "no key"
         override val unknownToVirusTotal = "unknown to vt"
+        override val virusTotalQuota = "vt quota"
         override val noExposureData = "no exposure data"
     }
 
@@ -145,14 +148,15 @@ class AuditCoreTest {
         val repo = AnalysisRepositoryImpl(
             Checkers(
                 dns, internetDbApi, ipify, rdap, HttpChecker(okHttp), virusTotal, "", Texts,
-                PtWhois { ptRegistration },
+                PtWhois { ptRegistration }, TestTexts,
             ) { Instant.parse("2026-01-11T12:00:00Z") },
             object : NetworkStatus {
                 override fun hasInternet() = true
-                override fun connectionType() = "Wi-Fi"
+                override fun connectionType() = ConnectionType.WIFI
             },
             Texts,
             store,
+            TestTexts,
         ) { 1_000_000L }
 
         suspend fun analyze(target: String): AnalysisProgress = repo.analyze(target, force = true).last()

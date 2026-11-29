@@ -37,7 +37,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.annotation.StringRes
@@ -77,7 +79,11 @@ fun AuthScreen(viewModel: AuthViewModel) {
                 onDone = viewModel::submit,
             )
             ui.error?.let {
-                Text(stringResource(it.messageRes()), color = MaterialTheme.colorScheme.error)
+                Text(
+                    stringResource(it.messageRes()),
+                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    color = MaterialTheme.colorScheme.error,
+                )
             }
             Button(onClick = viewModel::submit, enabled = !ui.busy, modifier = Modifier.fillMaxWidth()) {
                 if (ui.busy) {
@@ -85,7 +91,7 @@ fun AuthScreen(viewModel: AuthViewModel) {
                 }
                 Text(stringResource(if (ui.registering) R.string.auth_action_register else R.string.auth_action_sign_in))
             }
-            TextButton(onClick = viewModel::toggleMode, modifier = Modifier.fillMaxWidth()) {
+            TextButton(onClick = viewModel::toggleMode, enabled = !ui.busy, modifier = Modifier.fillMaxWidth()) {
                 Text(
                     stringResource(
                         if (ui.registering) R.string.auth_switch_to_sign_in else R.string.auth_switch_to_register,

@@ -1,7 +1,9 @@
 package pt.ismai.farol.data
 
 import java.io.IOException
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
@@ -37,7 +39,9 @@ import pt.ismai.farol.data.remote.dto.RdapIp
 import pt.ismai.farol.data.repository.AnalysisRepositoryImpl
 import pt.ismai.farol.data.repository.Checkers
 import pt.ismai.farol.data.repository.DataTexts
+import pt.ismai.farol.data.repository.AnalysisStore
 import pt.ismai.farol.data.repository.InMemoryAnalysisStore
+import pt.ismai.farol.domain.model.AnalysisResult
 import pt.ismai.farol.domain.model.CheckId
 import pt.ismai.farol.domain.model.CheckState
 import pt.ismai.farol.domain.model.ErrorType
@@ -45,8 +49,11 @@ import pt.ismai.farol.domain.model.FarolException
 import pt.ismai.farol.domain.model.TargetType
 import pt.ismai.farol.util.NetworkStatus
 import retrofit2.Response
+import pt.ismai.farol.domain.model.ConnectionType
+import pt.ismai.farol.TestTexts
 
 /** The repository with fake network sources: no Android, no internet. */
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class AnalysisRepositoryTest {
 
     private object Texts : DataTexts {
@@ -63,11 +70,12 @@ class AnalysisRepositoryTest {
         override val noReputationKey = "no key"
         override val unknownToVirusTotal = "unknown to vt"
         override val noExposureData = "no exposure data"
+        override val virusTotalQuota = "vt quota"
     }
 
     private class FakeNetwork(var online: Boolean = true) : NetworkStatus {
         override fun hasInternet() = online
-        override fun connectionType() = "Wi-Fi"
+        override fun connectionType() = ConnectionType.WIFI
     }
 
     /** Counts calls, so a test can prove that the cache avoided the network. */
@@ -141,13 +149,13 @@ class AnalysisRepositoryTest {
 
     private class Setup(
         val repo: AnalysisRepositoryImpl,
-        val store: InMemoryAnalysisStore,
+        val store: AnalysisStore,
         val fakes: Fakes,
         val network: FakeNetwork,
         val clock: LongArray,
     )
 
-    private fun setup(virusTotalKey: String = ""): Setup {
+    private fun setup(virusTotalKey: String = "", store: AnalysisStore = InMemoryAnalysisStore()): Setup {
         val fakes = Fakes()
         val network = FakeNetwork()
         val clock = longArrayOf(1_000_000L)
@@ -159,10 +167,9 @@ class AnalysisRepositoryTest {
         }.build()
         val checkers = Checkers(
             fakes.dns, fakes.internetDbApi, fakes.ipify, fakes.rdap, HttpChecker(okHttp),
-            fakes.virusTotalApi, virusTotalKey, Texts, fakes.ptWhois,
+            fakes.virusTotalApi, virusTotalKey, Texts, fakes.ptWhois, TestTexts,
         ) { java.time.Instant.parse("2026-01-11T12:00:00Z") }
-        val store = InMemoryAnalysisStore()
-        val repo = AnalysisRepositoryImpl(checkers, network, Texts, store) { clock[0] }
+        val repo = AnalysisRepositoryImpl(checkers, network, Texts, store, TestTexts) { clock[0] }
         return Setup(repo, store, fakes, network, clock)
     }
 
@@ -387,7 +394,10 @@ class AnalysisRepositoryTest {
         assertEquals(CheckState.UNAVAILABLE, s.repo.analyze("example.com").last().completed.first { it.id == CheckId.REPUTATION }.state)
         s.fakes.virusTotal = { Response.error(429, "".toResponseBody()) }
         val last = s.repo.analyze("example.com", force = true).last()
-        assertEquals(CheckState.UNAVAILABLE, last.completed.first { it.id == CheckId.REPUTATION }.state)
+        val reputation = last.completed.first { it.id == CheckId.REPUTATION }
+        assertEquals(CheckState.UNAVAILABLE, reputation.state)
+        // The quota has its own reason, not the generic "could not be completed".
+        assertEquals("vt quota", reputation.detail)
         assertNotNull(last.score)
     }
 
@@ -413,18 +423,18 @@ class AnalysisRepositoryTest {
     @Test fun favorites_toggleAndShowTheLatestScore() = runTest {
         val s = setup()
         assertFalse(s.repo.isFavorite("8.8.8.8").first())
-        s.repo.toggleFavorite("8.8.8.8")
+        s.repo.setFavorite("8.8.8.8", true)
         assertTrue(s.repo.isFavorite("8.8.8.8").first())
         assertNull(s.repo.favorites().first().single().score)
         s.repo.analyze("8.8.8.8").last()
         assertNotNull(s.repo.favorites().first().single().score)
-        s.repo.toggleFavorite("8.8.8.8")
+        s.repo.setFavorite("8.8.8.8", false)
         assertTrue(s.repo.favorites().first().isEmpty())
     }
 
     @Test fun recheckFavorites_startsWithTheOldestAnalysis() = runTest {
         val s = setup()
-        listOf("8.8.8.8", "1.1.1.1", "9.9.9.9").forEach { s.repo.toggleFavorite(it) }
+        listOf("8.8.8.8", "1.1.1.1", "9.9.9.9").forEach { s.repo.setFavorite(it, true) }
         s.repo.analyze("1.1.1.1").last()
         s.clock[0] += 60_000
         s.repo.analyze("8.8.8.8").last()
@@ -434,7 +444,7 @@ class AnalysisRepositoryTest {
 
     @Test fun recheckFavorites_forcesAFreshAnalysisOfEach() = runTest {
         val s = setup()
-        s.repo.toggleFavorite("8.8.8.8")
+        s.repo.setFavorite("8.8.8.8", true)
         s.repo.analyze("8.8.8.8").last()
         val before = s.fakes.internetDbCalls
         assertEquals(listOf("8.8.8.8"), s.repo.recheckFavorites().toList())
@@ -447,6 +457,106 @@ class AnalysisRepositoryTest {
         s.clock[0] += 60_000
         s.repo.analyze("1.1.1.1").last()
         assertEquals(listOf("1.1.1.1", "8.8.8.8"), s.repo.history().first().map { it.target })
+    }
+
+    @Test fun setFavorite_isIdempotent_soTwoQuickTapsNeverUndoEachOther() = runTest {
+        val s = setup()
+        s.repo.setFavorite("8.8.8.8", true)
+        s.repo.setFavorite("8.8.8.8", true)
+        assertTrue(s.repo.isFavorite("8.8.8.8").first())
+        s.repo.setFavorite("8.8.8.8", false)
+        s.repo.setFavorite("8.8.8.8", false)
+        assertFalse(s.repo.isFavorite("8.8.8.8").first())
+    }
+
+    /** Behaves like the Firestore store: it only writes for the account given as owner. */
+    private class AccountStore(var current: String?) : AnalysisStore {
+        private val inner = InMemoryAnalysisStore()
+        val savedFor = mutableListOf<String?>()
+        override val analyses: Flow<List<AnalysisResult>> get() = inner.analyses
+        override val favorites: Flow<List<String>> get() = inner.favorites
+        override suspend fun owner(): String? = current
+        override suspend fun save(result: AnalysisResult, owner: String?): Long? {
+            if (current == null || current != owner) return null
+            savedFor += owner
+            return inner.save(result, owner)
+        }
+        override suspend fun delete(id: Long) = inner.delete(id)
+        override suspend fun clear() = inner.clear()
+        override suspend fun setFavorite(target: String, favorite: Boolean) = inner.setFavorite(target, favorite)
+    }
+
+    @Test fun anAnalysisIsSavedForTheAccountThatStartedIt() = runTest {
+        val store = AccountStore(current = "A")
+        setup(store = store).repo.analyze("8.8.8.8").last()
+        assertEquals(listOf<String?>("A"), store.savedFor)
+    }
+
+    @Test fun anAccountChangeDuringAnAnalysis_savesNothing() = runTest {
+        val store = AccountStore(current = "A")
+        val s = setup(store = store)
+        s.fakes.internetDb = {
+            store.current = "B"
+            Response.success(InternetDbResponse(ports = listOf(443)))
+        }
+        val last = s.repo.analyze("8.8.8.8").last()
+        assertTrue(store.savedFor.isEmpty())
+        assertNull(last.analysisId)
+    }
+
+    @Test fun recheckFavorites_stopsAsSoonAsTheAccountChanges() = runTest {
+        val store = AccountStore(current = "A")
+        val s = setup(store = store)
+        listOf("8.8.8.8", "1.1.1.1").forEach { s.repo.setFavorite(it, true) }
+        s.fakes.internetDb = {
+            store.current = "B"
+            Response.success(InternetDbResponse(ports = listOf(443)))
+        }
+        val rechecked = s.repo.recheckFavorites().toList()
+        assertTrue(rechecked.size <= 1)
+        assertEquals(1, s.fakes.internetDbCalls)
+        assertTrue(store.savedFor.isEmpty())
+    }
+
+    @Test fun recheckFavorites_waits15sBetweenDomains_whenVirusTotalIsUsed() = runTest {
+        val s = setup(virusTotalKey = "k")
+        listOf("a.example", "b.example", "c.example").forEach { s.repo.setFavorite(it, true) }
+        val start = testScheduler.currentTime
+        s.repo.recheckFavorites().toList()
+        assertEquals(30_000L, testScheduler.currentTime - start)
+    }
+
+    @Test fun recheckFavorites_doesNotWait_withoutAKeyOrForAddresses() = runTest {
+        val noKey = setup()
+        listOf("a.example", "b.example").forEach { noKey.repo.setFavorite(it, true) }
+        val start = testScheduler.currentTime
+        noKey.repo.recheckFavorites().toList()
+        val withKey = setup(virusTotalKey = "k")
+        listOf("8.8.8.8", "a.example", "1.1.1.1").forEach { withKey.repo.setFavorite(it, true) }
+        withKey.repo.recheckFavorites().toList()
+        assertEquals(0L, testScheduler.currentTime - start)
+    }
+
+    @Test fun anUnreadableHistory_doesNotStopAnAnalysis() = runTest {
+        val broken = object : AnalysisStore by InMemoryAnalysisStore() {
+            override val analyses: Flow<List<AnalysisResult>> = flow { throw FarolException(ErrorType.DATA_UNAVAILABLE) }
+        }
+        assertTrue(setup(store = broken).repo.analyze("8.8.8.8").last().finished)
+    }
+
+    @Test fun myNetworkWithoutARecord_isUnavailable_notSafe() = runTest {
+        val s = setup()
+        s.fakes.internetDb = { Response.error(404, "".toResponseBody()) }
+        val network = s.repo.myNetwork()
+        assertFalse(network.hasRecord)
+        assertEquals(CheckState.UNAVAILABLE, network.exposure.state)
+        assertEquals("no exposure data", network.exposure.detail)
+    }
+
+    @Test fun myNetworkWithARecord_isEvaluated() = runTest {
+        val network = setup().repo.myNetwork()
+        assertTrue(network.hasRecord)
+        assertEquals(listOf(443), network.ports)
     }
 
     private fun assertNotEquals(unexpected: Any?, actual: Any?) = assertFalse(unexpected == actual)

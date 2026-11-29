@@ -27,7 +27,7 @@ interface AnalysisRepository {
 
     fun favorites(): Flow<List<FavoriteInfo>>
     fun isFavorite(target: String): Flow<Boolean>
-    suspend fun toggleFavorite(target: String)
+    suspend fun setFavorite(target: String, favorite: Boolean)
 
     /** Rechecks SEQUENTIALLY. Emits the target that was just rechecked. */
     fun recheckFavorites(): Flow<String>

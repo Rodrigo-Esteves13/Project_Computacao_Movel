@@ -2,9 +2,11 @@ package pt.ismai.farol.ui.screens.result
 
 import android.util.Log
 import androidx.annotation.StringRes
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -22,6 +24,7 @@ import pt.ismai.farol.domain.model.AnalysisProgress
 import pt.ismai.farol.domain.model.AnalysisResult
 import pt.ismai.farol.domain.reportText
 import pt.ismai.farol.ui.screens.common.messageRes
+import pt.ismai.farol.domain.Texts
 
 sealed interface ResultUiState {
     data object Loading : ResultUiState
@@ -33,16 +36,19 @@ class ResultViewModel(
     private val repository: AnalysisRepository,
     private val target: String,
     private val initialAnalysisId: Long,
+    private val savedState: SavedStateHandle,
 ) : ViewModel() {
     private val _state = MutableStateFlow<ResultUiState>(ResultUiState.Loading)
     val state: StateFlow<ResultUiState> = _state.asStateFlow()
 
+    /** A favorite state that cannot be read shows as "not a favorite" instead of crashing the screen. */
     val isFavorite: StateFlow<Boolean> = repository.isFavorite(target)
+        .catch { emit(false) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(SHARING_TIMEOUT_MS), false)
 
     private val handler = CoroutineExceptionHandler { _, error ->
         Log.e(TAG, "Unhandled error", error)
-        _state.value = ResultUiState.Error(R.string.error_generic)
+        _state.value = ResultUiState.Error(error.messageRes())
     }
     private var job: Job? = null
     private var analysisDate = System.currentTimeMillis()
@@ -51,22 +57,33 @@ class ResultViewModel(
         retry()
     }
 
+    /**
+     * After "Re-analyze" the screen no longer shows the saved analysis: the flag in the saved state
+     * keeps a screen rebuilt after process death from reopening the old one (the new one is then
+     * read from the cache).
+     */
     fun retry() {
-        if (initialAnalysisId >= 0) loadSaved() else analyze(force = false)
+        val reanalyzed = savedState[KEY_REANALYZED] ?: false
+        if (initialAnalysisId >= 0 && !reanalyzed) loadSaved() else analyze(force = false)
     }
 
-    fun reanalyze() = analyze(force = true)
+    fun reanalyze() {
+        savedState[KEY_REANALYZED] = true
+        analyze(force = true)
+    }
 
+    /** Sets the opposite of what the star shows: two quick taps both ask for the same value. */
     fun toggleFavorite() {
-        viewModelScope.launch(handler) { repository.toggleFavorite(target) }
+        viewModelScope.launch(handler) { repository.setFavorite(target, !isFavorite.value) }
     }
 
     /** Report text to share, or null if there is no result yet. */
-    fun report(): String? {
+    fun report(texts: Texts): String? {
         val progress = (_state.value as? ResultUiState.Success)?.progress?.takeIf { it.finished } ?: return null
-        return reportText(
-            AnalysisResult(target, progress.type, progress.completed, progress.score, analysisDate, progress.analysisId ?: 0),
+        val result = AnalysisResult(
+            target, progress.type, progress.completed, progress.score, analysisDate, progress.analysisId ?: 0,
         )
+        return reportText(result, texts)
     }
 
     private fun analyze(force: Boolean) {
@@ -100,9 +117,10 @@ class ResultViewModel(
     companion object {
         private const val TAG = "Farol"
         private const val SHARING_TIMEOUT_MS = 5_000L
+        private const val KEY_REANALYZED = "reanalyzed"
 
         fun factory(repository: AnalysisRepository, target: String, analysisId: Long): ViewModelProvider.Factory =
-            viewModelFactory { initializer { ResultViewModel(repository, target, analysisId) } }
+            viewModelFactory { initializer { ResultViewModel(repository, target, analysisId, createSavedStateHandle()) } }
     }
 }
 

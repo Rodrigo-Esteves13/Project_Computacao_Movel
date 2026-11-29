@@ -17,8 +17,14 @@ interface AnalysisStore {
     /** Favorite targets, in the order they were added. */
     val favorites: Flow<List<String>>
 
-    /** Stores [result] and returns the id it was saved under. */
-    suspend fun save(result: AnalysisResult): Long
+    /** The account the data belongs to right now (its uid), or null when there are no accounts or nobody is signed in. */
+    suspend fun owner(): String?
+
+    /**
+     * Stores [result] for [owner] (read with [owner] when the work started) and returns the id it
+     * was saved under, or null when nothing was written because the account changed meanwhile.
+     */
+    suspend fun save(result: AnalysisResult, owner: String?): Long?
 
     suspend fun delete(id: Long)
     suspend fun clear()
@@ -34,7 +40,10 @@ class InMemoryAnalysisStore : AnalysisStore {
     override val analyses: Flow<List<AnalysisResult>> = items
     override val favorites: Flow<List<String>> = favoriteList
 
-    override suspend fun save(result: AnalysisResult): Long {
+    /** No accounts here: there is no owner, and saving always works. */
+    override suspend fun owner(): String? = null
+
+    override suspend fun save(result: AnalysisResult, owner: String?): Long? {
         val id = synchronized(this) { nextId++ }
         items.update { it + result.copy(id = id) }
         return id

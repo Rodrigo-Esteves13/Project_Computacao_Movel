@@ -85,16 +85,19 @@ data class FavoriteInfo(
     val changedChecks: List<String> = emptyList(),
 )
 
+/** How the device is connected; the screen turns it into text. */
+enum class ConnectionType { WIFI, MOBILE, OTHER, NONE }
+
 data class NetworkResult(
     val publicIp: String,
-    /** "Wi-Fi", "Mobile data", "Other" or "No connection" */
-    val connectionType: String,
+    val connectionType: ConnectionType,
     val ports: List<Int>,
     val cves: List<String>,
     val exposure: Check,
+    val hasRecord: Boolean = true,
 )
 
-enum class ErrorType { NO_INTERNET, DOMAIN_NOT_FOUND, RATE_LIMITED, INVALID_INPUT, PRIVATE_ADDRESS, UNKNOWN }
+enum class ErrorType { NO_INTERNET, DOMAIN_NOT_FOUND, RATE_LIMITED, INVALID_INPUT, PRIVATE_ADDRESS, DATA_UNAVAILABLE, UNKNOWN }
 
 /** The repositories throw this; the ViewModel catches it and maps it to an error string. */
 class FarolException(val type: ErrorType, cause: Throwable? = null) : Exception(type.name, cause)

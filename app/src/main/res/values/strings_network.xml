@@ -11,5 +11,10 @@
     <string name="network_no_ports">No known ports</string>
     <string name="network_cves">Known vulnerabilities (CVE)</string>
     <string name="network_no_cves">None</string>
+    <string name="network_no_data">No data</string>
+    <string name="network_type_wifi">Wi-Fi</string>
+    <string name="network_type_mobile">Mobile data</string>
+    <string name="network_type_other">Other</string>
+    <string name="network_type_none">No connection</string>
 
 </resources>

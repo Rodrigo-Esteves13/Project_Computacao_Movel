@@ -41,6 +41,7 @@ import pt.ismai.farol.domain.model.AnalysisSummary
 import pt.ismai.farol.ui.components.EmptyState
 import pt.ismai.farol.ui.screens.common.BackTopBar
 import pt.ismai.farol.ui.screens.common.CompactScore
+import pt.ismai.farol.ui.screens.common.ErrorWithRetry
 import pt.ismai.farol.ui.screens.common.formatDate
 
 private const val ARCHIVE_KEY = "archive"
@@ -67,7 +68,7 @@ fun HistoryScreen(
             }
         },
     ) { padding ->
-        HistoryBody(state, Modifier.padding(padding), onOpenAnalysis, vm::delete)
+        HistoryBody(state, Modifier.padding(padding), onOpenAnalysis, vm::delete, vm::retry)
     }
     if (confirmDeleteAll) {
         DeleteAllDialog(
@@ -86,10 +87,12 @@ internal fun HistoryBody(
     modifier: Modifier,
     onOpen: (Long, String) -> Unit,
     onDelete: (Long) -> Unit,
+    onRetry: () -> Unit = {},
 ) {
     var showArchived by rememberSaveable { mutableStateOf(false) }
     when (state) {
         HistoryUiState.Loading -> Unit
+        is HistoryUiState.Error -> ErrorWithRetry(state.message, onRetry, modifier.padding(horizontal = 16.dp))
         is HistoryUiState.Ready -> if (state.items.isEmpty()) {
             EmptyState(Icons.Filled.History, stringResource(R.string.history_empty), modifier)
         } else {

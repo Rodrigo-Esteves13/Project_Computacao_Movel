@@ -1,5 +1,6 @@
 package pt.ismai.farol.ui.screens.home
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -35,6 +36,7 @@ import pt.ismai.farol.ui.components.SearchField
 import pt.ismai.farol.ui.components.EmptyState
 import pt.ismai.farol.ui.components.StateIcon
 import pt.ismai.farol.ui.components.stateForScore
+import pt.ismai.farol.ui.screens.common.ErrorWithRetry
 import pt.ismai.farol.ui.screens.common.formatDate
 import pt.ismai.farol.domain.model.CheckState
 
@@ -50,10 +52,13 @@ fun HomeScreen(
 ) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val latest by viewModel.latest.collectAsStateWithLifecycle()
+    val latestError by viewModel.latestError.collectAsStateWithLifecycle()
     Scaffold { padding ->
         HomeContent(
             ui = ui,
             latest = latest,
+            latestError = latestError,
+            onRetryLatest = viewModel::retryLatest,
             onNetwork = onNetwork,
             onTextChange = viewModel::changeText,
             onAnalyze = { viewModel.validate()?.let(onAnalyze) },
@@ -67,6 +72,8 @@ fun HomeScreen(
 private fun HomeContent(
     ui: HomeUi,
     latest: List<AnalysisSummary>,
+    @StringRes latestError: Int?,
+    onRetryLatest: () -> Unit,
     onNetwork: () -> Unit,
     onTextChange: (String) -> Unit,
     onAnalyze: () -> Unit,
@@ -89,7 +96,9 @@ private fun HomeContent(
         }
         item { NetworkCard(onNetwork) }
         item { Text(stringResource(R.string.home_latest), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium) }
-        if (latest.isEmpty()) {
+        if (latestError != null) {
+            item { ErrorWithRetry(latestError, onRetryLatest) }
+        } else if (latest.isEmpty()) {
             item {
                 EmptyState(Icons.Filled.History, stringResource(R.string.home_no_analyses), Modifier.height(EMPTY_HEIGHT))
             }

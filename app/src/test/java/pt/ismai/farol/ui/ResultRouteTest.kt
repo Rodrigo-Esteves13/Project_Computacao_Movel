@@ -1,21 +1,30 @@
 package pt.ismai.farol.ui
 
 import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -32,6 +41,8 @@ import pt.ismai.farol.domain.model.FavoriteInfo
 import pt.ismai.farol.domain.model.NetworkResult
 import pt.ismai.farol.domain.model.TargetType
 import pt.ismai.farol.ui.navigation.Routes
+import pt.ismai.farol.ui.navigation.SharedTargetPrompt
+import pt.ismai.farol.ui.navigation.openShared
 import pt.ismai.farol.ui.navigation.result
 import pt.ismai.farol.ui.theme.FarolTheme
 
@@ -43,8 +54,10 @@ class ResultRouteTest {
     @get:Rule val compose = createComposeRule()
 
     /** Each analysis names its own target, so the screen shows whose data it holds. */
-    private class NamingRepository : AnalysisRepository {
+    private open class NamingRepository : AnalysisRepository {
+        val analyzed = mutableListOf<String>()
         override fun analyze(input: String, force: Boolean): Flow<AnalysisProgress> {
+            analyzed += input
             val check = Check("exposure", "Port exposure", CheckState.OK, "data of $input", "", 15, 15)
             return flowOf(AnalysisProgress(input, TargetType.DOMAIN, listOf(check), emptyList(), 100, true, false, 1L))
         }
@@ -54,7 +67,7 @@ class ResultRouteTest {
         override suspend fun clearHistory() = Unit
         override fun favorites(): Flow<List<FavoriteInfo>> = flowOf(emptyList())
         override fun isFavorite(target: String): Flow<Boolean> = flowOf(false)
-        override suspend fun toggleFavorite(target: String) = Unit
+        override suspend fun setFavorite(target: String, favorite: Boolean) = Unit
         override fun recheckFavorites(): Flow<String> = flowOf()
         override suspend fun myNetwork(): NetworkResult = error("not used")
     }
@@ -63,9 +76,12 @@ class ResultRouteTest {
 
     @After fun tearDown() = Dispatchers.resetMain()
 
-    @Test fun aSecondTargetOpenedOverAResult_showsItsOwnData() {
-        lateinit var nav: NavHostController
-        val repository = NamingRepository()
+    private lateinit var nav: NavHostController
+
+    /** What the activity holds: the shared target still waiting for an answer. */
+    private var shared by mutableStateOf<String?>(null)
+
+    private fun start(repository: AnalysisRepository) {
         compose.setContent {
             FarolTheme {
                 nav = rememberNavController()
@@ -73,16 +89,66 @@ class ResultRouteTest {
                     composable(Routes.HOME) { Text("home") }
                     result(nav, repository)
                 }
+                shared?.let { SharedTargetPrompt(nav, it, onHandled = { shared = null }) }
             }
         }
-        // The same call the app makes when a link is shared to it.
-        fun share(target: String) {
-            compose.runOnIdle { nav.navigate(Routes.result(target)) { launchSingleTop = true } }
-            compose.waitForIdle()
-        }
+    }
+
+    /** The same call the app makes when the user accepts a shared link. */
+    private fun share(target: String) {
+        compose.runOnIdle { nav.openShared(target) }
+        compose.waitForIdle()
+    }
+
+    private fun button(text: String) = compose.onNode(hasText(text) and hasClickAction())
+
+    @Test fun aSecondTargetOpenedOverAResult_showsItsOwnData() {
+        start(NamingRepository())
         share("first.example")
         compose.onNodeWithText("data of first.example").assertIsDisplayed()
         share("second.example")
         compose.onNodeWithText("data of second.example").assertIsDisplayed()
+    }
+
+    @Test fun aSharedLinkOverAResult_stopsThePreviousAnalysis() {
+        var stopped = false
+        start(object : NamingRepository() {
+            override fun analyze(input: String, force: Boolean): Flow<AnalysisProgress> =
+                if (input != "slow.example") super.analyze(input, force) else flow {
+                    try {
+                        awaitCancellation()
+                    } finally {
+                        stopped = true
+                    }
+                }
+        })
+        share("slow.example")
+        share("second.example")
+        compose.waitUntil(5_000) { stopped }
+        // Back goes to what was under the first result, not to it.
+        compose.runOnIdle { nav.popBackStack() }
+        compose.onNodeWithText("home").assertIsDisplayed()
+    }
+
+    @Test fun aSharedTarget_isNotAnalyzedBeforeTheUserAccepts() {
+        val repository = NamingRepository()
+        start(repository)
+        compose.runOnIdle { shared = "first.example" }
+        compose.waitForIdle()
+        assertEquals(emptyList<String>(), repository.analyzed)
+        compose.onNodeWithText("first.example", substring = true).assertIsDisplayed()
+        button("Analyze").performClick()
+        compose.onNodeWithText("data of first.example").assertIsDisplayed()
+        assertEquals(null, shared)
+    }
+
+    @Test fun cancellingASharedTarget_analyzesNothing() {
+        val repository = NamingRepository()
+        start(repository)
+        compose.runOnIdle { shared = "first.example" }
+        button("Cancel").performClick()
+        compose.onNodeWithText("home").assertIsDisplayed()
+        assertEquals(emptyList<String>(), repository.analyzed)
+        assertEquals(null, shared)
     }
 }

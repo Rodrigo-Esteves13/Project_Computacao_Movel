@@ -8,6 +8,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.ProducerScope
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
@@ -36,8 +37,12 @@ import pt.ismai.farol.domain.model.NetworkResult
 import pt.ismai.farol.domain.model.Target
 import pt.ismai.farol.domain.model.TargetType
 import pt.ismai.farol.util.NetworkStatus
+import pt.ismai.farol.domain.Texts
 
 internal const val CACHE_MS = 10 * 60 * 1000L
+
+/** The free VirusTotal quota allows 4 requests per minute: one every 15 s while re-checking favorites. */
+internal const val VIRUSTOTAL_GAP_MS = 15_000L
 
 /** A unit of work: produces the checks for the given [ids]. */
 private class Task(val ids: List<String>, val execute: suspend () -> List<Check>)
@@ -47,10 +52,19 @@ internal class AnalysisRepositoryImpl(
     private val connectivity: NetworkStatus,
     private val texts: DataTexts,
     private val store: AnalysisStore,
+    /** The texts of the check results; [texts] holds the "unavailable" reasons. */
+    private val domainTexts: Texts,
     private val now: () -> Long = System::currentTimeMillis,
 ) : AnalysisRepository {
 
-    override fun analyze(input: String, force: Boolean): Flow<AnalysisProgress> = channelFlow {
+    override fun analyze(input: String, force: Boolean): Flow<AnalysisProgress> = analyzeFor(input, force) { store.owner() }
+
+    /**
+     * [owner] is read once, when the analysis starts: the result is only saved for that account,
+     * even if another one signs in before the analysis ends.
+     */
+    private fun analyzeFor(input: String, force: Boolean, owner: suspend () -> String?): Flow<AnalysisProgress> = channelFlow {
+        val startedBy = owner()
         val target = TargetNormalizer.parse(input)
             ?: throw FarolException(ErrorType.INVALID_INPUT)
         // A private or reserved address means nothing outside this network: ask nobody about it.
@@ -67,11 +81,19 @@ internal class AnalysisRepositoryImpl(
             TargetType.DOMAIN -> domainTasks(target.value)
             TargetType.IP -> ipTasks(target.value)
         }
-        execute(target, tasks)
+        execute(target, tasks, startedBy)
     }.flowOn(Dispatchers.IO)
 
+    /** A history that cannot be read (listener error) only means there is no cache: analyze. */
     private suspend fun readCache(target: Target): AnalysisProgress? {
-        val r = freshResult(store.analyses.first(), target.value, now()) ?: return null
+        val saved = try {
+            store.analyses.first()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return null
+        }
+        val r = freshResult(saved, target.value, now()) ?: return null
         return AnalysisProgress(
             target = r.target, type = r.type, completed = r.checks, pending = emptyList(),
             score = r.score, finished = true, fromCache = true, analysisId = r.id,
@@ -98,7 +120,7 @@ internal class AnalysisRepositoryImpl(
     )
 
     /** Runs the tasks in parallel, emitting progress on each completion; saves at the end. */
-    private suspend fun ProducerScope<AnalysisProgress>.execute(target: Target, tasks: List<Task>) {
+    private suspend fun ProducerScope<AnalysisProgress>.execute(target: Target, tasks: List<Task>, owner: String?) {
         val order = tasks.flatMap { it.ids }
         val completed = mutableListOf<Check>()
         val pending = order.toMutableList()
@@ -125,7 +147,7 @@ internal class AnalysisRepositoryImpl(
         val ordered = completed.sortedBy { order.indexOf(it.id) }
         val score = ScoreCalculator.calculate(ordered)
         val result = AnalysisResult(target.value, target.type, ordered, score, now())
-        val id = if (allUnavailable(ordered)) null else store.save(result)
+        val id = if (allUnavailable(ordered)) null else store.save(result, owner)
         send(partial(score = score, finished = true, id = id))
     }
 
@@ -143,9 +165,9 @@ internal class AnalysisRepositoryImpl(
         } else {
             texts.error
         }
-        task.ids.map { Checks.unavailable(it, reason) }
+        task.ids.map { Checks.unavailable(domainTexts, it, reason) }
     } catch (e: Exception) {
-        task.ids.map { Checks.unavailable(it, texts.error) }
+        task.ids.map { Checks.unavailable(domainTexts, it, texts.error) }
     }
 
     override suspend fun getAnalysis(id: Long): AnalysisResult? =
@@ -170,22 +192,29 @@ internal class AnalysisRepositoryImpl(
         return store.favorites.map { k in it }
     }
 
-    override suspend fun toggleFavorite(target: String) {
-        val k = key(target)
-        store.setFavorite(k, k !in store.favorites.first())
-    }
+    override suspend fun setFavorite(target: String, favorite: Boolean) = store.setFavorite(key(target), favorite)
 
     private fun key(target: String): String = TargetNormalizer.parse(target)?.value ?: target.trim().lowercase()
 
-    /** Oldest analysis first, so a run that was cut short is continued by the next one. */
+    /**
+     * Oldest analysis first, so a run that was cut short is continued by the next one.
+     * The account is read once: the run stops as soon as another one (or nobody) is signed in.
+     * With a VirusTotal key, consecutive domains are 15 s apart to stay within its free quota.
+     */
     override fun recheckFavorites(): Flow<String> = flow {
+        val owner = store.owner()
         val saved = store.analyses.first()
         val oldestFirst = store.favorites.first().sortedBy { target ->
             saved.filter { it.target == target }.maxOfOrNull { it.date } ?: 0L
         }
+        var domainBefore = false
         for (target in oldestFirst) {
+            val isDomain = TargetNormalizer.parse(target)?.type == TargetType.DOMAIN
+            if (isDomain && domainBefore && checkers.hasVirusTotalKey) delay(VIRUSTOTAL_GAP_MS)
+            if (store.owner() != owner) return@flow
+            if (isDomain) domainBefore = true
             try {
-                analyze(target, force = true).collect { }
+                analyzeFor(target, force = true) { owner }.collect { }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -197,12 +226,24 @@ internal class AnalysisRepositoryImpl(
         }
     }
 
-    /** Public IP (ipify) + exposure (InternetDB). Unlike an analysis, a failed lookup aborts the screen. */
+    /**
+     * Public IP (ipify) + exposure (InternetDB). Unlike an analysis, a failed lookup aborts the screen.
+     * No record of the address (404) says nothing about its ports: the exposure is then unavailable.
+     */
     override suspend fun myNetwork(): NetworkResult = withContext(Dispatchers.IO) {
         if (!connectivity.hasInternet()) throw FarolException(ErrorType.NO_INTERNET)
         val ip = checkers.publicIp()
-        val (ports, cves) = checkers.portsAndCves(ip)
-        NetworkResult(ip, connectivity.connectionType(), ports, cves, ExposureEvaluator.evaluate(ports, cves))
+        val record = checkers.knownPortsAndCves(ip)
+        if (record == null) {
+            NetworkResult(
+                ip, connectivity.connectionType(), emptyList(), emptyList(),
+                Checks.unavailable(domainTexts, CheckId.EXPOSURE, texts.noExposureData), hasRecord = false,
+            )
+        } else {
+            val (ports, cves) = record
+            val exposure = ExposureEvaluator(domainTexts).evaluate(ports, cves)
+            NetworkResult(ip, connectivity.connectionType(), ports, cves, exposure)
+        }
     }
 }
 

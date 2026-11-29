@@ -2,6 +2,7 @@ package pt.ismai.farol.data.firestore
 
 import com.google.gson.Gson
 import pt.ismai.farol.domain.model.AnalysisResult
+import pt.ismai.farol.domain.model.Check
 
 /**
  * Converts an analysis to and from the map stored in Firestore. The queryable fields sit next to
@@ -27,6 +28,20 @@ internal object AnalysisMapper {
     /** Null when the document is missing the JSON or it cannot be read (the document is skipped). */
     fun fromMap(id: Long, data: Map<String, Any?>): AnalysisResult? {
         val json = data[FIELD_RESULT_JSON] as? String ?: return null
-        return runCatching { gson.fromJson(json, AnalysisResult::class.java) }.getOrNull()?.copy(id = id)
+        val result = runCatching { gson.fromJson(json, AnalysisResult::class.java) }.getOrNull() ?: return null
+        return if (isComplete(result)) result.copy(id = id) else null
+    }
+
+    /**
+     * Gson ignores Kotlin's non-null types: a missing field or an unknown enum value is left null
+     * and would crash later, far from here. The casts to Any? make the compiler keep these checks.
+     */
+    private fun isComplete(r: AnalysisResult): Boolean {
+        val checks = r.checks as List<Check?>?
+        return (r.target as Any?) != null && (r.type as Any?) != null && checks != null &&
+            checks.all { c ->
+                c != null && (c.id as Any?) != null && (c.title as Any?) != null && (c.state as Any?) != null &&
+                    (c.summary as Any?) != null && (c.detail as Any?) != null
+            }
     }
 }

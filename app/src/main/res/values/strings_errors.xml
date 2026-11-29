@@ -6,4 +6,6 @@
     <string name="error_invalid">Invalid input. Check the domain or IP.</string>
     <string name="error_generic">Something went wrong. Please try again.</string>
     <string name="error_private_address">This is a private or reserved address, used inside local networks. There is no public information about it, so Farol does not analyze it.</string>
+    <string name="error_data_unavailable">Your saved data could not be loaded.</string>
+    <string name="error_try_again">Try again</string>
 </resources>
