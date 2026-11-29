@@ -12,21 +12,19 @@ import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
 
-private const val INDICATOR_ALPHA = 0.16f
-
 /**
  * Bar at the bottom of the screen that switches between the [appItems]. Same structure as the course
  * example, with the Material 3 bar so the whole app uses one design library.
  */
 @Composable
 fun BottomNavigationBar(navController: NavController, appItems: List<Destination>) {
-    // The theme does not define the Material 3 container colours, so they are set from its own.
+    // The selected item is in the primary colour; its indicator is the theme's secondaryContainer.
     val colors = NavigationBarItemDefaults.colors(
         selectedIconColor = MaterialTheme.colorScheme.primary,
         selectedTextColor = MaterialTheme.colorScheme.primary,
         unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
         unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = INDICATOR_ALPHA),
+        indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
     )
     NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
         val navBackStackEntry by navController.currentBackStackEntryAsState()

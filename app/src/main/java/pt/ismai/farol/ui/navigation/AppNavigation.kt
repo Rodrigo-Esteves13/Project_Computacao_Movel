@@ -46,9 +46,12 @@ import pt.ismai.farol.ui.screens.result.ResultViewModel
 fun MainProgram(
     container: AppContainer,
     modifier: Modifier = Modifier,
-    /** A target received from the share sheet; opened as soon as the user is past the sign-in screen. */
+    /** A target received from the share sheet; offered as soon as the user is past the sign-in screen. */
     sharedTarget: String? = null,
     onSharedHandled: () -> Unit = {},
+    /** The favorites notification was tapped; honoured once the user is past the sign-in screen. */
+    openFavorites: Boolean = false,
+    onFavoritesOpened: () -> Unit = {},
 ) {
     val session by container.auth.session.collectAsStateWithLifecycle(AuthSession.Loading)
     if (session is AuthSession.Loading) return
@@ -62,11 +65,13 @@ fun MainProgram(
             session !is AuthSession.SignedOut && onAuth -> navController.navigate(Routes.HOME) { popUpTo(0) }
         }
     }
-    // Declared after the gate above, so after a sign-in the home screen is under the shared result.
-    LaunchedEffect(sharedTarget, session) {
-        if (sharedTarget != null && session !is AuthSession.SignedOut) {
-            navController.navigate(Routes.result(sharedTarget)) { launchSingleTop = true }
-            onSharedHandled()
+    // Declared after the gate above, so after a sign-in the home screen is under the favorites.
+    LaunchedEffect(openFavorites, session) {
+        if (openFavorites && session !is AuthSession.SignedOut) {
+            navController.switchTab(Routes.FAVORITES)
+            // The tab may bring back a result that was left open in it: show the list itself.
+            navController.popBackStack(Routes.FAVORITES, inclusive = false)
+            onFavoritesOpened()
         }
     }
     val entry by navController.currentBackStackEntryAsState()
@@ -80,6 +85,9 @@ fun MainProgram(
         Box(Modifier.padding(padding).consumeWindowInsets(padding)) {
             AppNavigation(navController, container, start)
         }
+    }
+    if (sharedTarget != null && session !is AuthSession.SignedOut) {
+        SharedTargetPrompt(navController, sharedTarget, onSharedHandled)
     }
 }
 
@@ -121,10 +129,7 @@ internal fun NavGraphBuilder.result(nav: NavHostController, repository: Analysis
         ),
     ) { entry ->
         val target = entry.arguments?.getString(Routes.ARG_TARGET).orEmpty()
-        // Keyed by what is shown: opening another target over a result (a shared link) reuses this
-        // back stack entry, and without the key it would keep the previous target's ViewModel.
         val vm: ResultViewModel = viewModel(
-            key = "$target/${entry.analysisId()}",
             factory = ResultViewModel.factory(repository, target, entry.analysisId()),
         )
         ResultScreen(

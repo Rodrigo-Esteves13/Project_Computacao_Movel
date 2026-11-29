@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share_confirm_title">Analyze this address?</string>
+    <string name="share_confirm_text">%1$s was shared with Farol. Analyzing it sends it to external services, contacts the site if it is a domain, and saves the result to your history.</string>
+    <string name="share_confirm_analyze">Analyze</string>
+    <string name="share_confirm_cancel">Cancel</string>
+</resources>

@@ -21,6 +21,14 @@ private val DarkColorScheme = darkColorScheme(
     surfaceVariant = SlateBlue,
     onSurfaceVariant = StateNeutral,
     error = StateCritical,
+    // Cards, dialogs and the bottom bar indicator: night blue to slate.
+    surfaceContainerLowest = NightBlue,
+    surfaceContainerLow = Color(0xFF101828),
+    surfaceContainer = SlateBlue,
+    surfaceContainerHigh = Color(0xFF18233A),
+    surfaceContainerHighest = Color(0xFF1C2940),
+    secondaryContainer = Color(0xFF2A3A55),
+    onSecondaryContainer = LightText,
 )
 
 private val LightColorScheme = lightColorScheme(
@@ -34,6 +42,14 @@ private val LightColorScheme = lightColorScheme(
     surfaceVariant = Color.White,
     onSurfaceVariant = Color(0xFF475569),
     error = Color(0xFFB91C1C),
+    // Cards, dialogs and the bottom bar indicator: white to slate grey.
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color(0xFFF8FAFC),
+    surfaceContainer = LightBackground,
+    surfaceContainerHigh = Color(0xFFE9EEF4),
+    surfaceContainerHighest = Color(0xFFE2E8F0),
+    secondaryContainer = Color(0xFFE2E8F0),
+    onSecondaryContainer = DarkTextOnLight,
 )
 
 /** State colors of the current theme (dark or light). */
