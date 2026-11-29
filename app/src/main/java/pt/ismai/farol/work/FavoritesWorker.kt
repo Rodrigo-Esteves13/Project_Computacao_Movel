@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -26,6 +27,7 @@ import pt.ismai.farol.MainActivity
 import pt.ismai.farol.R
 import pt.ismai.farol.domain.AuthSession
 import pt.ismai.farol.domain.FavoriteAlerts
+import pt.ismai.farol.domain.SettingsRepository
 import pt.ismai.farol.domain.model.ErrorType
 import pt.ismai.farol.domain.model.FarolException
 import pt.ismai.farol.domain.model.FavoriteInfo
@@ -44,7 +46,13 @@ class FavoritesWorker(context: Context, params: WorkerParameters) : CoroutineWor
     override suspend fun doWork(): Result {
         val container = (applicationContext as FarolApp).container
         val session = container.auth.session.first { it !is AuthSession.Loading }
-        if (session !is AuthSession.SignedIn || !container.settings.dailyCheck.first()) return Result.success()
+        if (session !is AuthSession.SignedIn) {
+            // Favorites live in an account: without one the daily check has nothing to do.
+            stopDailyCheck(container.settings, container.dailyCheck)
+            return Result.success()
+        }
+        if (!container.settings.dailyCheck.first()) return Result.success()
+        if (!NotificationManagerCompat.from(applicationContext).areNotificationsEnabled()) return Result.success()
 
         val startedAt = System.currentTimeMillis()
         val repository = container.analysisRepository
@@ -91,11 +99,22 @@ class FavoritesWorker(context: Context, params: WorkerParameters) : CoroutineWor
     }
 }
 
-/** Turns the daily background check on and off. */
-class DailyCheckScheduler(context: Context) {
+/** Turns the check off from inside the job: the setting first, because disabling cancels the job. */
+internal suspend fun stopDailyCheck(settings: SettingsRepository, job: DailyCheckJob) {
+    settings.setDailyCheck(false)
+    job.disable()
+}
+
+/** Turns the daily background check on and off. An interface, so the Settings ViewModel can be tested. */
+interface DailyCheckJob {
+    fun enable()
+    fun disable()
+}
+
+class DailyCheckScheduler(context: Context) : DailyCheckJob {
     private val workManager by lazy { WorkManager.getInstance(context.applicationContext) }
 
-    fun enable() {
+    override fun enable() {
         val request = PeriodicWorkRequestBuilder<FavoritesWorker>(1, TimeUnit.DAYS)
             .setConstraints(
                 Constraints.Builder()
@@ -108,7 +127,7 @@ class DailyCheckScheduler(context: Context) {
         workManager.enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.UPDATE, request)
     }
 
-    fun disable() {
+    override fun disable() {
         workManager.cancelUniqueWork(WORK_NAME)
     }
 }

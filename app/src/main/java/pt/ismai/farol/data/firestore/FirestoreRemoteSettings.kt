@@ -26,6 +26,8 @@ internal class FirestoreRemoteSettings(
     private val db: FirebaseFirestore,
     /** The signed-in account's uid, or null when nobody is signed in. */
     private val uid: Flow<String?>,
+    /** The account being deleted, if any: nothing new is written for it. */
+    private val erasing: () -> String?,
 ) : RemoteSettings {
 
     private fun document(uid: String) = db.collection(USERS).document(uid).collection(SETTINGS).document(PREFERENCES)
@@ -57,6 +59,7 @@ internal class FirestoreRemoteSettings(
     /** Not awaited: offline, Firestore keeps the write and sends it when the network returns. */
     override suspend fun save(settings: SyncedSettings) {
         val owner = uid.first() ?: return
+        if (owner == erasing()) return
         document(owner).set(SettingsMapper.toMap(settings), SetOptions.merge())
             .addOnFailureListener { Log.w(TAG, "Could not save the settings", it) }
     }

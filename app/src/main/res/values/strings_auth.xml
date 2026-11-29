@@ -19,6 +19,8 @@
     <string name="auth_error_invalid_credentials">Wrong email or password.</string>
     <string name="auth_error_no_internet">No internet connection.</string>
     <string name="auth_error_recent_login">For your security, sign out and sign in again before deleting the account.</string>
+    <string name="auth_error_wrong_password">Wrong password.</string>
+    <string name="auth_error_deletion_incomplete">The deletion did not finish. Some of your data may already be removed, and some may still be stored. Try again with an internet connection.</string>
     <string name="auth_error_unknown">Something went wrong. Try again.</string>
 
     <string name="settings_account">Account</string>
@@ -28,6 +30,7 @@
     <string name="settings_deleting">Deleting account…</string>
     <string name="settings_delete_title">Delete your account?</string>
     <string name="settings_delete_text">Your account and everything stored under it will be removed. This cannot be undone.</string>
+    <string name="settings_delete_password">Your password</string>
     <string name="settings_delete_confirm">Delete</string>
     <string name="settings_delete_cancel">Cancel</string>
 </resources>

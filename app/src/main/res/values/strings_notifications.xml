@@ -3,4 +3,6 @@
     <string name="notification_channel_name">Favorite changes</string>
     <string name="notification_channel_description">Tells you when the score of a favorite changed.</string>
     <string name="notification_title">A favorite changed</string>
+    <string name="notification_blocked">Notifications are blocked for Farol, so the daily check does nothing until you allow them.</string>
+    <string name="notification_open_settings">Open notification settings</string>
 </resources>

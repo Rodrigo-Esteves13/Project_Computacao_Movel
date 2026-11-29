@@ -55,7 +55,7 @@ class ScreensTest {
             return Result.success(Unit)
         }
         override fun signOut() = Unit
-        override suspend fun deleteAccount(): Result<Unit> = Result.success(Unit)
+        override suspend fun deleteAccount(password: String): Result<Unit> = Result.success(Unit)
     }
 
     @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())

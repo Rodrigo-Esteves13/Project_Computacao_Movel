@@ -4,6 +4,7 @@ import android.util.Log
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.QuerySnapshot
+import com.google.firebase.firestore.Source
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.awaitClose
@@ -41,6 +42,10 @@ internal class FirestoreAnalysisStore(
     private val now: () -> Long = System::currentTimeMillis,
 ) : AnalysisStore {
 
+    /** The account whose data is being erased, until the deletion ends. */
+    @Volatile var erasing: String? = null
+        private set
+
     private fun user(uid: String) = db.collection(USERS).document(uid)
     private fun analysesOf(uid: String) = user(uid).collection(ANALYSES)
     private fun favoritesOf(uid: String) = user(uid).collection(FAVORITES)
@@ -70,6 +75,7 @@ internal class FirestoreAnalysisStore(
     override suspend fun save(result: AnalysisResult): Long {
         val id = result.date
         val owner = uid.first() ?: return id
+        if (owner == erasing) return id
         analysesOf(owner).document(id.toString())
             .set(AnalysisMapper.toMap(result.copy(id = id)))
             .addOnFailureListener { Log.w(TAG, "Could not save the analysis", it) }
@@ -89,6 +95,7 @@ internal class FirestoreAnalysisStore(
 
     override suspend fun setFavorite(target: String, favorite: Boolean) {
         val owner = uid.first() ?: return
+        if (owner == erasing) return
         val doc = favoritesOf(owner).document(target)
         val task = if (favorite) {
             doc.set(mapOf(FIELD_TARGET to target, FIELD_ADDED_AT to now()))
@@ -100,13 +107,21 @@ internal class FirestoreAnalysisStore(
 
     /** Removes everything stored for [uid]; waits for the server so the account can then be deleted. */
     suspend fun deleteAllFor(uid: String) {
+        erasing = uid
         deleteAll(analysesOf(uid), waitForServer = true)
         deleteAll(favoritesOf(uid), waitForServer = true)
         deleteAll(user(uid).collection(SETTINGS), waitForServer = true)
     }
 
+    /** The deletion ended, well or not: if the account survived, it can write again. */
+    fun endErasure() {
+        erasing = null
+    }
+
     private suspend fun deleteAll(collection: Query, waitForServer: Boolean) {
-        val documents = collection.get().await().documents
+        // Erasing reads from the server, so an outdated offline cache cannot hide any document.
+        val source = if (waitForServer) Source.SERVER else Source.DEFAULT
+        val documents = collection.get(source).await().documents
         documents.chunked(BATCH_LIMIT).forEach { chunk ->
             val batch = db.batch()
             chunk.forEach { batch.delete(it.reference) }

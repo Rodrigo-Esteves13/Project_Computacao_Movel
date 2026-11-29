@@ -35,6 +35,8 @@ fun AuthError.messageRes(): Int = when (this) {
     AuthError.INVALID_CREDENTIALS -> R.string.auth_error_invalid_credentials
     AuthError.NO_INTERNET -> R.string.auth_error_no_internet
     AuthError.REQUIRES_RECENT_LOGIN -> R.string.auth_error_recent_login
+    AuthError.WRONG_PASSWORD -> R.string.auth_error_wrong_password
+    AuthError.DELETION_INCOMPLETE -> R.string.auth_error_deletion_incomplete
     AuthError.UNKNOWN -> R.string.auth_error_unknown
 }
 

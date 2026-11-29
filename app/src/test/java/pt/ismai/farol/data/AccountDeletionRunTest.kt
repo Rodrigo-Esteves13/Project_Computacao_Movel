@@ -1,5 +1,6 @@
 package pt.ismai.farol.data
 
+import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
@@ -18,25 +19,45 @@ import pt.ismai.farol.domain.AuthException
 class AccountDeletionRunTest {
     private val steps = mutableListOf<String>()
 
+    private suspend fun errorOf(block: suspend () -> Unit): AuthError =
+        (runCatching { block() }.exceptionOrNull() as AuthException).error
+
     @Test fun dataIsErasedBeforeTheAccount() = runTest {
-        eraseThenDelete({ steps += "server" }, { steps += "erase" }, { steps += "delete" })
-        assertEquals(listOf("server", "erase", "delete"), steps)
+        eraseThenDelete({ steps += "password" }, { steps += "erase" }, { steps += "delete" })
+        assertEquals(listOf("password", "erase", "delete"), steps)
+    }
+
+    @Test fun aWrongPasswordErasesNothingAndKeepsItsOwnError() = runTest {
+        val error = errorOf {
+            eraseThenDelete(
+                { throw AuthException(AuthError.WRONG_PASSWORD) }, { steps += "erase" }, { steps += "delete" },
+            )
+        }
+        assertEquals(AuthError.WRONG_PASSWORD, error)
+        assertEquals(emptyList<String>(), steps)
     }
 
     @Test fun nothingIsErasedWhenTheServerDoesNotAnswer() = runTest {
-        val error = runCatching {
-            eraseThenDelete({ awaitCancellation() }, { steps += "erase" }, { steps += "delete" })
-        }.exceptionOrNull()
-        assertEquals(AuthError.NO_INTERNET, (error as AuthException).error)
+        val error = errorOf { eraseThenDelete({ awaitCancellation() }, { steps += "erase" }, { steps += "delete" }) }
+        assertEquals(AuthError.NO_INTERNET, error)
         assertEquals(emptyList<String>(), steps)
     }
 
-    @Test fun anErasureThatHangsEndsInAnErrorAndKeepsTheAccount() = runTest {
-        val error = runCatching {
-            eraseThenDelete({}, { awaitCancellation() }, { steps += "delete" })
-        }.exceptionOrNull()
-        assertEquals(AuthError.NO_INTERNET, (error as AuthException).error)
+    @Test fun anErasureThatHangs_saysTheDeletionDidNotFinish_andKeepsTheAccount() = runTest {
+        val error = errorOf { eraseThenDelete({}, { awaitCancellation() }, { steps += "delete" }) }
+        assertEquals(AuthError.DELETION_INCOMPLETE, error)
         assertEquals(emptyList<String>(), steps)
+    }
+
+    @Test fun aFailureAfterErasingStarted_saysTheDeletionDidNotFinish() = runTest {
+        assertEquals(
+            AuthError.DELETION_INCOMPLETE,
+            errorOf { eraseThenDelete({}, { throw IOException("offline") }, {}) },
+        )
+        assertEquals(
+            AuthError.DELETION_INCOMPLETE,
+            errorOf { eraseThenDelete({}, {}, { throw IllegalStateException("rejected") }) },
+        )
     }
 
     @Test fun theWorkGoesOnWhenTheCallerLeaves_andIsNotStartedTwice() = runTest {

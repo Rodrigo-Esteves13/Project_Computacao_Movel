@@ -1,5 +1,6 @@
 package pt.ismai.farol.data.auth
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.TimeoutCancellationException
@@ -11,22 +12,35 @@ import pt.ismai.farol.domain.AuthException
 private const val DELETION_TIMEOUT_MS = 30_000L
 
 /**
- * Erases the data and then the account. Nothing is erased unless the server answers first, and
- * the whole sequence has a time limit, so a lost connection ends in an error, not an endless wait.
+ * Erases the data and then the account. Nothing is erased unless the password is confirmed by
+ * the server first, and the whole sequence has a time limit, so a lost connection ends in an
+ * error, not an endless wait.
+ *
+ * A failure before erasing keeps its own error (wrong password, no internet). Once erasing has
+ * started, any failure is DELETION_INCOMPLETE: part of the data may already be gone. The time
+ * limit only stops the waiting: Firestore batches already sent stay queued and cannot be
+ * cancelled, so they may still delete data later.
  */
 internal suspend fun eraseThenDelete(
-    confirmServer: suspend () -> Unit,
+    reauthenticate: suspend () -> Unit,
     erase: suspend () -> Unit,
     delete: suspend () -> Unit,
 ) {
+    var erasing = false
     try {
         withTimeout(DELETION_TIMEOUT_MS) {
-            confirmServer()
+            reauthenticate()
+            erasing = true
             erase()
             delete()
         }
     } catch (e: TimeoutCancellationException) {
-        throw AuthException(AuthError.NO_INTERNET, e)
+        throw AuthException(if (erasing) AuthError.DELETION_INCOMPLETE else AuthError.NO_INTERNET, e)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        if (erasing) throw AuthException(AuthError.DELETION_INCOMPLETE, e)
+        throw e
     }
 }
 

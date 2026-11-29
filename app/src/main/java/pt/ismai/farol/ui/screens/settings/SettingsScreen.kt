@@ -1,6 +1,9 @@
 package pt.ismai.farol.ui.screens.settings
 
 import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.provider.Settings
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -18,7 +21,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -28,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -36,9 +42,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.semantics.semantics
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import pt.ismai.farol.AppContainer
@@ -107,10 +120,17 @@ private fun TimeoutSection(current: Int, onChoose: (Int) -> Unit) {
 }
 
 @Composable
-private fun DailyCheckSection(enabled: Boolean, onChoose: (Boolean) -> Unit) {
+private fun DailyCheckSection(saved: Boolean, onChoose: (Boolean) -> Unit) {
     val context = LocalContext.current
+    fun notificationsAllowed() = NotificationManagerCompat.from(context).areNotificationsEnabled()
+    var allowed by remember { mutableStateOf(notificationsAllowed()) }
+    var denied by rememberSaveable { mutableStateOf(false) }
+    // The user can block the notifications in the system settings at any time: read again on return.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { allowed = notificationsAllowed() }
     // Android 13 and later: the user must allow notifications, or the alert would never show.
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        allowed = notificationsAllowed()
+        denied = !granted
         if (granted) onChoose(true)
     }
     fun change(on: Boolean) {
@@ -119,9 +139,10 @@ private fun DailyCheckSection(enabled: Boolean, onChoose: (Boolean) -> Unit) {
             PackageManager.PERMISSION_GRANTED
         if (needsPermission) permission.launch(Manifest.permission.POST_NOTIFICATIONS) else onChoose(on)
     }
+    val view = dailyCheckView(saved, allowed, denied)
     SectionTitle(R.string.settings_daily_title)
     Row(
-        Modifier.fillMaxWidth().toggleable(enabled, role = Role.Switch, onValueChange = ::change),
+        Modifier.fillMaxWidth().toggleable(view.checked, role = Role.Switch, onValueChange = ::change),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -129,8 +150,28 @@ private fun DailyCheckSection(enabled: Boolean, onChoose: (Boolean) -> Unit) {
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.weight(1f).padding(end = 16.dp),
         )
-        Switch(checked = enabled, onCheckedChange = null)
+        Switch(checked = view.checked, onCheckedChange = null)
     }
+    if (view.blocked) {
+        Text(
+            stringResource(R.string.notification_blocked),
+            Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        OutlinedButton(onClick = { openNotificationSettings(context) }, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.notification_open_settings))
+        }
+    }
+}
+
+/** The system screen where the user allows or blocks Farol's notifications. */
+private fun openNotificationSettings(context: Context) {
+    context.startActivity(
+        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+    )
 }
 
 @Composable
@@ -140,7 +181,13 @@ private fun AccountSection(email: String, vm: SettingsViewModel) {
     val deleting by vm.deleting.collectAsStateWithLifecycle()
     SectionTitle(R.string.settings_account)
     Text(stringResource(R.string.settings_account_email, email), style = MaterialTheme.typography.bodyMedium)
-    error?.let { Text(stringResource(it.messageRes()), color = MaterialTheme.colorScheme.error) }
+    error?.let {
+        Text(
+            stringResource(it.messageRes()),
+            Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            color = MaterialTheme.colorScheme.error,
+        )
+    }
     OutlinedButton(onClick = vm::signOut, enabled = !deleting, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.settings_sign_out))
     }
@@ -152,20 +199,44 @@ private fun AccountSection(email: String, vm: SettingsViewModel) {
         Text(stringResource(if (deleting) R.string.settings_deleting else R.string.settings_delete_account))
     }
     if (confirming) {
-        AlertDialog(
-            onDismissRequest = { confirming = false },
-            title = { Text(stringResource(R.string.settings_delete_title)) },
-            text = { Text(stringResource(R.string.settings_delete_text)) },
-            confirmButton = {
-                TextButton(onClick = { confirming = false; vm.deleteAccount() }) {
-                    Text(stringResource(R.string.settings_delete_confirm))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirming = false }) { Text(stringResource(R.string.settings_delete_cancel)) }
-            },
+        DeleteAccountDialog(
+            onConfirm = { password -> confirming = false; vm.deleteAccount(password) },
+            onCancel = { confirming = false },
         )
     }
+}
+
+/** Asks for the password again: Firebase needs a recent sign-in to delete an account. */
+@Composable
+internal fun DeleteAccountDialog(onConfirm: (password: String) -> Unit, onCancel: () -> Unit) {
+    // remember, not rememberSaveable: a password is never written to the saved state.
+    var password by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(stringResource(R.string.settings_delete_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.settings_delete_text))
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = { Text(stringResource(R.string.settings_delete_password)) },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(password) }, enabled = password.isNotEmpty()) {
+                Text(stringResource(R.string.settings_delete_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onCancel) { Text(stringResource(R.string.settings_delete_cancel)) }
+        },
+    )
 }
 
 @Composable

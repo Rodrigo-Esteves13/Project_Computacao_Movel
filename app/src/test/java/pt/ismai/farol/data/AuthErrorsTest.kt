@@ -9,6 +9,7 @@ import com.google.firebase.auth.FirebaseAuthWeakPasswordException
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import pt.ismai.farol.data.auth.authErrorFor
+import pt.ismai.farol.data.auth.reauthErrorFor
 import pt.ismai.farol.domain.AuthError
 
 class AuthErrorsTest {
@@ -25,6 +26,11 @@ class AuthErrorsTest {
         val unknownUser = authErrorFor(FirebaseAuthInvalidUserException("c", "m"))
         assertEquals(AuthError.INVALID_CREDENTIALS, badPassword)
         assertEquals(badPassword, unknownUser)
+    }
+
+    @Test fun aWrongPasswordWhenDeleting_isWrongPassword_andOtherErrorsKeepTheirMeaning() {
+        assertEquals(AuthError.WRONG_PASSWORD, reauthErrorFor(FirebaseAuthInvalidCredentialsException("c", "m")))
+        assertEquals(AuthError.NO_INTERNET, reauthErrorFor(FirebaseNetworkException("offline")))
     }
 
     @Test fun recentLogin_network_andFallback() {

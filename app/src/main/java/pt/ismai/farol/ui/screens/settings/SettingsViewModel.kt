@@ -12,7 +12,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import pt.ismai.farol.AppContainer
 import pt.ismai.farol.domain.AuthError
 import pt.ismai.farol.domain.AuthException
@@ -20,7 +22,7 @@ import pt.ismai.farol.domain.AuthRepository
 import pt.ismai.farol.domain.AuthSession
 import pt.ismai.farol.domain.SettingsRepository
 import pt.ismai.farol.domain.model.ThemePref
-import pt.ismai.farol.work.DailyCheckScheduler
+import pt.ismai.farol.work.DailyCheckJob
 
 sealed interface SettingsUiState {
     data object Loading : SettingsUiState
@@ -33,13 +35,28 @@ sealed interface SettingsUiState {
     ) : SettingsUiState
 }
 
+/** What the daily check row shows. [blocked]: notifications are off, so explain and offer the settings. */
+data class DailyCheckView(val checked: Boolean, val blocked: Boolean)
+
+/**
+ * [saved]: the stored choice, which the switch always shows so it can be turned off.
+ * [notificationsAllowed]: NotificationManagerCompat.areNotificationsEnabled. [askedAndDenied]: the
+ * user just refused the permission. Without notifications nothing is checked: the explanation
+ * appears once the user wants the check on.
+ */
+fun dailyCheckView(saved: Boolean, notificationsAllowed: Boolean, askedAndDenied: Boolean): DailyCheckView =
+    DailyCheckView(
+        checked = saved,
+        blocked = !notificationsAllowed && (saved || askedAndDenied),
+    )
+
 /** Timeout options offered to the user, in seconds. */
 val TIMEOUT_OPTIONS_SECONDS = listOf(5, 10, 20, 30)
 
 class SettingsViewModel(
     private val settings: SettingsRepository,
     private val auth: AuthRepository,
-    private val dailyCheck: DailyCheckScheduler,
+    private val dailyCheck: DailyCheckJob,
 ) : ViewModel() {
     val state: StateFlow<SettingsUiState> =
         combine(settings.theme, settings.timeoutSeconds, auth.session, settings.dailyCheck) { theme, timeout, session, daily ->
@@ -56,19 +73,39 @@ class SettingsViewModel(
     private val _deleting = MutableStateFlow(false)
     val deleting: StateFlow<Boolean> = _deleting.asStateFlow()
 
-    fun signOut() = auth.signOut()
+    /** The daily check belongs to the account: the next one to sign in on this device must not inherit it. */
+    fun signOut() {
+        viewModelScope.launch(errorHandler) {
+            try {
+                turnOffDailyCheck()
+            } finally {
+                auth.signOut()
+            }
+        }
+    }
 
-    fun deleteAccount() {
+    /** [password] lives only in the dialog and in this call: it is never saved. */
+    fun deleteAccount(password: String) {
         if (_deleting.value) return
         _deleting.value = true
         viewModelScope.launch(errorHandler) {
             try {
-                val failure = auth.deleteAccount().exceptionOrNull()
-                _accountError.value = failure?.let { (it as? AuthException)?.error ?: AuthError.UNKNOWN }
+                // Not cancellable: the deletion ends the session, which can close this screen first.
+                withContext(NonCancellable) {
+                    val failure = auth.deleteAccount(password).exceptionOrNull()
+                    _accountError.value = failure?.let { (it as? AuthException)?.error ?: AuthError.UNKNOWN }
+                    if (failure == null) turnOffDailyCheck()
+                }
             } finally {
                 _deleting.value = false
             }
         }
+    }
+
+    /** Job and setting. Not cancellable: the screen may close right after the session ends. */
+    private suspend fun turnOffDailyCheck() = withContext(NonCancellable) {
+        dailyCheck.disable()
+        settings.setDailyCheck(false)
     }
 
     fun dismissAccountError() {

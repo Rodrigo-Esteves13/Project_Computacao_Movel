@@ -36,6 +36,7 @@ import pt.ismai.farol.domain.AuthRepository
 import pt.ismai.farol.domain.AuthSession
 import pt.ismai.farol.domain.SettingsRepository
 import pt.ismai.farol.util.Connectivity
+import pt.ismai.farol.work.DailyCheckJob
 import pt.ismai.farol.work.DailyCheckScheduler
 
 /** Manual injection. The property names are the contract with the UI. */
@@ -47,13 +48,13 @@ class AppContainer(context: Context) {
 
     /** Theme and timeout are kept on the device and, with an account, in Firestore too. */
     val settings: SettingsRepository by lazy {
-        val remote = if (firebaseConfigured) FirestoreRemoteSettings(FirebaseFirestore.getInstance(), signedInUid) else null
+        val remote = if (firebaseConfigured) FirestoreRemoteSettings(FirebaseFirestore.getInstance(), signedInUid) { firestoreStore.erasing } else null
         SettingsRepositoryImpl(appContext.farolDataStore, remote).also { repository ->
             if (remote != null) scope.launch { repository.sync() }
         }
     }
 
-    val dailyCheck: DailyCheckScheduler by lazy { DailyCheckScheduler(appContext) }
+    val dailyCheck: DailyCheckJob by lazy { DailyCheckScheduler(appContext) }
 
     private val firebaseConfigured: Boolean get() = FirebaseApp.getApps(appContext).isNotEmpty()
 
@@ -63,6 +64,7 @@ class AppContainer(context: Context) {
             FirebaseAuthRepository(
                 FirebaseAuth.getInstance(),
                 eraseUserData = { uid -> firestoreStore.deleteAllFor(uid) },
+                erasureEnded = { firestoreStore.endErasure() },
                 scope = scope,
             )
         } else {

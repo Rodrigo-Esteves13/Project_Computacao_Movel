@@ -22,6 +22,10 @@ enum class AuthError {
     INVALID_CREDENTIALS,
     NO_INTERNET,
     REQUIRES_RECENT_LOGIN,
+    /** The password typed to confirm a deletion is wrong. */
+    WRONG_PASSWORD,
+    /** The deletion stopped after erasing started: some data may be gone, some may remain. */
+    DELETION_INCOMPLETE,
     UNKNOWN,
 }
 
@@ -37,8 +41,8 @@ interface AuthRepository {
     suspend fun signIn(email: String, password: String): Result<Unit>
     fun signOut()
 
-    /** Deletes the account and everything stored under it. */
-    suspend fun deleteAccount(): Result<Unit>
+    /** Deletes the account and everything stored under it, after [password] is confirmed again. */
+    suspend fun deleteAccount(password: String): Result<Unit>
 }
 
 /** Local checks done before any request is made. */

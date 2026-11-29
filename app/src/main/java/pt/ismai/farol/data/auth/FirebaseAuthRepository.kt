@@ -1,6 +1,7 @@
 package pt.ismai.farol.data.auth
 
 import com.google.firebase.FirebaseNetworkException
+import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
@@ -35,10 +36,11 @@ fun authErrorFor(error: Throwable): AuthError = when (error) {
     else -> AuthError.UNKNOWN
 }
 
-/** Firebase deletes an account only shortly (about 5 minutes) after a sign-in; kept under that limit. */
-private const val RECENT_SIGN_IN_MS = 4 * 60 * 1000L
-
-internal fun isRecentSignIn(lastSignInMs: Long, nowMs: Long): Boolean = nowMs - lastSignInMs <= RECENT_SIGN_IN_MS
+/** When confirming the password before a deletion the email is known, so the answer can be precise. */
+internal fun reauthErrorFor(error: Throwable): AuthError = when (val mapped = authErrorFor(error)) {
+    AuthError.INVALID_CREDENTIALS -> AuthError.WRONG_PASSWORD
+    else -> mapped
+}
 
 /**
  * [eraseUserData] removes what is stored under an account; it runs before the account itself is
@@ -47,6 +49,8 @@ internal fun isRecentSignIn(lastSignInMs: Long, nowMs: Long): Boolean = nowMs - 
 internal class FirebaseAuthRepository(
     private val auth: FirebaseAuth,
     private val eraseUserData: suspend (uid: String) -> Unit,
+    /** Called when a deletion ends, well or not. */
+    private val erasureEnded: () -> Unit,
     /** Lives as long as the app: a deletion must not stop halfway because a screen closed. */
     scope: CoroutineScope,
 ) : AuthRepository {
@@ -74,19 +78,30 @@ internal class FirebaseAuthRepository(
 
     override fun signOut() = auth.signOut()
 
-    override suspend fun deleteAccount(): Result<Unit> = deletion.run {
+    override suspend fun deleteAccount(password: String): Result<Unit> = deletion.run {
         call {
             val user = auth.currentUser ?: return@call
-            // Checked before erasing: otherwise an old session would lose its data and keep the account.
-            val lastSignIn = user.metadata?.lastSignInTimestamp ?: 0L
-            if (!isRecentSignIn(lastSignIn, System.currentTimeMillis())) {
-                throw AuthException(AuthError.REQUIRES_RECENT_LOGIN)
+            val email = user.email ?: throw AuthException(AuthError.UNKNOWN)
+            if (password.isEmpty()) throw AuthException(AuthError.WRONG_PASSWORD)
+            try {
+                eraseThenDelete(
+                    // Firebase only deletes an account after a recent sign-in: confirming the password
+                    // counts as one. Done before erasing, so a wrong password never loses any data.
+                    reauthenticate = {
+                        try {
+                            user.reauthenticate(EmailAuthProvider.getCredential(email, password)).await()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            throw AuthException(reauthErrorFor(e), e)
+                        }
+                    },
+                    erase = { eraseUserData(user.uid) },
+                    delete = { user.delete().await() },
+                )
+            } finally {
+                erasureEnded()
             }
-            eraseThenDelete(
-                confirmServer = { user.getIdToken(true).await() },
-                erase = { eraseUserData(user.uid) },
-                delete = { user.delete().await() },
-            )
         }
     }
 
@@ -108,7 +123,7 @@ internal class UnavailableAuthRepository : AuthRepository {
     override suspend fun register(email: String, password: String): Result<Unit> = unavailable()
     override suspend fun signIn(email: String, password: String): Result<Unit> = unavailable()
     override fun signOut() = Unit
-    override suspend fun deleteAccount(): Result<Unit> = unavailable()
+    override suspend fun deleteAccount(password: String): Result<Unit> = unavailable()
 
     private fun unavailable(): Result<Unit> = Result.failure(AuthException(AuthError.UNKNOWN))
 }

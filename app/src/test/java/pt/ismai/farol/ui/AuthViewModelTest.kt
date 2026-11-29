@@ -36,7 +36,7 @@ class AuthViewModelTest {
             return result
         }
         override fun signOut() = Unit
-        override suspend fun deleteAccount(): Result<Unit> = result
+        override suspend fun deleteAccount(password: String): Result<Unit> = result
     }
 
     @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
