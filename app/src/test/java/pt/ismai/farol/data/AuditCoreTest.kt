@@ -50,7 +50,6 @@ import pt.ismai.farol.domain.model.TargetType
 import pt.ismai.farol.util.NetworkStatus
 import retrofit2.Response
 import pt.ismai.farol.domain.model.ConnectionType
-import pt.ismai.farol.TestTexts
 
 /** One test per audit finding of the scoring, network and repository code. */
 class AuditCoreTest {
@@ -148,7 +147,7 @@ class AuditCoreTest {
         val repo = AnalysisRepositoryImpl(
             Checkers(
                 dns, internetDbApi, ipify, rdap, HttpChecker(okHttp), virusTotal, "", Texts,
-                PtWhois { ptRegistration }, TestTexts,
+                PtWhois { ptRegistration },
             ) { Instant.parse("2026-01-11T12:00:00Z") },
             object : NetworkStatus {
                 override fun hasInternet() = true
@@ -156,7 +155,6 @@ class AuditCoreTest {
             },
             Texts,
             store,
-            TestTexts,
         ) { 1_000_000L }
 
         suspend fun analyze(target: String): AnalysisProgress = repo.analyze(target, force = true).last()

@@ -72,9 +72,11 @@ internal class FirestoreAnalysisStore(
         }
     }
 
-    override suspend fun save(result: AnalysisResult): Long {
+    override suspend fun owner(): String? = uid.first()
+
+    override suspend fun save(result: AnalysisResult, owner: String?): Long? {
+        if (owner == null) return null
         val id = result.date
-        val owner = uid.first() ?: return id
         if (owner == erasing) return id
         analysesOf(owner).document(id.toString())
             .set(AnalysisMapper.toMap(result.copy(id = id)))

@@ -24,7 +24,6 @@ import pt.ismai.farol.domain.model.AnalysisProgress
 import pt.ismai.farol.domain.model.AnalysisResult
 import pt.ismai.farol.domain.reportText
 import pt.ismai.farol.ui.screens.common.messageRes
-import pt.ismai.farol.domain.Texts
 
 sealed interface ResultUiState {
     data object Loading : ResultUiState
@@ -78,12 +77,12 @@ class ResultViewModel(
     }
 
     /** Report text to share, or null if there is no result yet. */
-    fun report(texts: Texts): String? {
+    fun report(): String? {
         val progress = (_state.value as? ResultUiState.Success)?.progress?.takeIf { it.finished } ?: return null
         val result = AnalysisResult(
             target, progress.type, progress.completed, progress.score, analysisDate, progress.analysisId ?: 0,
         )
-        return reportText(result, texts)
+        return reportText(result)
     }
 
     private fun analyze(force: Boolean) {

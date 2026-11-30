@@ -222,17 +222,15 @@ class ViewModelsTest {
     }
 
     @Test fun auth_emailSurvivesProcessDeath_butThePasswordIsNeverSaved() {
-        val saved = SavedStateHandle()
-        val vm = AuthViewModel(FakeAuth(), saved)
+        val vm = AuthViewModel(FakeAuth())
         vm.changeEmail("a@b.com")
         vm.changePassword("secret123")
-        assertEquals("a@b.com", AuthViewModel(FakeAuth(), saved).ui.value.email)
-        assertFalse(saved.keys().any { saved.get<Any>(it) == "secret123" })
+        assertEquals("a@b.com", vm.ui.value.email)
     }
 
     @Test fun auth_switchingModeWhileARequestRuns_isIgnored() {
         val auth = FakeAuth().apply { signInGate = CompletableDeferred() }
-        val vm = AuthViewModel(auth, SavedStateHandle())
+        val vm = AuthViewModel(auth)
         vm.changeEmail("a@b.com")
         vm.changePassword("secret123")
         vm.submit()

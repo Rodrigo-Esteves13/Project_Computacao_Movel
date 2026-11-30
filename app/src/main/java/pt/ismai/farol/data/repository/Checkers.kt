@@ -35,7 +35,6 @@ import pt.ismai.farol.domain.model.CheckId
 import pt.ismai.farol.domain.model.ErrorType
 import pt.ismai.farol.domain.model.FarolException
 import retrofit2.Response
-import pt.ismai.farol.domain.Texts
 
 private const val HTTP_NOT_FOUND = 404
 private const val HTTP_TOO_MANY_REQUESTS = 429
@@ -72,21 +71,8 @@ internal class Checkers(
     private val virusTotalKey: String,
     private val texts: DataTexts,
     private val ptWhois: PtWhois,
-    /** The texts of the check results; [texts] holds the "unavailable" reasons of this file. */
-    private val domainTexts: Texts,
     private val now: () -> Instant = Instant::now,
 ) {
-    private val ageEvaluator = AgeEvaluator(domainTexts)
-    private val certificateEvaluator = CertificateEvaluator(domainTexts)
-    private val dnsSignalsEvaluator = DnsSignalsEvaluator(domainTexts)
-    private val emailEvaluator = EmailEvaluator(domainTexts)
-    private val emailExtras = EmailExtras(domainTexts)
-    private val exposureEvaluator = ExposureEvaluator(domainTexts)
-    private val headersEvaluator = HeadersEvaluator(domainTexts)
-    private val ipOwnerEvaluator = IpOwnerEvaluator(domainTexts)
-    private val redirectEvaluator = RedirectEvaluator(domainTexts)
-    private val reputationEvaluator = ReputationEvaluator(domainTexts)
-
     /** true when the build has a VirusTotal key, whose free quota allows 4 requests per minute. */
     val hasVirusTotalKey: Boolean get() = virusTotalKey.isNotBlank()
 
@@ -113,8 +99,8 @@ internal class Checkers(
             http.check(domain)
         } catch (e: BlockedAddressException) {
             return listOf(
-                Checks.unavailable(domainTexts, CheckId.CERTIFICATE, texts.blockedAddress),
-                Checks.unavailable(domainTexts, CheckId.HEADERS, texts.blockedAddress),
+                Checks.unavailable(CheckId.CERTIFICATE, texts.blockedAddress),
+                Checks.unavailable(CheckId.HEADERS, texts.blockedAddress),
             )
         } catch (e: ConnectException) {
             // Only a refusal says something about the site. A DNS or network failure propagates
@@ -123,15 +109,15 @@ internal class Checkers(
             return noHttps()
         }
         val days = daysRemaining(r.expiresAt, now())
-        val cert = certificateEvaluator.evaluate(
+        val cert = CertificateEvaluator.evaluate(
             r.certValid, days, issuerName(r.issuer), r.sslError, r.downgradedToHttp, r.tlsVersion,
         )
         val headers = if (r.certValid) {
-            headersEvaluator.evaluate(r.headers)
+            HeadersEvaluator.evaluate(r.headers)
         } else {
-            Checks.unavailable(domainTexts, CheckId.HEADERS, texts.noHeaders)
+            Checks.unavailable(CheckId.HEADERS, texts.noHeaders)
         }
-        val redirect = r.redirectedElsewhere?.let { redirectEvaluator.evaluate(it) }
+        val redirect = r.redirectedElsewhere?.let { RedirectEvaluator.evaluate(it) }
         return listOfNotNull(cert, withRedirectNote(headers, domain, r.finalHost), redirect)
     }
 
@@ -148,8 +134,8 @@ internal class Checkers(
         }
 
     private fun noHttps() = listOf(
-        certificateEvaluator.evaluate(false, null, null, null),
-        Checks.unavailable(domainTexts, CheckId.HEADERS, texts.noHeaders),
+        CertificateEvaluator.evaluate(false, null, null, null),
+        Checks.unavailable(CheckId.HEADERS, texts.noHeaders),
     )
 
     /**
@@ -160,9 +146,9 @@ internal class Checkers(
     suspend fun age(domain: String): Check {
         val found = ageFromRdap(domain) ?: if (domain.endsWith(PT_SUFFIX)) ageFromPtRegistry(domain) else null
         return if (found == null) {
-            Checks.unavailable(domainTexts, CheckId.AGE, texts.noRdap)
+            Checks.unavailable(CheckId.AGE, texts.noRdap)
         } else {
-            ageEvaluator.evaluate(found.first, found.second)
+            AgeEvaluator.evaluate(found.first, found.second)
         }
     }
 
@@ -198,7 +184,7 @@ internal class Checkers(
             null
         }
         val name = registrantName(rdapData?.entities) ?: rdapData?.name
-        return ipOwnerEvaluator.evaluate(name, rdapData?.country)
+        return IpOwnerEvaluator.evaluate(name, rdapData?.country)
     }
 
     /**
@@ -218,11 +204,11 @@ internal class Checkers(
             val found = dmarc.await()
             combineEmail(
                 spf.await(), found, found.host != null && found.host != site, mx.await(),
-                emailExtras.note(mtaSts.await(), tlsRpt.await()),
+                EmailExtras.note(mtaSts.await(), tlsRpt.await()),
             )
         }
     } catch (e: FarolException) {
-        Checks.unavailable(domainTexts, CheckId.EMAIL, texts.noDns)
+        Checks.unavailable(CheckId.EMAIL, texts.noDns)
     }
 
     private fun combineEmail(
@@ -233,10 +219,10 @@ internal class Checkers(
         extras: String?,
     ): Check {
         if (spf.records.isEmpty() && spf.failed || dmarc.records.isEmpty() && dmarc.failed) {
-            return Checks.unavailable(domainTexts, CheckId.EMAIL, texts.noDns)
+            return Checks.unavailable(CheckId.EMAIL, texts.noDns)
         }
         // Two records of the same kind are an error that receivers answer by ignoring both.
-        val evaluated = emailEvaluator.evaluate(
+        val evaluated = EmailEvaluator.evaluate(
             spf.records.singleOrNull(), dmarc.records.singleOrNull(), dmarcInherited,
             spfDuplicated = spf.records.size > 1, dmarcDuplicated = dmarc.records.size > 1,
         )
@@ -302,14 +288,14 @@ internal class Checkers(
      * UNAVAILABLE: an unknown address is not a safe one.
      */
     suspend fun exposure(ip: String?): Check {
-        if (ip == null) return Checks.unavailable(domainTexts, CheckId.EXPOSURE, texts.noIp)
-        if (AddressGuard.isBlockedLiteral(ip)) return Checks.unavailable(domainTexts, CheckId.EXPOSURE, texts.blockedAddress)
+        if (ip == null) return Checks.unavailable(CheckId.EXPOSURE, texts.noIp)
+        if (AddressGuard.isBlockedLiteral(ip)) return Checks.unavailable(CheckId.EXPOSURE, texts.blockedAddress)
         return try {
             val (ports, cves) = knownPortsAndCves(ip)
-                ?: return Checks.unavailable(domainTexts, CheckId.EXPOSURE, texts.noExposureData)
-            exposureEvaluator.evaluate(ports, cves)
+                ?: return Checks.unavailable(CheckId.EXPOSURE, texts.noExposureData)
+            ExposureEvaluator.evaluate(ports, cves)
         } catch (e: FarolException) {
-            Checks.unavailable(domainTexts, CheckId.EXPOSURE, texts.error)
+            Checks.unavailable(CheckId.EXPOSURE, texts.error)
         }
     }
 
@@ -318,20 +304,20 @@ internal class Checkers(
      * exhausted quota (429, with its own reason) make only this check UNAVAILABLE.
      */
     suspend fun reputation(domain: String): Check {
-        if (virusTotalKey.isBlank()) return Checks.unavailable(domainTexts, CheckId.REPUTATION, texts.noReputationKey)
+        if (virusTotalKey.isBlank()) return Checks.unavailable(CheckId.REPUTATION, texts.noReputationKey)
         return try {
             val response = virusTotal.domain(virusTotalKey, domain)
             if (response.code() == HTTP_NOT_FOUND) {
-                return Checks.unavailable(domainTexts, CheckId.REPUTATION, texts.unknownToVirusTotal)
+                return Checks.unavailable(CheckId.REPUTATION, texts.unknownToVirusTotal)
             }
             if (response.code() == HTTP_TOO_MANY_REQUESTS) {
-                return Checks.unavailable(domainTexts, CheckId.REPUTATION, texts.virusTotalQuota)
+                return Checks.unavailable(CheckId.REPUTATION, texts.virusTotalQuota)
             }
             val stats = response.bodyOrNull()?.data?.attributes?.stats
-                ?: return Checks.unavailable(domainTexts, CheckId.REPUTATION, texts.error)
-            reputationEvaluator.evaluate(stats.malicious, stats.suspicious)
+                ?: return Checks.unavailable(CheckId.REPUTATION, texts.error)
+            ReputationEvaluator.evaluate(stats.malicious, stats.suspicious)
         } catch (e: FarolException) {
-            Checks.unavailable(domainTexts, CheckId.REPUTATION, texts.error)
+            Checks.unavailable(CheckId.REPUTATION, texts.error)
         }
     }
 
@@ -343,10 +329,10 @@ internal class Checkers(
         coroutineScope {
             val ipv6 = async { ipv6OrNull(domain) }
             val caa = async { caaOrNull(hostHierarchy(domain)) }
-            dnsSignalsEvaluator.evaluate(dnssec, caa.await(), ipv6.await())
+            DnsSignalsEvaluator.evaluate(dnssec, caa.await(), ipv6.await())
         }
     } catch (e: FarolException) {
-        Checks.unavailable(domainTexts, CheckId.DNS_SIGNALS, texts.noDns)
+        Checks.unavailable(CheckId.DNS_SIGNALS, texts.noDns)
     }
 
     private suspend fun ipv6OrNull(domain: String): Boolean? = try {

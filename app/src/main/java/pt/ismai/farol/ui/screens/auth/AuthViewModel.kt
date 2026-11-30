@@ -49,7 +49,10 @@ class AuthViewModel(private val auth: AuthRepository) : ViewModel() {
 
     fun changePassword(text: String) = _ui.update { it.copy(password = text, passwordError = null, error = null) }
 
-    fun toggleMode() = _ui.update { AuthUi(email = it.email, registering = !it.registering) }
+    fun toggleMode() {
+        if (_ui.value.busy) return
+        _ui.update { AuthUi(email = it.email, registering = !it.registering) }
+    }
 
     fun submit() {
         val current = _ui.value

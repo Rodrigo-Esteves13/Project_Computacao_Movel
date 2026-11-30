@@ -8,13 +8,13 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import pt.ismai.farol.domain.model.ConnectionType
 
 /** Connection state of the device (complements UnknownHostException). */
 interface NetworkStatus {
     fun hasInternet(): Boolean
 
-    /** "Wi-Fi", "Mobile data", "Other" or "No connection" (shown to the user as is). */
-    fun connectionType(): String
+    fun connectionType(): ConnectionType
 }
 
 class Connectivity(context: Context) : NetworkStatus {
@@ -42,12 +42,12 @@ class Connectivity(context: Context) : NetworkStatus {
         awaitClose { manager?.unregisterNetworkCallback(callback) }
     }.distinctUntilChanged()
 
-    override fun connectionType(): String {
-        val c = capabilities() ?: return "No connection"
+    override fun connectionType(): ConnectionType {
+        val c = capabilities() ?: return ConnectionType.NONE
         return when {
-            c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
-            c.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "Mobile data"
-            else -> "Other"
+            c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> ConnectionType.WIFI
+            c.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> ConnectionType.MOBILE
+            else -> ConnectionType.OTHER
         }
     }
 }
