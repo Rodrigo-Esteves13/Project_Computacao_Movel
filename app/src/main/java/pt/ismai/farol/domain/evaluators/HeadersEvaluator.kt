@@ -6,6 +6,9 @@ import pt.ismai.farol.domain.model.CheckState
 import pt.ismai.farol.domain.model.CheckId
 import pt.ismai.farol.domain.model.Check
 import java.util.Locale
+import androidx.annotation.StringRes
+import pt.ismai.farol.R
+import pt.ismai.farol.domain.Texts
 
 /**
  * Weight 20. HSTS 6 (3 if its max-age is shorter than 6 months, 0 if it is 0), CSP 5,
@@ -13,54 +16,39 @@ import java.util.Locale
  * A header only counts if its value really protects: a useless value earns nothing.
  * >=16 OK, >=8 WARNING, otherwise FAIL.
  */
-object HeadersEvaluator {
-    private const val ID = CheckId.HEADERS
-    private const val WEIGHT = ScoreWeights.HEADERS
-    private const val CSP = "content-security-policy"
-    private const val HSTS = "strict-transport-security"
-    private val MAX_AGE = Regex("max-age\\s*=\\s*\"?(\\d+)")
-
-    private val SPACES = Regex("\\s+")
-
-    /** CSP sources that allow any site. */
-    private val OPEN_SOURCES = setOf("*", "http:", "https:")
-    private val FRAME_VALUES = setOf("deny", "sameorigin")
-    private val STRICT_REFERRERS = setOf(
-        "no-referrer", "same-origin", "origin", "strict-origin",
-        "origin-when-cross-origin", "strict-origin-when-cross-origin",
-    )
-    private val KNOWN_REFERRERS = STRICT_REFERRERS + setOf("unsafe-url", "no-referrer-when-downgrade")
-
-    private const val EXPLANATION = "Security headers are instructions the site gives the browser " +
-        "to protect its visitors. Not having them does not mean the site is dangerous, but it is less protected."
-
+class HeadersEvaluator(private val texts: Texts) {
     /** [earned] is how many of [points] the site gets: 0 when missing or useless, less than [points] when weak. */
-    private class Rule(val name: String, val points: Int, val purpose: String, val earned: (Map<String, String>) -> Int)
+    private class Rule(
+        val name: String,
+        val points: Int,
+        @StringRes val purpose: Int,
+        val earned: (Map<String, String>) -> Int,
+    )
 
-    private val RULES = listOf(
+    private val rules = listOf(
         Rule("Strict-Transport-Security (HSTS)", ScoreWeights.HEADER_HSTS,
-            "forcing the browser to always use a secure connection") { hstsPoints(it[HSTS]) },
+            R.string.headers_purpose_hsts) { hstsPoints(it[HSTS]) },
         Rule("Content-Security-Policy (CSP)", ScoreWeights.HEADER_CSP,
-            "limiting where the page can load scripts from, which stops injection attacks") {
+            R.string.headers_purpose_csp) {
             full(restrictsScripts(it[CSP]), ScoreWeights.HEADER_CSP)
         },
         Rule("X-Content-Type-Options", ScoreWeights.HEADER_CONTENT_TYPE,
-            "stopping the browser from guessing the type of files") {
+            R.string.headers_purpose_content_type) {
             full(tokens(it["x-content-type-options"]).firstOrNull() == "nosniff", ScoreWeights.HEADER_CONTENT_TYPE)
         },
         Rule("X-Frame-Options", ScoreWeights.HEADER_FRAME,
-            "preventing the site from being embedded in another page to trick clicks") {
+            R.string.headers_purpose_frame) {
             full(restrictsFraming(it), ScoreWeights.HEADER_FRAME)
         },
         Rule("Referrer-Policy", ScoreWeights.HEADER_REFERRER,
-            "controlling which address is revealed to other sites") {
+            R.string.headers_purpose_referrer) {
             full(restrictsReferrer(it["referrer-policy"]), ScoreWeights.HEADER_REFERRER)
         },
     )
 
     fun evaluate(headers: Map<String, String>): Check {
         val normalized = headers.entries.associate { (k, v) -> k.lowercase(Locale.ROOT).trim() to v.lowercase(Locale.ROOT) }
-        val earned = RULES.map { it to it.earned(normalized) }
+        val earned = rules.map { it to it.earned(normalized) }
         val points = earned.sumOf { it.second }
         val state = when {
             points >= ScoreWeights.HEADERS_THRESHOLD_OK -> CheckState.OK
@@ -69,9 +57,9 @@ object HeadersEvaluator {
         }
         return Check(
             id = ID,
-            title = Checks.title(ID),
+            title = Checks.title(texts, ID),
             state = state,
-            summary = "${earned.count { it.second > 0 }} of ${RULES.size} protections active",
+            summary = texts.get(R.string.headers_summary, earned.count { it.second > 0 }, rules.size),
             detail = detail(
                 missing = earned.filter { it.second == 0 }.map { it.first },
                 weak = earned.filter { it.second in 1 until it.first.points }.map { it.first },
@@ -98,13 +86,16 @@ object HeadersEvaluator {
     private fun detail(missing: List<Rule>, weak: List<Rule>): String {
         val parts = mutableListOf<String>()
         if (missing.isNotEmpty()) {
-            parts += "Missing or ineffective:\n" + missing.joinToString("\n") { "- ${it.name}: used for ${it.purpose}." }
+            parts += texts.get(R.string.headers_missing_title) + "\n" + missing.joinToString("\n") {
+                texts.get(R.string.headers_missing_line, it.name, texts.get(it.purpose))
+            }
         }
         if (weak.isNotEmpty()) {
-            parts += "Present but weak:\n" + weak.joinToString("\n") { "- ${it.name}: it is valid for less than six months." }
+            parts += texts.get(R.string.headers_weak_title) + "\n" +
+                weak.joinToString("\n") { texts.get(R.string.headers_weak_line, it.name) }
         }
-        if (parts.isEmpty()) parts += "The site uses all the protections checked."
-        return parts.joinToString("\n\n") + "\n\n$EXPLANATION"
+        if (parts.isEmpty()) parts += texts.get(R.string.headers_all_present)
+        return parts.joinToString("\n\n") + "\n\n" + texts.get(R.string.headers_explanation)
     }
 
     private fun full(present: Boolean, points: Int): Int = if (present) points else 0
@@ -141,4 +132,23 @@ object HeadersEvaluator {
     /** The comma separated values of a header (repeated headers arrive joined this way). */
     private fun tokens(value: String?): List<String> =
         value.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }
+
+    private companion object {
+        const val ID = CheckId.HEADERS
+        const val WEIGHT = ScoreWeights.HEADERS
+        const val CSP = "content-security-policy"
+        const val HSTS = "strict-transport-security"
+        val MAX_AGE = Regex("max-age\\s*=\\s*\"?(\\d+)")
+
+        val SPACES = Regex("\\s+")
+
+        /** CSP sources that allow any site. */
+        val OPEN_SOURCES = setOf("*", "http:", "https:")
+        val FRAME_VALUES = setOf("deny", "sameorigin")
+        val STRICT_REFERRERS = setOf(
+            "no-referrer", "same-origin", "origin", "strict-origin",
+            "origin-when-cross-origin", "strict-origin-when-cross-origin",
+        )
+        val KNOWN_REFERRERS = STRICT_REFERRERS + setOf("unsafe-url", "no-referrer-when-downgrade")
+    }
 }

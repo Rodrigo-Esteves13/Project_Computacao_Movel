@@ -7,46 +7,52 @@ import pt.ismai.farol.domain.model.Check
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import androidx.annotation.StringRes
+import pt.ismai.farol.R
 
 private const val DATE_FORMAT = "dd/MM/yyyy HH:mm"
-private const val LIMITATION_NOTICE = "A high score does not guarantee that a site is legitimate. " +
-    "Passive analysis using public data only."
 
 /** Plain text for the Share menu. */
-fun reportText(r: AnalysisResult): String {
+fun reportText(r: AnalysisResult, texts: Texts): String {
     val date = SimpleDateFormat(DATE_FORMAT, Locale.forLanguageTag("pt-PT")).format(Date(r.date))
     val type = when (r.type) {
-        TargetType.DOMAIN -> "domain"
-        TargetType.IP -> "IP"
+        TargetType.DOMAIN -> texts.get(R.string.report_type_domain)
+        TargetType.IP -> texts.get(R.string.report_type_ip)
     }
-    val score = r.score?.let { "$it/${ScoreWeights.SCALE}" } ?: "not enough data"
+    val score = r.score?.let { texts.get(R.string.report_score_value, it, ScoreWeights.SCALE) }
+        ?: texts.get(R.string.report_no_score)
     return buildString {
-        appendLine("Farol - security report")
-        appendLine("Target: ${r.target} ($type)")
-        appendLine("Date: $date")
-        appendLine("Score: $score")
+        appendLine(texts.get(R.string.report_header))
+        appendLine(texts.get(R.string.report_target, r.target, type))
+        appendLine(texts.get(R.string.report_date, date))
+        appendLine(texts.get(R.string.report_score, score))
         if (r.type == TargetType.DOMAIN) {
-            Lookalike.detect(r.target)?.let { appendLine("Warning: ${Lookalike.describe(it)}") }
+            Lookalike.detect(r.target)?.let {
+                appendLine(texts.get(R.string.report_warning, Lookalike.describe(it, texts)))
+            }
         }
         if (r.score != null) {
             val coverage = ScoreCalculator.coverage(r.checks)
-            appendLine("Based on ${coverage.available} of ${coverage.total} checks")
+            appendLine(texts.get(R.string.report_basis, coverage.available, coverage.total))
             ScoreCalculator.cap(r.checks)?.let {
-                appendLine("Score limited to ${it.limit} because of the ${Checks.title(it.checkId)} result")
+                appendLine(texts.get(R.string.report_cap, it.limit, Checks.title(texts, it.checkId)))
             }
         }
         appendLine()
-        r.checks.forEach { appendLine(line(it)) }
+        r.checks.forEach { appendLine(line(it, texts)) }
         appendLine()
-        append(LIMITATION_NOTICE)
+        append(texts.get(R.string.report_notice))
     }
 }
 
-private fun line(v: Check): String = "- ${v.title}: ${label(v.state)} - ${v.summary}"
+private fun line(v: Check, texts: Texts): String =
+    texts.get(R.string.report_check_line, v.title, texts.get(label(v.state)), v.summary)
 
-private fun label(state: CheckState): String = when (state) {
-    CheckState.OK -> "Good"
-    CheckState.WARNING -> "Warning"
-    CheckState.FAIL -> "Critical"
-    CheckState.UNAVAILABLE -> "Unavailable"
+/** The same state names the screens use. */
+@StringRes
+private fun label(state: CheckState): Int = when (state) {
+    CheckState.OK -> R.string.state_ok
+    CheckState.WARNING -> R.string.state_warning
+    CheckState.FAIL -> R.string.state_fail
+    CheckState.UNAVAILABLE -> R.string.state_unavailable
 }

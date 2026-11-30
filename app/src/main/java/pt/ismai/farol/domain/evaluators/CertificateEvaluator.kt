@@ -6,18 +6,14 @@ import pt.ismai.farol.domain.model.CheckState
 import pt.ismai.farol.domain.model.CheckId
 import pt.ismai.farol.domain.model.Check
 import java.util.Locale
+import pt.ismai.farol.R
+import pt.ismai.farol.domain.Texts
 
 /**
  * Weight 25. >30 days = 25 OK; 8..30 = 15 WARNING; 0..7 = 5 WARNING;
  * expired, SSL error or no HTTPS = 0 FAIL. HTTPS ok with no known date counts as valid.
  */
-object CertificateEvaluator {
-    private const val ID = CheckId.CERTIFICATE
-    private const val WEIGHT = ScoreWeights.CERTIFICATE
-
-    private const val EXPLANATION = "The certificate is what lets the browser talk to the site in an encrypted " +
-        "way and confirm it is really talking to that site."
-
+class CertificateEvaluator(private val texts: Texts) {
     /**
      * [downgradedToHttp]: the site redirected to an address without HTTPS, which caps the result at a warning.
      * [tlsVersion] only adds a line to the detail ("TLSv1.3").
@@ -32,24 +28,27 @@ object CertificateEvaluator {
     ): Check {
         val base = base(httpsOk, daysRemaining, issuer, sslError)
         val adjusted = if (downgradedToHttp && base.state != CheckState.FAIL) downgrade(base) else base
-        return if (tlsVersion.isNullOrBlank()) adjusted else adjusted.copy(detail = adjusted.detail + "\nConnection protocol: $tlsVersion.")
+        if (tlsVersion.isNullOrBlank()) return adjusted
+        return adjusted.copy(detail = adjusted.detail + "\n" + texts.get(R.string.cert_protocol, tlsVersion))
     }
 
     private fun downgrade(base: Check): Check = base.copy(
         state = CheckState.WARNING,
         points = minOf(base.points, ScoreWeights.CERT_POINTS_MEDIUM),
-        summary = "Redirects to an unencrypted page",
-        detail = "The site sends visitors to an address without HTTPS, so whatever they send afterwards " +
-            "can be read or altered along the way.\n\n" + base.detail,
+        summary = texts.get(R.string.cert_downgrade_summary),
+        detail = texts.get(R.string.cert_downgrade_detail) + "\n\n" + base.detail,
     )
 
     private fun base(httpsOk: Boolean, daysRemaining: Long?, issuer: String?, sslError: String?): Check = when {
         sslError != null -> fromError(sslError)
         !httpsOk -> create(
-            CheckState.FAIL, 0, "No secure connection (HTTPS)",
-            "The site did not accept a secure connection. Anything sent may be read or altered along the way.",
+            CheckState.FAIL, 0, texts.get(R.string.cert_no_https_summary),
+            texts.get(R.string.cert_no_https_detail),
         )
-        daysRemaining == null -> create(CheckState.OK, WEIGHT, "Valid", "The certificate is valid.${issuedBy(issuer)}")
+        daysRemaining == null -> create(
+            CheckState.OK, WEIGHT, texts.get(R.string.cert_valid_summary),
+            texts.get(R.string.cert_valid_detail) + issuedBy(issuer),
+        )
         else -> byDays(daysRemaining, issuer)
     }
 
@@ -57,21 +56,22 @@ object CertificateEvaluator {
         val issuedNote = issuedBy(issuer)
         return when {
             days < 0 -> create(
-                CheckState.FAIL, 0, "Certificate expired",
-                "The certificate expired ${plural(-days)} ago. The browser will show a danger warning.$issuedNote",
+                CheckState.FAIL, 0, texts.get(R.string.cert_expired_summary),
+                texts.get(R.string.cert_expired_detail, duration(-days)) + issuedNote,
             )
             days <= ScoreWeights.CERT_DAYS_CRITICAL -> create(
-                CheckState.WARNING, ScoreWeights.CERT_POINTS_CRITICAL, "Expires in ${plural(days)}",
-                "The certificate is valid but about to expire. If it is not renewed in time, " +
-                    "the site will start showing a danger warning.$issuedNote",
+                CheckState.WARNING, ScoreWeights.CERT_POINTS_CRITICAL,
+                texts.get(R.string.cert_expires_summary, duration(days)),
+                texts.get(R.string.cert_expires_detail) + issuedNote,
             )
             days <= ScoreWeights.CERT_DAYS_SAFE -> create(
-                CheckState.WARNING, ScoreWeights.CERT_POINTS_MEDIUM, "Valid, expires in ${plural(days)}",
-                "The certificate is valid but expires within a month. It should be renewed soon.$issuedNote",
+                CheckState.WARNING, ScoreWeights.CERT_POINTS_MEDIUM,
+                texts.get(R.string.cert_valid_expires_summary, duration(days)),
+                texts.get(R.string.cert_month_detail) + issuedNote,
             )
             else -> create(
-                CheckState.OK, WEIGHT, "Valid, expires in ${plural(days)}",
-                "The certificate is valid and not close to expiring.$issuedNote",
+                CheckState.OK, WEIGHT, texts.get(R.string.cert_valid_expires_summary, duration(days)),
+                texts.get(R.string.cert_safe_detail) + issuedNote,
             )
         }
     }
@@ -79,28 +79,34 @@ object CertificateEvaluator {
     private fun fromError(error: String): Check {
         val text = error.lowercase(Locale.ROOT)
         val (summary, reason) = when {
-            "expir" in text -> "Certificate expired" to "The certificate is no longer valid because it expired."
-            "hostname" in text || "not verified" in text -> "The certificate does not match the site" to
-                "The certificate was issued for a different name, not for this site."
-            "trust" in text || "self" in text || "certification path" in text -> "Certificate not trusted" to
-                "The certificate was not issued by a recognized authority (it may be self-signed)."
-            else -> "Invalid certificate" to "Could not confirm that the certificate is valid."
+            "expir" in text -> R.string.cert_expired_summary to R.string.cert_error_expired_reason
+            "hostname" in text || "not verified" in text ->
+                R.string.cert_error_name_summary to R.string.cert_error_name_reason
+            "trust" in text || "self" in text || "certification path" in text ->
+                R.string.cert_error_trust_summary to R.string.cert_error_trust_reason
+            else -> R.string.cert_error_other_summary to R.string.cert_error_other_reason
         }
-        return create(CheckState.FAIL, 0, summary, "$reason The browser will show a danger warning.")
+        val detail = texts.get(R.string.cert_error_detail, texts.get(reason))
+        return create(CheckState.FAIL, 0, texts.get(summary), detail)
     }
 
     private fun issuedBy(issuer: String?): String =
-        if (issuer.isNullOrBlank()) "" else " Issued by $issuer."
+        if (issuer.isNullOrBlank()) "" else " " + texts.get(R.string.cert_issued_by, issuer)
 
-    private fun plural(days: Long): String = if (days == 1L) "1 day" else "$days days"
+    private fun duration(days: Long): String = texts.plural(R.plurals.duration_days, days.toInt(), days)
 
     private fun create(state: CheckState, points: Int, summary: String, detail: String) = Check(
         id = ID,
-        title = Checks.title(ID),
+        title = Checks.title(texts, ID),
         state = state,
         summary = summary,
-        detail = "$detail\n\n$EXPLANATION",
+        detail = detail + "\n\n" + texts.get(R.string.cert_explanation),
         points = points,
         weight = WEIGHT,
     )
+
+    private companion object {
+        const val ID = CheckId.CERTIFICATE
+        const val WEIGHT = ScoreWeights.CERTIFICATE
+    }
 }

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="check_title_certificate">SSL certificate</string>
+    <string name="check_title_age">Domain age</string>
+    <string name="check_title_headers">Security headers</string>
+    <string name="check_title_email">Email anti-spoofing</string>
+    <string name="check_title_exposure">Port exposure</string>
+    <string name="check_title_ip_owner">IP owner</string>
+    <string name="check_title_reputation">Reputation (VirusTotal)</string>
+    <string name="check_title_dns_signals">DNS security</string>
+    <string name="check_title_redirect">Redirect</string>
+    <string name="check_unavailable_summary">Could not be checked</string>
+</resources>

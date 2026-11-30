@@ -5,4 +5,9 @@
     <string name="notification_title">A favorite changed</string>
     <string name="notification_blocked">Notifications are blocked for Farol, so the daily check does nothing until you allow them.</string>
     <string name="notification_open_settings">Open notification settings</string>
+    <string name="notification_changed_scores">%1$s: score went from %2$s to %3$s</string>
+    <string name="notification_changed_checks">%1$s: changed: %2$s</string>
+    <string name="notification_changed_one_check">%1$s: one of the checks changed</string>
+    <string name="notification_changed_many">%1$s favorites changed: %2$s</string>
+    <string name="notification_changed_more">and %1$s more</string>
 </resources>

@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="age_explanation">Scam sites often use domains registered only a few days or weeks ago. An old domain guarantees nothing, but a very recent one calls for caution.</string>
+    <string name="age_no_date">Could not find out when the domain was registered. Some registries do not publish this information.</string>
+    <string name="age_summary">Registered %1$s ago</string>
+    <string name="age_summary_recent">Very recent: registered %1$s ago</string>
+    <string name="age_detail_old">The domain has existed for more than a year.</string>
+    <string name="age_detail_medium">The domain is between three months and a year old.</string>
+    <string name="age_detail_young">The domain is less than three months old.</string>
+    <string name="age_detail_recent">The domain was registered less than a month ago.</string>
+    <string name="age_expired">The registration expired %1$s ago.</string>
+    <string name="age_expires_soon">The registration expires in %1$s.</string>
+    <string name="age_expires_later">The registration runs for another %1$s.</string>
+
+    <string name="cert_explanation">The certificate is what lets the browser talk to the site in an encrypted way and confirm it is really talking to that site.</string>
+    <string name="cert_protocol">Connection protocol: %1$s.</string>
+    <string name="cert_downgrade_summary">Redirects to an unencrypted page</string>
+    <string name="cert_downgrade_detail">The site sends visitors to an address without HTTPS, so whatever they send afterwards can be read or altered along the way.</string>
+    <string name="cert_no_https_summary">No secure connection (HTTPS)</string>
+    <string name="cert_no_https_detail">The site did not accept a secure connection. Anything sent may be read or altered along the way.</string>
+    <string name="cert_valid_summary">Valid</string>
+    <string name="cert_valid_detail">The certificate is valid.</string>
+    <string name="cert_issued_by">Issued by %1$s.</string>
+    <string name="cert_expired_summary">Certificate expired</string>
+    <string name="cert_expired_detail">The certificate expired %1$s ago. The browser will show a danger warning.</string>
+    <string name="cert_expires_summary">Expires in %1$s</string>
+    <string name="cert_expires_detail">The certificate is valid but about to expire. If it is not renewed in time, the site will start showing a danger warning.</string>
+    <string name="cert_valid_expires_summary">Valid, expires in %1$s</string>
+    <string name="cert_month_detail">The certificate is valid but expires within a month. It should be renewed soon.</string>
+    <string name="cert_safe_detail">The certificate is valid and not close to expiring.</string>
+    <string name="cert_error_expired_reason">The certificate is no longer valid because it expired.</string>
+    <string name="cert_error_name_summary">The certificate does not match the site</string>
+    <string name="cert_error_name_reason">The certificate was issued for a different name, not for this site.</string>
+    <string name="cert_error_trust_summary">Certificate not trusted</string>
+    <string name="cert_error_trust_reason">The certificate was not issued by a recognized authority (it may be self-signed).</string>
+    <string name="cert_error_other_summary">Invalid certificate</string>
+    <string name="cert_error_other_reason">Could not confirm that the certificate is valid.</string>
+    <string name="cert_error_detail">%1$s The browser will show a danger warning.</string>
+
+    <string name="dns_explanation">These are public DNS settings that make it harder to hijack or imitate a domain. Their absence is common and does not mean the site is dangerous, so they do not count toward the score.</string>
+    <string name="dns_nothing_read">The DNS records could not be read.</string>
+    <string name="dns_dnssec_on">DNSSEC: on. DNS answers for this domain are digitally signed, so they are hard to forge.</string>
+    <string name="dns_dnssec_off">DNSSEC: off. DNS answers for this domain are not signed.</string>
+    <string name="dns_caa_set">CAA: set. Only the listed authorities may issue certificates for this domain.</string>
+    <string name="dns_caa_not_set">CAA: not set. Any certificate authority may issue certificates for this domain.</string>
+    <string name="dns_ipv6_yes">IPv6: supported.</string>
+    <string name="dns_ipv6_no">IPv6: not supported.</string>
+    <string name="dns_summary_dnssec_on">DNSSEC on</string>
+    <string name="dns_summary_dnssec_off">DNSSEC off</string>
+    <string name="dns_summary_caa_set">CAA set</string>
+    <string name="dns_summary_caa_not_set">CAA not set</string>
+    <string name="dns_summary_ipv6_yes">IPv6 yes</string>
+    <string name="dns_summary_ipv6_no">IPv6 no</string>
+
+    <string name="email_explanation">SPF and DMARC are public records that say who may send email on behalf of this domain. Without them, it is easier for someone to send fake emails pretending to be this site.</string>
+    <string name="email_summary_protected">Protected against fake emails</string>
+    <string name="email_summary_partial">Partial protection against fake emails</string>
+    <string name="email_summary_none">No protection against fake emails</string>
+    <string name="email_spf_duplicated">SPF: there is more than one SPF record, which makes it invalid.</string>
+    <string name="email_spf_missing">SPF: missing.</string>
+    <string name="email_spf_pass_all">SPF: present, but it ends in +all, which lets anyone send as this domain.</string>
+    <string name="email_spf_neutral_all">SPF: present, but it ends in ?all, which says nothing about unknown senders.</string>
+    <string name="email_spf_no_rule">SPF: present, but it has no all or redirect, so it says nothing about unknown senders.</string>
+    <string name="email_spf_present">SPF: present.</string>
+    <string name="email_dmarc_duplicated">DMARC: there is more than one DMARC record, so receivers ignore them.</string>
+    <string name="email_dmarc_partial">DMARC: present and strict, but it is applied to only part of the emails (pct below 100).</string>
+    <string name="email_dmarc_strong">DMARC: present and tells receivers to reject or quarantine fake emails.</string>
+    <string name="email_dmarc_monitor">DMARC: present, but only monitors (does not block fake emails).</string>
+    <string name="email_dmarc_missing">DMARC: missing.</string>
+    <string name="email_mta_sts_present">MTA-STS: present (mail servers are asked to use TLS).</string>
+    <string name="email_mta_sts_not_set">MTA-STS: not set.</string>
+    <string name="email_tls_rpt_present">TLS-RPT: present (delivery failures are reported).</string>
+    <string name="email_tls_rpt_not_set">TLS-RPT: not set.</string>
+
+    <string name="exposure_explanation">This data comes from a public database (Shodan InternetDB); the app does not run scans. Every open port is a possible entry point. Ports 80 and 443 are the normal ones for a website.</string>
+    <string name="exposure_summary_no_ports">No known open ports</string>
+    <string name="exposure_summary_web_only">Only the normal website ports</string>
+    <string name="exposure_flaws_detail">Known flaws (CVE) associated with this address: %1$s. Outdated software with public flaws is an easy target.</string>
+    <string name="exposure_no_port_record">There is no record of open ports.</string>
+    <string name="exposure_open_ports">Open ports: %1$s.</string>
+
+    <string name="headers_explanation">Security headers are instructions the site gives the browser to protect its visitors. Not having them does not mean the site is dangerous, but it is less protected.</string>
+    <string name="headers_purpose_hsts">forcing the browser to always use a secure connection</string>
+    <string name="headers_purpose_csp">limiting where the page can load scripts from, which stops injection attacks</string>
+    <string name="headers_purpose_content_type">stopping the browser from guessing the type of files</string>
+    <string name="headers_purpose_frame">preventing the site from being embedded in another page to trick clicks</string>
+    <string name="headers_purpose_referrer">controlling which address is revealed to other sites</string>
+    <string name="headers_summary">%1$s of %2$s protections active</string>
+    <string name="headers_missing_title">Missing or ineffective:</string>
+    <string name="headers_missing_line">- %1$s: used for %2$s.</string>
+    <string name="headers_weak_title">Present but weak:</string>
+    <string name="headers_weak_line">- %1$s: it is valid for less than six months.</string>
+    <string name="headers_all_present">The site uses all the protections checked.</string>
+
+    <string name="ip_owner_explanation">Public information from the IP address registry (RDAP). It says which organization manages this address; it does not count toward the score.</string>
+    <string name="ip_owner_unknown">The public registry does not say who manages this address.</string>
+    <string name="ip_owner_managed_by">Managed by %1$s.</string>
+    <string name="ip_owner_country">Country: %1$s.</string>
+
+    <string name="redirect_summary">Sends visitors to %1$s</string>
+    <string name="redirect_detail">This address redirects to %1$s, which Farol did not follow. The results describe the address you entered, not the destination.</string>
+    <string name="redirect_advice">Many sites redirect for good reasons, but fake addresses also do it to borrow the look of a real site. Analyze %1$s separately if you trust it.</string>
+
+    <string name="reputation_explanation">VirusTotal asks dozens of security engines whether they know the domain as malicious. Detections are a strong warning; no detections do not prove the site is safe.</string>
+    <string name="reputation_many_detail">Several security engines classify this domain as malicious.</string>
+    <string name="reputation_few_detail">Few engines flag it, which can be a false alarm, but it deserves caution.</string>
+    <string name="reputation_suspicious_detail">No engine calls it malicious, but some find it suspicious.</string>
+    <string name="reputation_clean_summary">No threats reported</string>
+    <string name="reputation_clean_detail">No engine flagged this domain.</string>
+    <plurals name="duration_years">
+        <item quantity="one">%1$s year</item>
+        <item quantity="other">%1$s years</item>
+    </plurals>
+    <plurals name="duration_months">
+        <item quantity="one">%1$s month</item>
+        <item quantity="other">%1$s months</item>
+    </plurals>
+    <plurals name="duration_days">
+        <item quantity="one">%1$s day</item>
+        <item quantity="other">%1$s days</item>
+    </plurals>
+    <plurals name="exposure_summary_extra_ports">
+        <item quantity="one">%1$s open port beyond the website ports</item>
+        <item quantity="other">%1$s open ports beyond the website ports</item>
+    </plurals>
+    <plurals name="exposure_summary_flaws">
+        <item quantity="one">%1$s known security flaw</item>
+        <item quantity="other">%1$s known security flaws</item>
+    </plurals>
+    <plurals name="reputation_flagged">
+        <item quantity="one">Flagged as malicious by %1$s engine</item>
+        <item quantity="other">Flagged as malicious by %1$s engines</item>
+    </plurals>
+    <plurals name="reputation_suspicious">
+        <item quantity="one">Seen as suspicious by %1$s engine</item>
+        <item quantity="other">Seen as suspicious by %1$s engines</item>
+    </plurals>
+</resources>

@@ -5,6 +5,9 @@ import pt.ismai.farol.domain.Checks
 import pt.ismai.farol.domain.model.CheckId
 import pt.ismai.farol.domain.model.Check
 import java.util.Locale
+import androidx.annotation.StringRes
+import pt.ismai.farol.R
+import pt.ismai.farol.domain.Texts
 
 /**
  * Weight 20. spf/dmarc = already-cleaned TXT record text, or null if absent.
@@ -12,14 +15,7 @@ import java.util.Locale
  * in +all because anyone may send), DMARC (v=DMARC1) 6, DMARC with p=quarantine or p=reject 6 (3 if pct
  * is below 100). A domain with more than one SPF or DMARC record gets nothing for that record.
  */
-object EmailEvaluator {
-    private const val ID = CheckId.EMAIL
-    private const val WEIGHT = ScoreWeights.EMAIL
-    private val STRONG_POLICIES = setOf("quarantine", "reject")
-
-    private const val EXPLANATION = "SPF and DMARC are public records that say who may send email on behalf of " +
-        "this domain. Without them, it is easier for someone to send fake emails pretending to be this site."
-
+class EmailEvaluator(private val texts: Texts) {
     /**
      * [dmarcInherited]: the DMARC record belongs to a parent domain, so its "sp=" policy applies if present.
      * [spfDuplicated] and [dmarcDuplicated]: the domain publishes more than one such record.
@@ -47,21 +43,21 @@ object EmailEvaluator {
         }
         val points = spfPoints + (if (hasDmarc) ScoreWeights.EMAIL_DMARC else 0) + policyPoints
         val spfText = if (spfDuplicated) {
-            "SPF: there is more than one SPF record, which makes it invalid."
+            texts.get(R.string.email_spf_duplicated)
         } else {
             spfLine(hasSpf, qualifier, noRule)
         }
         val dmarcText = if (dmarcDuplicated) {
-            "DMARC: there is more than one DMARC record, so receivers ignore them."
+            texts.get(R.string.email_dmarc_duplicated)
         } else {
             dmarcLine(hasDmarc, strong, partial)
         }
         return Check(
             id = ID,
-            title = Checks.title(ID),
+            title = Checks.title(texts, ID),
             state = stateForPoints(points, WEIGHT),
-            summary = summary(hasSpf, hasDmarc, strong),
-            detail = "$spfText\n$dmarcText\n\n$EXPLANATION",
+            summary = texts.get(summary(hasSpf, hasDmarc, strong)),
+            detail = "$spfText\n$dmarcText\n\n" + texts.get(R.string.email_explanation),
             points = points,
             weight = WEIGHT,
         )
@@ -85,26 +81,31 @@ object EmailEvaluator {
         else -> ScoreWeights.EMAIL_SPF // -all, ~all, or a record with redirect=
     }
 
-    private fun summary(spf: Boolean, dmarc: Boolean, strong: Boolean): String = when {
-        spf && strong -> "Protected against fake emails"
-        spf || dmarc -> "Partial protection against fake emails"
-        else -> "No protection against fake emails"
+    @StringRes
+    private fun summary(spf: Boolean, dmarc: Boolean, strong: Boolean): Int = when {
+        spf && strong -> R.string.email_summary_protected
+        spf || dmarc -> R.string.email_summary_partial
+        else -> R.string.email_summary_none
     }
 
-    private fun spfLine(present: Boolean, qualifier: Char?, noRule: Boolean): String = when {
-        !present -> "SPF: missing."
-        qualifier == '+' -> "SPF: present, but it ends in +all, which lets anyone send as this domain."
-        qualifier == '?' -> "SPF: present, but it ends in ?all, which says nothing about unknown senders."
-        noRule -> "SPF: present, but it has no all or redirect, so it says nothing about unknown senders."
-        else -> "SPF: present."
-    }
+    private fun spfLine(present: Boolean, qualifier: Char?, noRule: Boolean): String = texts.get(
+        when {
+            !present -> R.string.email_spf_missing
+            qualifier == '+' -> R.string.email_spf_pass_all
+            qualifier == '?' -> R.string.email_spf_neutral_all
+            noRule -> R.string.email_spf_no_rule
+            else -> R.string.email_spf_present
+        },
+    )
 
-    private fun dmarcLine(present: Boolean, strong: Boolean, partial: Boolean): String = when {
-        strong && partial -> "DMARC: present and strict, but it is applied to only part of the emails (pct below 100)."
-        strong -> "DMARC: present and tells receivers to reject or quarantine fake emails."
-        present -> "DMARC: present, but only monitors (does not block fake emails)."
-        else -> "DMARC: missing."
-    }
+    private fun dmarcLine(present: Boolean, strong: Boolean, partial: Boolean): String = texts.get(
+        when {
+            strong && partial -> R.string.email_dmarc_partial
+            strong -> R.string.email_dmarc_strong
+            present -> R.string.email_dmarc_monitor
+            else -> R.string.email_dmarc_missing
+        },
+    )
 
     private fun beginsWith(record: String?, prefix: String): Boolean =
         record?.trim()?.lowercase(Locale.ROOT)?.startsWith(prefix) == true
@@ -116,4 +117,10 @@ object EmailEvaluator {
         .map { it.substringBefore('=').trim() to it.substringAfter('=').trim() }
         .distinctBy { it.first }
         .toMap()
+
+    private companion object {
+        const val ID = CheckId.EMAIL
+        const val WEIGHT = ScoreWeights.EMAIL
+        val STRONG_POLICIES = setOf("quarantine", "reject")
+    }
 }

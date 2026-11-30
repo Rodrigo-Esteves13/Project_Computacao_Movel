@@ -1,6 +1,7 @@
 package pt.ismai.farol.domain
 
 import java.net.IDN
+import pt.ismai.farol.R
 
 /** Why a domain may be imitating something else. */
 enum class LookalikeKind { MIXED_ALPHABETS, OTHER_ALPHABET, SIMILAR_TO_BRAND }
@@ -139,9 +140,9 @@ object Lookalike {
     }
 
     /** English sentence for the shared report. */
-    fun describe(w: LookalikeWarning): String = when (w.kind) {
-        LookalikeKind.MIXED_ALPHABETS -> "the name mixes alphabets (shown as ${w.shown})"
-        LookalikeKind.OTHER_ALPHABET -> "the name uses another alphabet (shown as ${w.shown})"
-        LookalikeKind.SIMILAR_TO_BRAND -> "the name looks like ${w.brand}"
+    fun describe(w: LookalikeWarning, texts: Texts): String = when (w.kind) {
+        LookalikeKind.MIXED_ALPHABETS -> texts.get(R.string.report_lookalike_mixed, w.shown)
+        LookalikeKind.OTHER_ALPHABET -> texts.get(R.string.report_lookalike_other, w.shown)
+        LookalikeKind.SIMILAR_TO_BRAND -> texts.get(R.string.report_lookalike_brand, w.brand.orEmpty())
     }
 }
