@@ -57,6 +57,7 @@ import pt.ismai.farol.ui.components.ScoreGauge
 import pt.ismai.farol.ui.screens.common.BackTopBar
 import pt.ismai.farol.ui.screens.common.formatDate
 import pt.ismai.farol.util.Connectivity
+import pt.ismai.farol.util.AndroidTexts
 
 private val SPACING = 16.dp
 
@@ -80,7 +81,7 @@ fun ResultScreen(
                 ResultActions(
                     favorite = favorite,
                     onToggle = viewModel::toggleFavorite,
-                    onShare = { viewModel.report()?.let { share(context, it, title) } },
+                    onShare = { viewModel.report(AndroidTexts(context))?.let { share(context, it, title) } },
                 )
             }
         },
@@ -143,7 +144,9 @@ private fun ResultList(
         items(progress.completed, key = { it.id }) { v ->
             CheckCard(v, onClick = progress.analysisId?.let { id -> { onDetail(id, v.id) } })
         }
-        items(progress.pending, key = { it }) { LoadingCard(Checks.title(it)) }
+        items(progress.pending, key = { it }) { id ->
+            LoadingCard(Checks.titleRes(id)?.let { stringResource(it) } ?: id)
+        }
         item { Text(stringResource(R.string.result_notice), style = MaterialTheme.typography.bodySmall) }
         item {
             OutlinedButton(onClick = onReanalyze, enabled = progress.finished && !offline, modifier = Modifier.fillMaxWidth()) {

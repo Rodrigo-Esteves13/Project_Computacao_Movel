@@ -37,6 +37,7 @@ import pt.ismai.farol.domain.model.NetworkResult
 import pt.ismai.farol.domain.model.Target
 import pt.ismai.farol.domain.model.TargetType
 import pt.ismai.farol.util.NetworkStatus
+import pt.ismai.farol.domain.Texts
 
 internal const val CACHE_MS = 10 * 60 * 1000L
 
@@ -51,6 +52,8 @@ internal class AnalysisRepositoryImpl(
     private val connectivity: NetworkStatus,
     private val texts: DataTexts,
     private val store: AnalysisStore,
+    /** The texts of the check results; [texts] holds the "unavailable" reasons. */
+    private val domainTexts: Texts,
     private val now: () -> Long = System::currentTimeMillis,
 ) : AnalysisRepository {
 
@@ -162,9 +165,9 @@ internal class AnalysisRepositoryImpl(
         } else {
             texts.error
         }
-        task.ids.map { Checks.unavailable(it, reason) }
+        task.ids.map { Checks.unavailable(domainTexts, it, reason) }
     } catch (e: Exception) {
-        task.ids.map { Checks.unavailable(it, texts.error) }
+        task.ids.map { Checks.unavailable(domainTexts, it, texts.error) }
     }
 
     override suspend fun getAnalysis(id: Long): AnalysisResult? =
@@ -234,11 +237,11 @@ internal class AnalysisRepositoryImpl(
         if (record == null) {
             NetworkResult(
                 ip, connectivity.connectionType(), emptyList(), emptyList(),
-                Checks.unavailable(CheckId.EXPOSURE, texts.noExposureData), hasRecord = false,
+                Checks.unavailable(domainTexts, CheckId.EXPOSURE, texts.noExposureData), hasRecord = false,
             )
         } else {
             val (ports, cves) = record
-            val exposure = ExposureEvaluator.evaluate(ports, cves)
+            val exposure = ExposureEvaluator(domainTexts).evaluate(ports, cves)
             NetworkResult(ip, connectivity.connectionType(), ports, cves, exposure)
         }
     }

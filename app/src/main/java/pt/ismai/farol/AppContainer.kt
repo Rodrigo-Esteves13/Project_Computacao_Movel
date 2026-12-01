@@ -1,6 +1,8 @@
 package pt.ismai.farol
 
 import android.content.Context
+import android.util.Log
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -38,12 +40,18 @@ import pt.ismai.farol.domain.SettingsRepository
 import pt.ismai.farol.util.Connectivity
 import pt.ismai.farol.work.DailyCheckJob
 import pt.ismai.farol.work.DailyCheckScheduler
+import pt.ismai.farol.util.AndroidTexts
+
+private const val TAG = "Farol"
 
 /** Manual injection. The property names are the contract with the UI. */
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    /** Lives as long as the app. A failure in it (for example a DataStore error in sync) is logged, never a crash. */
+    private val scope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, error -> Log.e(TAG, "Background work failed", error) },
+    )
     private val timeout = ConfigurableTimeout()
 
     /** Theme and timeout are kept on the device and, with an account, in Firestore too. */
@@ -98,6 +106,7 @@ class AppContainer(context: Context) {
 
     val analysisRepository: AnalysisRepository by lazy {
         val texts = AndroidDataTexts(appContext)
+        val domainTexts = AndroidTexts(appContext)
         AnalysisRepositoryImpl(
             checkers = Checkers(
                 dns = createApi<DnsApi>(okHttp, DnsApi.BASE_URL),
@@ -109,10 +118,12 @@ class AppContainer(context: Context) {
                 virusTotalKey = BuildConfig.VIRUSTOTAL_API_KEY,
                 texts = texts,
                 ptWhois = PtWhoisClient(timeoutSeconds = { timeout.seconds }),
+                domainTexts = domainTexts,
             ),
             connectivity = Connectivity(appContext),
             texts = texts,
             store = store,
+            domainTexts = domainTexts,
         )
     }
 }

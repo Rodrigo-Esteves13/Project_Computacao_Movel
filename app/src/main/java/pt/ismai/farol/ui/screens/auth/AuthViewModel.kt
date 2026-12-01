@@ -1,9 +1,11 @@
 package pt.ismai.farol.ui.screens.auth
 
 import androidx.annotation.StringRes
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,18 +43,23 @@ fun AuthError.messageRes(): Int = when (this) {
 }
 
 /** One screen for both sign in and register. Success needs no callback: the session flow moves the app on. */
-class AuthViewModel(private val auth: AuthRepository) : ViewModel() {
-    private val _ui = MutableStateFlow(AuthUi())
+class AuthViewModel(
+    private val auth: AuthRepository,
+    private val savedState: SavedStateHandle,
+) : ViewModel() {
+    /** The email survives process death (saved state); the password never leaves this object. */
+    private val _ui = MutableStateFlow(AuthUi(email = savedState[KEY_EMAIL] ?: ""))
     val ui: StateFlow<AuthUi> = _ui.asStateFlow()
 
-    fun changeEmail(text: String) = _ui.update { it.copy(email = text, emailError = null, error = null) }
+    fun changeEmail(text: String) {
+        savedState[KEY_EMAIL] = text
+        _ui.update { it.copy(email = text, emailError = null, error = null) }
+    }
 
     fun changePassword(text: String) = _ui.update { it.copy(password = text, passwordError = null, error = null) }
 
-    fun toggleMode() {
-        if (_ui.value.busy) return
-        _ui.update { AuthUi(email = it.email, registering = !it.registering) }
-    }
+    /** Ignored while a request runs: it would clear busy and allow a second request. */
+    fun toggleMode() = _ui.update { if (it.busy) it else AuthUi(email = it.email, registering = !it.registering) }
 
     fun submit() {
         val current = _ui.value
@@ -76,8 +83,10 @@ class AuthViewModel(private val auth: AuthRepository) : ViewModel() {
     }
 
     companion object {
+        private const val KEY_EMAIL = "email"
+
         fun factory(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
-            initializer { AuthViewModel(container.auth) }
+            initializer { AuthViewModel(container.auth, createSavedStateHandle()) }
         }
     }
 }

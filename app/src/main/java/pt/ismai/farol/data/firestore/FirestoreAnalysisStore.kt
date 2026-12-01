@@ -5,6 +5,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.QuerySnapshot
 import com.google.firebase.firestore.Source
+import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.awaitClose
@@ -18,6 +19,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
 import pt.ismai.farol.data.repository.AnalysisStore
 import pt.ismai.farol.domain.model.AnalysisResult
+import pt.ismai.farol.domain.model.ErrorType
+import pt.ismai.farol.domain.model.FarolException
 
 private const val TAG = "FirestoreStore"
 internal const val USERS = "users"
@@ -26,6 +29,23 @@ private const val FAVORITES = "favorites"
 private const val FIELD_ADDED_AT = "addedAt"
 private const val FIELD_TARGET = "target"
 private const val BATCH_LIMIT = 400
+
+private const val ID_SPREAD = 1000
+
+/**
+ * Document id of a new analysis: the date in milliseconds times 1000 plus a random 0..999, so two
+ * analyses saved in the same millisecond do not overwrite each other. Still a plain number (the
+ * security rules and the routes expect one), and older ids, the bare millisecond, still parse.
+ */
+internal fun newAnalysisId(date: Long, random: Random = Random.Default): Long =
+    date * ID_SPREAD + random.nextInt(ID_SPREAD)
+
+/**
+ * Writes only go to the account that started the work, only while it is still signed in and never
+ * while its data is being erased ([erasing]): that document would outlive the account.
+ */
+internal fun canWrite(signedIn: String?, owner: String?, erasing: String? = null): Boolean =
+    signedIn != null && signedIn == owner && owner != erasing
 
 /**
  * History and favorites in Firestore, one private branch per account: users/{uid}/analyses and
@@ -74,10 +94,10 @@ internal class FirestoreAnalysisStore(
 
     override suspend fun owner(): String? = uid.first()
 
+    /** Null, and nothing written, when [owner] is no longer the signed-in account (or nobody is). */
     override suspend fun save(result: AnalysisResult, owner: String?): Long? {
-        if (owner == null) return null
-        val id = result.date
-        if (owner == erasing) return id
+        if (owner == null || !canWrite(uid.first(), owner, erasing)) return null
+        val id = newAnalysisId(result.date)
         analysesOf(owner).document(id.toString())
             .set(AnalysisMapper.toMap(result.copy(id = id)))
             .addOnFailureListener { Log.w(TAG, "Could not save the analysis", it) }
@@ -107,7 +127,10 @@ internal class FirestoreAnalysisStore(
         task.addOnFailureListener { Log.w(TAG, "Could not update the favorite", it) }
     }
 
-    /** Removes everything stored for [uid]; waits for the server so the account can then be deleted. */
+    /**
+     * Removes everything stored for [uid]; waits for the server so the account can then be deleted.
+     * The documents are read from the server, so an outdated offline cache cannot hide any of them.
+     */
     suspend fun deleteAllFor(uid: String) {
         erasing = uid
         deleteAll(analysesOf(uid), waitForServer = true)
@@ -121,7 +144,6 @@ internal class FirestoreAnalysisStore(
     }
 
     private suspend fun deleteAll(collection: Query, waitForServer: Boolean) {
-        // Erasing reads from the server, so an outdated offline cache cannot hide any document.
         val source = if (waitForServer) Source.SERVER else Source.DEFAULT
         val documents = collection.get(source).await().documents
         documents.chunked(BATCH_LIMIT).forEach { chunk ->
@@ -133,16 +155,16 @@ internal class FirestoreAnalysisStore(
     }
 
     /**
-     * Live view of a query. A listener error (for example right after sign-out) ends the flow
-     * after one empty answer instead of crashing the collector.
+     * Live view of a query. A listener error (security rules, quota) ends the flow with
+     * FarolException(DATA_UNAVAILABLE): the screens show it with "Try again" instead of an empty
+     * list that would look like lost data.
      */
     private fun <T> listen(query: Query, transform: (QuerySnapshot) -> List<T>): Flow<List<T>> =
-        callbackFlow<QuerySnapshot?> {
+        callbackFlow<QuerySnapshot> {
             val registration = query.addSnapshotListener { snapshot, error ->
                 if (error != null) {
                     Log.w(TAG, "Listener failed", error)
-                    trySend(null)
-                    close()
+                    close(FarolException(ErrorType.DATA_UNAVAILABLE, error))
                 } else if (snapshot != null) {
                     trySend(snapshot)
                 }
@@ -150,6 +172,6 @@ internal class FirestoreAnalysisStore(
             awaitClose { registration.remove() }
         }
             // Firestore answers on the main thread; reading the stored JSON happens elsewhere.
-            .map { snapshot -> snapshot?.let(transform) ?: emptyList() }
+            .map(transform)
             .flowOn(Dispatchers.Default)
 }
