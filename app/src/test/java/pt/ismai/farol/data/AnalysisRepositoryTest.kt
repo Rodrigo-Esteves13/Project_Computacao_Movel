@@ -1,5 +1,7 @@
 package pt.ismai.farol.data
 
+import pt.ismai.farol.data.remote.dto.CveDbResponse
+import pt.ismai.farol.data.remote.CveDbApi
 import java.io.IOException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -81,7 +83,16 @@ class AnalysisRepositoryTest {
     /** Counts calls, so a test can prove that the cache avoided the network. */
     private class Fakes {
         var internetDbCalls = 0
+        var cve: () -> Response<CveDbResponse> = { Response.success(CveDbResponse("A flaw.", cvss = 5.0, cvssV3 = 9.8)) }
+        val cveAsked = mutableListOf<String>()
+        val cveDb = object : CveDbApi {
+            override suspend fun cve(id: String): Response<CveDbResponse> {
+                cveAsked += id
+                return this@Fakes.cve()
+            }
+        }
         var dnsStatus = 0
+        var noIpv4 = false
         var dnsHttpCode = 200
         var dnssec = false
         var ptRegistration: PtRegistration? = null
@@ -108,7 +119,7 @@ class AnalysisRepositoryTest {
                     type == DnsApi.TYPE_TXT && name in txt -> listOf(DnsRecord(name, 16, "\"${txt.getValue(name)}\""))
                     type == DnsApi.TYPE_TXT && mtaSts && name.startsWith("_mta-sts.") ->
                         listOf(DnsRecord(name, 16, "\"v=STSv1; id=1\""))
-                    type == DnsApi.TYPE_A -> listOf(DnsRecord(name, 1, "93.184.216.34"))
+                    type == DnsApi.TYPE_A && !noIpv4 -> listOf(DnsRecord(name, 1, "93.184.216.34"))
                     type == DnsApi.TYPE_AAAA && ipv6 -> listOf(DnsRecord(name, 28, "2606:2800::1"))
                     type == DnsApi.TYPE_CAA && caa -> listOf(DnsRecord(name, 257, "0 issue \"letsencrypt.org\""))
                     else -> null
@@ -167,7 +178,7 @@ class AnalysisRepositoryTest {
         }.build()
         val checkers = Checkers(
             fakes.dns, fakes.internetDbApi, fakes.ipify, fakes.rdap, HttpChecker(okHttp),
-            fakes.virusTotalApi, virusTotalKey, Texts, fakes.ptWhois, TestTexts,
+            fakes.virusTotalApi, virusTotalKey, Texts, fakes.ptWhois, TestTexts, fakes.cveDb,
         ) { java.time.Instant.parse("2026-01-11T12:00:00Z") }
         val repo = AnalysisRepositoryImpl(checkers, network, Texts, store, TestTexts) { clock[0] }
         return Setup(repo, store, fakes, network, clock)
@@ -557,6 +568,85 @@ class AnalysisRepositoryTest {
         val network = setup().repo.myNetwork()
         assertTrue(network.hasRecord)
         assertEquals(listOf(443), network.ports)
+    }
+
+    @Test fun myNetworkWithARecord_keepsHostNamesSoftwareAndNewestCvesFirst() = runTest {
+        val s = setup()
+        s.fakes.internetDb = {
+            Response.success(
+                InternetDbResponse(
+                    ports = listOf(443, 22), vulns = listOf("CVE-2019-0217", "CVE-2021-44224", "CVE-2021-9999"),
+                    hostnames = listOf("a.example"), cpes = listOf("cpe:/a:apache:http_server:2.4.7"),
+                ),
+            )
+        }
+        val network = s.repo.myNetwork()
+        assertEquals(listOf(22, 443), network.ports)
+        assertEquals(listOf("CVE-2021-44224", "CVE-2021-9999", "CVE-2019-0217"), network.cves)
+        assertEquals(listOf("a.example"), network.hostnames)
+        assertEquals(listOf("apache http server 2.4.7"), network.software)
+    }
+
+    @Test fun lookUpAddress_takesADomainOrAnIp_withoutAConnectionType() = runTest {
+        val s = setup()
+        assertEquals("93.184.216.34", s.repo.lookUpAddress("https://example.com/x").publicIp)
+        val ip = s.repo.lookUpAddress("8.8.8.8")
+        assertEquals("8.8.8.8", ip.publicIp)
+        assertEquals(null, ip.connectionType)
+    }
+
+    @Test fun lookUpAddress_refusesPrivateAndInvalidInput_withoutAskingInternetDb() = runTest {
+        val s = setup()
+        assertEquals(ErrorType.PRIVATE_ADDRESS, failure { s.repo.lookUpAddress("192.168.1.1") }.type)
+        assertEquals(ErrorType.INVALID_INPUT, failure { s.repo.lookUpAddress("not an address") }.type)
+        assertEquals(0, s.fakes.internetDbCalls)
+    }
+
+    @Test fun cveDetails_prefersCvss3_andIgnoresMalformedIds() = runTest {
+        val s = setup()
+        assertEquals(9.8, s.repo.cveDetails("CVE-2021-41773")?.score)
+        assertEquals(null, s.repo.cveDetails("../secret"))
+        assertEquals(listOf("CVE-2021-41773"), s.fakes.cveAsked)
+        s.fakes.cve = { Response.error(404, "".toResponseBody()) }
+        assertEquals(null, s.repo.cveDetails("CVE-2099-99999"))
+    }
+
+    @Test fun lookUpAddress_saysWhenADomainHasNoIpv4() = runTest {
+        val s = setup()
+        s.fakes.noIpv4 = true
+        assertEquals("NO_IPV4", failure { s.repo.lookUpAddress("example.com") }.type.name)
+    }
+
+    @Test fun lookUpAddress_saysWhenTheDnsLookupFails() = runTest {
+        val s = setup()
+        s.fakes.dnsStatus = 2 // SERVFAIL, which comes without answers
+        s.fakes.noIpv4 = true
+        assertEquals("DNS_FAILED", failure { s.repo.lookUpAddress("example.com") }.type.name)
+    }
+
+    @Test fun myNetwork_saysWhenTheDatabaseDoesNotAnswer() = runTest {
+        val s = setup()
+        s.fakes.internetDb = { throw java.net.SocketTimeoutException("slow") }
+        assertEquals("SERVICE_UNREACHABLE", failure { s.repo.myNetwork() }.type.name)
+        s.fakes.internetDb = { Response.error(503, "".toResponseBody()) }
+        assertEquals("SERVICE_UNREACHABLE", failure { s.repo.myNetwork() }.type.name)
+    }
+
+    @Test fun cveDetails_saysWhichCvssVersionTheScoreIs() = runTest {
+        val s = setup()
+        assertTrue("cvssVersion=3" in s.repo.cveDetails("CVE-2021-41773").toString())
+        s.fakes.cve = { Response.success(CveDbResponse(cvss = 10.0)) }
+        assertTrue("cvssVersion=2" in s.repo.cveDetails("CVE-2009-0796").toString())
+    }
+
+    @Test fun cveDetails_readsACveThatOnlyHasCvss4() = runTest {
+        val s = setup()
+        // The fields CVEDB sends for CVE-2026-133336, read the way Retrofit reads them.
+        val json = """{"summary":"A flaw.","cvss":9.5,"cvss_version":4.0,"cvss_v2":null,"cvss_v3":null,"cvss_v4":9.5}"""
+        s.fakes.cve = { Response.success(com.google.gson.Gson().fromJson(json, CveDbResponse::class.java)) }
+        val details = s.repo.cveDetails("CVE-2026-133336")
+        assertEquals(9.5, details?.score)
+        assertEquals(4, details?.cvssVersion)
     }
 
     private fun assertNotEquals(unexpected: Any?, actual: Any?) = assertFalse(unexpected == actual)

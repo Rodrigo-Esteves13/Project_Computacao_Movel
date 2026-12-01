@@ -1,5 +1,6 @@
 package pt.ismai.farol
 
+import pt.ismai.farol.data.remote.CveDbApi
 import android.content.Context
 import android.util.Log
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -119,6 +120,7 @@ class AppContainer(context: Context) {
                 texts = texts,
                 ptWhois = PtWhoisClient(timeoutSeconds = { timeout.seconds }),
                 domainTexts = domainTexts,
+                cveDb = createApi<CveDbApi>(okHttp, CveDbApi.BASE_URL),
             ),
             connectivity = Connectivity(appContext),
             texts = texts,

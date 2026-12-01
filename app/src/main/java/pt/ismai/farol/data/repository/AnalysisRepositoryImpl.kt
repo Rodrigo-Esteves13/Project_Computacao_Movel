@@ -1,5 +1,9 @@
 package pt.ismai.farol.data.repository
 
+import pt.ismai.farol.domain.model.CveDetails
+import pt.ismai.farol.domain.model.ConnectionType
+import pt.ismai.farol.domain.SoftwareNames
+import pt.ismai.farol.domain.CveNames
 import java.io.IOException
 import java.net.SocketTimeoutException
 import kotlinx.coroutines.CancellationException
@@ -227,24 +231,53 @@ internal class AnalysisRepositoryImpl(
     }
 
     /**
-     * Public IP (ipify) + exposure (InternetDB). Unlike an analysis, a failed lookup aborts the screen.
-     * No record of the address (404) says nothing about its ports: the exposure is then unavailable.
+     * Public IP (ipify) + what InternetDB knows about it. Unlike an analysis, a failed lookup aborts
+     * the screen. No record of the address (404) says nothing about its ports.
      */
     override suspend fun myNetwork(): NetworkResult = withContext(Dispatchers.IO) {
         if (!connectivity.hasInternet()) throw FarolException(ErrorType.NO_INTERNET)
-        val ip = checkers.publicIp()
-        val record = checkers.knownPortsAndCves(ip)
-        if (record == null) {
-            NetworkResult(
-                ip, connectivity.connectionType(), emptyList(), emptyList(),
+        publicData(checkers.publicIp(), connectivity.connectionType())
+    }
+
+    override suspend fun lookUpAddress(input: String): NetworkResult = withContext(Dispatchers.IO) {
+        val target = TargetNormalizer.parse(input) ?: throw FarolException(ErrorType.INVALID_INPUT)
+        if (!connectivity.hasInternet()) throw FarolException(ErrorType.NO_INTERNET)
+        val ip = when (target.type) {
+            TargetType.IP -> target.value
+            TargetType.DOMAIN -> ipv4Of(target.value)
+        }
+        if (AddressGuard.isBlockedLiteral(ip)) throw FarolException(ErrorType.PRIVATE_ADDRESS)
+        publicData(ip, connectionType = null)
+    }
+
+    /** NXDOMAIN is already DOMAIN_NOT_FOUND; here the name may exist and still give no address. */
+    private suspend fun ipv4Of(domain: String): String {
+        val resolved = checkers.resolve(domain)
+        return resolved.ipv4
+            ?: throw FarolException(if (resolved.answered) ErrorType.NO_IPV4 else ErrorType.DNS_FAILED)
+    }
+
+    private suspend fun publicData(ip: String, connectionType: ConnectionType?): NetworkResult {
+        val answer = try {
+            checkers.knownRecord(ip)
+        } catch (e: IOException) {
+            throw FarolException(ErrorType.SERVICE_UNREACHABLE, e)
+        }
+        val record = answer
+            ?: return NetworkResult(
+                ip, connectionType, emptyList(), emptyList(),
                 Checks.unavailable(domainTexts, CheckId.EXPOSURE, texts.noExposureData), hasRecord = false,
             )
-        } else {
-            val (ports, cves) = record
-            val exposure = ExposureEvaluator(domainTexts).evaluate(ports, cves)
-            NetworkResult(ip, connectivity.connectionType(), ports, cves, exposure)
-        }
+        val ports = record.ports.orEmpty().distinct().sorted()
+        val cves = CveNames.newestFirst(record.vulns.orEmpty())
+        return NetworkResult(
+            ip, connectionType, ports, cves, ExposureEvaluator(domainTexts).evaluate(ports, cves),
+            hostnames = record.hostnames.orEmpty(),
+            software = record.cpes.orEmpty().map(SoftwareNames::readable),
+        )
     }
+
+    override suspend fun cveDetails(id: String): CveDetails? = withContext(Dispatchers.IO) { checkers.cve(id) }
 }
 
 /**

@@ -1,5 +1,9 @@
 package pt.ismai.farol.data.repository
 
+import pt.ismai.farol.domain.model.CveDetails
+import pt.ismai.farol.domain.CveNames
+import pt.ismai.farol.data.remote.dto.InternetDbResponse
+import pt.ismai.farol.data.remote.CveDbApi
 import java.io.IOException
 import java.net.ConnectException
 import java.net.SocketTimeoutException
@@ -74,6 +78,7 @@ internal class Checkers(
     private val ptWhois: PtWhois,
     /** The texts of the check results; [texts] holds the "unavailable" reasons of this file. */
     private val domainTexts: Texts,
+    private val cveDb: CveDbApi,
     private val now: () -> Instant = Instant::now,
 ) {
     private val ageEvaluator = AgeEvaluator(domainTexts)
@@ -91,14 +96,15 @@ internal class Checkers(
     val hasVirusTotalKey: Boolean get() = virusTotalKey.isNotBlank()
 
     /** First IPv4 (null if none) and whether the answer was DNSSEC-validated (null if it could not tell). */
-    class Resolution(val ipv4: String?, val dnssec: Boolean?)
+    class Resolution(val ipv4: String?, val dnssec: Boolean?, val answered: Boolean)
 
     /** The one A query of an analysis. NXDOMAIN -> DOMAIN_NOT_FOUND. */
     suspend fun resolve(domain: String): Resolution {
         val response = mapNetworkErrors { dns.resolve(domain, DnsApi.TYPE_A, dnssecOk = true).bodyOrNull() }
             ?: throw FarolException(ErrorType.UNKNOWN)
         if (response.status == DNS_NXDOMAIN) throw FarolException(ErrorType.DOMAIN_NOT_FOUND)
-        return Resolution(firstIpv4(response), response.takeIf { it.status == DNS_OK }?.authenticated)
+        val answered = response.status == DNS_OK
+        return Resolution(firstIpv4(response), response.takeIf { answered }?.authenticated, answered)
     }
 
     /** The device's public IPv4 as seen from the internet. */
@@ -290,11 +296,20 @@ internal class Checkers(
     }
 
     /** InternetDB: known ports and CVEs; null if it has no record of the address (404). */
-    suspend fun knownPortsAndCves(ip: String): Pair<List<Int>, List<String>>? {
+    suspend fun knownRecord(ip: String): InternetDbResponse? {
         val response = internetDb.lookup(ip)
         if (response.code() == HTTP_NOT_FOUND) return null
+        return response.bodyOrNull() ?: throw FarolException(ErrorType.SERVICE_UNREACHABLE)
+    }
+
+    /** CVEDB: summary and score of one CVE; null if it has no entry (404). */
+    suspend fun cve(id: String): CveDetails? {
+        if (!CveNames.isValid(id)) return null
+        val response = mapNetworkErrors { cveDb.cve(id) }
+        if (response.code() == HTTP_NOT_FOUND) return null
         val body = response.bodyOrNull() ?: throw FarolException(ErrorType.UNKNOWN)
-        return body.ports.orEmpty() to body.vulns.orEmpty()
+        val version = if (body.cvssV3 != null) 3 else body.cvssVersion?.toInt() ?: 2
+        return CveDetails(id, body.summary.orEmpty(), body.cvssV3 ?: body.cvss, version)
     }
 
     /**
@@ -305,9 +320,9 @@ internal class Checkers(
         if (ip == null) return Checks.unavailable(domainTexts, CheckId.EXPOSURE, texts.noIp)
         if (AddressGuard.isBlockedLiteral(ip)) return Checks.unavailable(domainTexts, CheckId.EXPOSURE, texts.blockedAddress)
         return try {
-            val (ports, cves) = knownPortsAndCves(ip)
+            val record = knownRecord(ip)
                 ?: return Checks.unavailable(domainTexts, CheckId.EXPOSURE, texts.noExposureData)
-            exposureEvaluator.evaluate(ports, cves)
+            exposureEvaluator.evaluate(record.ports.orEmpty(), record.vulns.orEmpty())
         } catch (e: FarolException) {
             Checks.unavailable(domainTexts, CheckId.EXPOSURE, texts.error)
         }

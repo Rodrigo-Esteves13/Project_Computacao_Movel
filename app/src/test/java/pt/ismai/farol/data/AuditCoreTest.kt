@@ -149,6 +149,9 @@ class AuditCoreTest {
             Checkers(
                 dns, internetDbApi, ipify, rdap, HttpChecker(okHttp), virusTotal, "", Texts,
                 PtWhois { ptRegistration }, TestTexts,
+                object : pt.ismai.farol.data.remote.CveDbApi {
+                    override suspend fun cve(id: String) = error("not used")
+                },
             ) { Instant.parse("2026-01-11T12:00:00Z") },
             object : NetworkStatus {
                 override fun hasInternet() = true

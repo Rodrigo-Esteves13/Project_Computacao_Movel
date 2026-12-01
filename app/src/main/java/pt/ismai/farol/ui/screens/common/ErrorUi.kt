@@ -28,6 +28,9 @@ fun Throwable.messageRes(): Int = when ((this as? FarolException)?.type) {
     ErrorType.INVALID_INPUT -> R.string.error_invalid
     ErrorType.PRIVATE_ADDRESS -> R.string.error_private_address
     ErrorType.DATA_UNAVAILABLE -> R.string.error_data_unavailable
+    ErrorType.NO_IPV4 -> R.string.error_no_ipv4
+    ErrorType.DNS_FAILED -> R.string.error_dns_failed
+    ErrorType.SERVICE_UNREACHABLE -> R.string.error_service_unreachable
     ErrorType.UNKNOWN, null -> R.string.error_generic
 }
 

@@ -86,18 +86,29 @@ data class FavoriteInfo(
 )
 
 /** How the device is connected; the screen turns it into text. */
-enum class ConnectionType { WIFI, MOBILE, OTHER, NONE }
+enum class ConnectionType { WIFI, MOBILE, ETHERNET, OTHER, NONE }
 
 data class NetworkResult(
+    /** The address that was looked up: the device's public IP or the one the user asked about. */
     val publicIp: String,
-    val connectionType: ConnectionType,
+    /** null when the address is not the device's own. */
+    val connectionType: ConnectionType?,
     val ports: List<Int>,
     val cves: List<String>,
     val exposure: Check,
     val hasRecord: Boolean = true,
+    val hostnames: List<String> = emptyList(),
+    /** Software InternetDB saw on the address, for example "openbsd openssh 6.6.1p1". */
+    val software: List<String> = emptyList(),
 )
 
-enum class ErrorType { NO_INTERNET, DOMAIN_NOT_FOUND, RATE_LIMITED, INVALID_INPUT, PRIVATE_ADDRESS, DATA_UNAVAILABLE, UNKNOWN }
+/**
+ * What the CVE database says about one vulnerability. [score] is the CVSS score, 0 to 10, on the
+ * scale of [cvssVersion] (2, 3 or 4).
+ */
+data class CveDetails(val id: String, val summary: String, val score: Double?, val cvssVersion: Int = 3)
+
+enum class ErrorType { NO_INTERNET, DOMAIN_NOT_FOUND, RATE_LIMITED, INVALID_INPUT, PRIVATE_ADDRESS, DATA_UNAVAILABLE, NO_IPV4, DNS_FAILED, SERVICE_UNREACHABLE, UNKNOWN }
 
 /** The repositories throw this; the ViewModel catches it and maps it to an error string. */
 class FarolException(val type: ErrorType, cause: Throwable? = null) : Exception(type.name, cause)

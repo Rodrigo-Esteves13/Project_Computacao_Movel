@@ -1,5 +1,6 @@
 package pt.ismai.farol.domain
 
+import pt.ismai.farol.domain.model.CveDetails
 import kotlinx.coroutines.flow.Flow
 import pt.ismai.farol.domain.model.AnalysisSummary
 import pt.ismai.farol.domain.model.FavoriteInfo
@@ -34,6 +35,12 @@ interface AnalysisRepository {
 
     /** Public IP (ipify) + exposure (InternetDB). */
     suspend fun myNetwork(): NetworkResult
+
+    /** The same public data (InternetDB) about a public IP, or the IPv4 of a domain, typed by the user. */
+    suspend fun lookUpAddress(input: String): NetworkResult
+
+    /** Details of one CVE (CVEDB); null if the database does not know it. */
+    suspend fun cveDetails(id: String): CveDetails?
 }
 
 interface SettingsRepository {
