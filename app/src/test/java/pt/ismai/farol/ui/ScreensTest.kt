@@ -1,9 +1,12 @@
 package pt.ismai.farol.ui
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -35,7 +38,12 @@ import pt.ismai.farol.ui.components.CheckCard
 import pt.ismai.farol.ui.components.ScoreGauge
 import pt.ismai.farol.ui.screens.auth.AuthScreen
 import pt.ismai.farol.ui.screens.auth.AuthViewModel
+import pt.ismai.farol.domain.model.NetworkResult
+import pt.ismai.farol.ui.screens.network.NetworkContent
+import pt.ismai.farol.ui.screens.settings.DeleteAccountDialog
+import pt.ismai.farol.ui.screens.network.NetworkUiState
 import pt.ismai.farol.ui.theme.FarolTheme
+import pt.ismai.farol.domain.model.ConnectionType
 
 /** Compose screens drawn on the JVM by Robolectric: no emulator needed, so CI can run them too. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -66,7 +74,7 @@ class ScreensTest {
 
     @Test fun authScreen_emptyForm_showsBothFieldErrors() {
         val auth = FakeAuth()
-        val viewModel = AuthViewModel(auth) // outside the composable: it must not be rebuilt on recomposition
+        val viewModel = AuthViewModel(auth, SavedStateHandle()) // outside the composable: it must not be rebuilt on recomposition
         compose.setContent { FarolTheme { AuthScreen(viewModel) } }
         compose.onNode(signInButton()).performClick()
         compose.onNodeWithText("Enter a valid email address.").assertIsDisplayed()
@@ -76,7 +84,7 @@ class ScreensTest {
 
     @Test fun authScreen_validForm_signsIn() {
         val auth = FakeAuth()
-        val viewModel = AuthViewModel(auth) // outside the composable: it must not be rebuilt on recomposition
+        val viewModel = AuthViewModel(auth, SavedStateHandle()) // outside the composable: it must not be rebuilt on recomposition
         compose.setContent { FarolTheme { AuthScreen(viewModel) } }
         compose.onNodeWithText("Email").performTextInput("a@b.com")
         compose.onNodeWithText("Password").performTextInput("secret123")
@@ -87,7 +95,7 @@ class ScreensTest {
     }
 
     @Test fun authScreen_switchToRegister_changesTheTitle() {
-        val viewModel = AuthViewModel(FakeAuth()) // outside the composable: it must not be rebuilt on recomposition
+        val viewModel = AuthViewModel(FakeAuth(), SavedStateHandle()) // outside the composable: it must not be rebuilt on recomposition
         compose.setContent { FarolTheme { AuthScreen(viewModel) } }
         compose.onNodeWithText("No account yet? Create one").performClick()
         compose.onNodeWithText("Already have an account? Sign in").assertIsDisplayed()
@@ -96,6 +104,42 @@ class ScreensTest {
 
     private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.onAllCreateAccountNodes(): Int =
         onAllNodes(hasText("Create account")).fetchSemanticsNodes().size
+
+    @Test fun myNetworkWithoutARecord_saysNoData_notNoPorts() {
+        val exposure = Check("exposure", "Port exposure", CheckState.UNAVAILABLE, "Unavailable", "no record", 0, 15)
+        val result = NetworkResult("203.0.113.5", ConnectionType.WIFI, emptyList(), emptyList(), exposure, hasRecord = false)
+        compose.setContent { FarolTheme { NetworkContent(NetworkUiState.Success(result), onCheck = {}, onBack = {}) } }
+        compose.onAllNodes(hasText("No data")).assertCountEquals(2)
+        compose.onAllNodes(hasText("No known ports")).assertCountEquals(0)
+        compose.onAllNodes(hasText("None")).assertCountEquals(0)
+    }
+
+    @Test fun deleteDialog_needsThePassword_andPassesItOn() {
+        var confirmed: String? = null
+        compose.setContent { FarolTheme { DeleteAccountDialog(onConfirm = { confirmed = it }, onCancel = {}) } }
+        val delete = hasText("Delete") and hasClickAction()
+        compose.onNode(delete).assertIsNotEnabled()
+        compose.onNodeWithText("Your password").performTextInput("secret123")
+        compose.onNode(delete).assertIsEnabled().performClick()
+        assertEquals("secret123", confirmed)
+    }
+
+    @Test fun authScreen_theModeCannotChangeWhileARequestRuns() {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val auth = object : AuthRepository by FakeAuth() {
+            override suspend fun signIn(email: String, password: String): Result<Unit> {
+                gate.await()
+                return Result.success(Unit)
+            }
+        }
+        val viewModel = AuthViewModel(auth, SavedStateHandle())
+        compose.setContent { FarolTheme { AuthScreen(viewModel) } }
+        compose.onNodeWithText("Email").performTextInput("a@b.com")
+        compose.onNodeWithText("Password").performTextInput("secret123")
+        compose.onNode(signInButton()).performClick()
+        compose.onNodeWithText("No account yet? Create one").assertIsNotEnabled()
+        gate.complete(Unit)
+    }
 
     @Test fun scoreGauge_showsTheScoreAndItsState() {
         compose.setContent { FarolTheme { ScoreGauge(85) } }

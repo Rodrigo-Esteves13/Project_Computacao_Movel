@@ -12,8 +12,15 @@ import pt.ismai.farol.domain.evaluators.AgeEvaluator
 import pt.ismai.farol.domain.model.CheckState
 import pt.ismai.farol.domain.model.CheckId
 import pt.ismai.farol.domain.model.Check
+import pt.ismai.farol.TestTexts
 
 class ScoreCalculatorTest {
+    private val ageEvaluator = AgeEvaluator(TestTexts)
+    private val certificateEvaluator = CertificateEvaluator(TestTexts)
+    private val emailEvaluator = EmailEvaluator(TestTexts)
+    private val exposureEvaluator = ExposureEvaluator(TestTexts)
+    private val headersEvaluator = HeadersEvaluator(TestTexts)
+    private val ipOwnerEvaluator = IpOwnerEvaluator(TestTexts)
 
     private fun v(state: CheckState, points: Int, weight: Int) = Check("x", "x", state, "", "", points, weight)
 
@@ -25,8 +32,8 @@ class ScoreCalculatorTest {
     @Test
     fun onlyUnavailableOrZeroWeightReturnsNull() {
         val list = listOf(
-            Checks.unavailable(CheckId.AGE, "no data"),
-            IpOwnerEvaluator.evaluate("Google LLC", "US"),
+            Checks.unavailable(TestTexts, CheckId.AGE, "no data"),
+            ipOwnerEvaluator.evaluate("Google LLC", "US"),
         )
         assertNull(ScoreCalculator.calculate(list))
     }
@@ -34,9 +41,9 @@ class ScoreCalculatorTest {
     @Test
     fun everythingAtMaximumGives100() {
         val list = listOf(
-            CertificateEvaluator.evaluate(true, 90, "R3", null),
-            AgeEvaluator.evaluate(4000),
-            HeadersEvaluator.evaluate(
+            certificateEvaluator.evaluate(true, 90, "R3", null),
+            ageEvaluator.evaluate(4000),
+            headersEvaluator.evaluate(
                 mapOf(
                     "strict-transport-security" to "max-age=31536000",
                     "content-security-policy" to "default-src 'self'",
@@ -45,8 +52,8 @@ class ScoreCalculatorTest {
                     "referrer-policy" to "no-referrer",
                 ),
             ),
-            EmailEvaluator.evaluate("v=spf1 -all", "v=DMARC1; p=reject"),
-            ExposureEvaluator.evaluate(listOf(80, 443), emptyList()),
+            emailEvaluator.evaluate("v=spf1 -all", "v=DMARC1; p=reject"),
+            exposureEvaluator.evaluate(listOf(80, 443), emptyList()),
         )
         assertEquals(100, ScoreCalculator.calculate(list))
     }
@@ -54,11 +61,11 @@ class ScoreCalculatorTest {
     @Test
     fun everythingAtZeroGives0() {
         val list = listOf(
-            CertificateEvaluator.evaluate(false, null, null, null),
-            AgeEvaluator.evaluate(3),
-            HeadersEvaluator.evaluate(emptyMap()),
-            EmailEvaluator.evaluate(null, null),
-            ExposureEvaluator.evaluate(listOf(22), listOf("CVE-2020-0001")),
+            certificateEvaluator.evaluate(false, null, null, null),
+            ageEvaluator.evaluate(3),
+            headersEvaluator.evaluate(emptyMap()),
+            emailEvaluator.evaluate(null, null),
+            exposureEvaluator.evaluate(listOf(22), listOf("CVE-2020-0001")),
         )
         assertEquals(0, ScoreCalculator.calculate(list))
     }
@@ -68,7 +75,7 @@ class ScoreCalculatorTest {
         // 25 + 0 (age unavailable) + 20 + 20 + 15 => 80/80 = 100
         val list = listOf(
             v(CheckState.OK, 25, 25),
-            Checks.unavailable(CheckId.AGE, "no data"),
+            Checks.unavailable(TestTexts, CheckId.AGE, "no data"),
             v(CheckState.OK, 20, 20),
             v(CheckState.OK, 20, 20),
             v(CheckState.OK, 15, 15),
@@ -99,7 +106,7 @@ class ScoreCalculatorTest {
     @Test
     fun invalidCertificateCapsAnOtherwisePerfectScore() {
         val list = listOf(
-            CertificateEvaluator.evaluate(false, null, null, null),
+            certificateEvaluator.evaluate(false, null, null, null),
             full(CheckId.AGE, 20), full(CheckId.HEADERS, 20), full(CheckId.EMAIL, 20), full(CheckId.EXPOSURE, 15),
         )
         // raw = 75 / 100 = 75, capped at 40
@@ -111,7 +118,7 @@ class ScoreCalculatorTest {
     fun knownVulnerabilitiesCapAt60() {
         val list = listOf(
             full(CheckId.CERTIFICATE, 25), full(CheckId.AGE, 20), full(CheckId.HEADERS, 20), full(CheckId.EMAIL, 20),
-            ExposureEvaluator.evaluate(listOf(443), listOf("CVE-2020-0001")),
+            exposureEvaluator.evaluate(listOf(443), listOf("CVE-2020-0001")),
         )
         // raw = 85 / 100 = 85, capped at 60
         assertEquals(60, ScoreCalculator.calculate(list))
@@ -120,8 +127,8 @@ class ScoreCalculatorTest {
     @Test
     fun lowestCapWinsAndNoCapWhenNothingFails() {
         val both = listOf(
-            CertificateEvaluator.evaluate(false, null, null, null),
-            ExposureEvaluator.evaluate(listOf(443), listOf("CVE-2020-0001")),
+            certificateEvaluator.evaluate(false, null, null, null),
+            exposureEvaluator.evaluate(listOf(443), listOf("CVE-2020-0001")),
             full(CheckId.AGE, 20), full(CheckId.HEADERS, 20), full(CheckId.EMAIL, 20),
         )
         assertEquals(40, ScoreCalculator.cap(both)?.limit)
@@ -131,10 +138,10 @@ class ScoreCalculatorTest {
     @Test
     fun noCapIsReportedWhenTheScoreIsAlreadyBelowTheLimit() {
         // raw = 20 / 45 = 44 is above 40, so the cap applies; raw = 0 / 65 is not.
-        val above = listOf(CertificateEvaluator.evaluate(false, null, null, null), full(CheckId.AGE, 20))
+        val above = listOf(certificateEvaluator.evaluate(false, null, null, null), full(CheckId.AGE, 20))
         assertEquals(40, ScoreCalculator.cap(above)?.limit)
         val below = listOf(
-            CertificateEvaluator.evaluate(false, null, null, null),
+            certificateEvaluator.evaluate(false, null, null, null),
             Check(CheckId.AGE, "", CheckState.FAIL, "", "", 0, 20),
             Check(CheckId.EMAIL, "", CheckState.FAIL, "", "", 0, 20),
         )
@@ -144,7 +151,7 @@ class ScoreCalculatorTest {
 
     @Test
     fun warningCertificateIsNotCapped() {
-        val list = listOf(CertificateEvaluator.evaluate(true, 3, null, null), full(CheckId.AGE, 20))
+        val list = listOf(certificateEvaluator.evaluate(true, 3, null, null), full(CheckId.AGE, 20))
         assertNull(ScoreCalculator.cap(list))
     }
 
@@ -152,8 +159,8 @@ class ScoreCalculatorTest {
     fun coverageCountsOnlyScoredChecks() {
         val list = listOf(
             full(CheckId.CERTIFICATE, 25),
-            Checks.unavailable(CheckId.AGE, "no data"),
-            IpOwnerEvaluator.evaluate("Google LLC", "US"),
+            Checks.unavailable(TestTexts, CheckId.AGE, "no data"),
+            ipOwnerEvaluator.evaluate("Google LLC", "US"),
         )
         assertEquals(ScoreCoverage(1, 2), ScoreCalculator.coverage(list))
     }
@@ -163,7 +170,7 @@ class ScoreCalculatorTest {
         val list = listOf(
             full(CheckId.CERTIFICATE, 45),
             full(CheckId.AGE, 40),
-            ExposureEvaluator.evaluate(listOf(21, 22, 23, 25, 3306), emptyList()),
+            exposureEvaluator.evaluate(listOf(21, 22, 23, 25, 3306), emptyList()),
         )
         // 85 / 100 = 85: lower because of the lost points, but not held at 60
         assertEquals(85, ScoreCalculator.calculate(list))
@@ -173,8 +180,8 @@ class ScoreCalculatorTest {
     @Test
     fun ipWithExposureOnly() {
         val list = listOf(
-            ExposureEvaluator.evaluate(listOf(53, 443), emptyList()),
-            IpOwnerEvaluator.evaluate("Google LLC", "US"),
+            exposureEvaluator.evaluate(listOf(53, 443), emptyList()),
+            ipOwnerEvaluator.evaluate("Google LLC", "US"),
         )
         // 12 / 15 = 80
         assertEquals(80, ScoreCalculator.calculate(list))

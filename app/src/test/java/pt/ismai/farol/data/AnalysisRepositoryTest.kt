@@ -50,6 +50,7 @@ import pt.ismai.farol.domain.model.TargetType
 import pt.ismai.farol.util.NetworkStatus
 import retrofit2.Response
 import pt.ismai.farol.domain.model.ConnectionType
+import pt.ismai.farol.TestTexts
 
 /** The repository with fake network sources: no Android, no internet. */
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -166,9 +167,9 @@ class AnalysisRepositoryTest {
         }.build()
         val checkers = Checkers(
             fakes.dns, fakes.internetDbApi, fakes.ipify, fakes.rdap, HttpChecker(okHttp),
-            fakes.virusTotalApi, virusTotalKey, Texts, fakes.ptWhois,
+            fakes.virusTotalApi, virusTotalKey, Texts, fakes.ptWhois, TestTexts,
         ) { java.time.Instant.parse("2026-01-11T12:00:00Z") }
-        val repo = AnalysisRepositoryImpl(checkers, network, Texts, store) { clock[0] }
+        val repo = AnalysisRepositoryImpl(checkers, network, Texts, store, TestTexts) { clock[0] }
         return Setup(repo, store, fakes, network, clock)
     }
 

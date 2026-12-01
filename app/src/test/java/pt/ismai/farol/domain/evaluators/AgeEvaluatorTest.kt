@@ -5,11 +5,13 @@ import org.junit.Test
 import pt.ismai.farol.domain.ScoreWeights
 import pt.ismai.farol.domain.model.CheckState
 import pt.ismai.farol.domain.model.CheckId
+import pt.ismai.farol.TestTexts
 
 class AgeEvaluatorTest {
+    private val ageEvaluator = AgeEvaluator(TestTexts)
 
     private fun verify(days: Long, state: CheckState, points: Int) {
-        val v = AgeEvaluator.evaluate(days)
+        val v = ageEvaluator.evaluate(days)
         assertEquals(CheckId.AGE, v.id)
         assertEquals(ScoreWeights.DOMAIN_AGE, v.weight)
         assertEquals("days=$days", state, v.state)
@@ -18,15 +20,15 @@ class AgeEvaluatorTest {
 
     @Test
     fun expiry_isInformativeOnly() {
-        val plain = AgeEvaluator.evaluate(400)
-        val soon = AgeEvaluator.evaluate(400, daysToExpiry = 10)
+        val plain = ageEvaluator.evaluate(400)
+        val soon = ageEvaluator.evaluate(400, daysToExpiry = 10)
         assertEquals(plain.points, soon.points)
         assertEquals(plain.state, soon.state)
         assertEquals(plain.summary, soon.summary)
         assert(soon.detail.contains("expires in 10 days"))
-        assert(AgeEvaluator.evaluate(400, -5).detail.contains("expired 5 days ago"))
-        assert(AgeEvaluator.evaluate(400, 400).detail.contains("runs for another"))
-        assertEquals(plain.detail, AgeEvaluator.evaluate(400, null).detail)
+        assert(ageEvaluator.evaluate(400, -5).detail.contains("expired 5 days ago"))
+        assert(ageEvaluator.evaluate(400, 400).detail.contains("runs for another"))
+        assertEquals(plain.detail, ageEvaluator.evaluate(400, null).detail)
     }
 
     @Test
@@ -42,7 +44,7 @@ class AgeEvaluatorTest {
 
     @Test
     fun noDateIsUnavailable() {
-        val v = AgeEvaluator.evaluate(null)
+        val v = ageEvaluator.evaluate(null)
         assertEquals(CheckState.UNAVAILABLE, v.state)
         assertEquals(0, v.weight)
         assertEquals(0, v.points)
@@ -51,9 +53,9 @@ class AgeEvaluatorTest {
 
     @Test
     fun readableSummary() {
-        assertEquals("Registered 3 years ago", AgeEvaluator.evaluate(1100).summary)
-        assertEquals("Registered 1 month ago", AgeEvaluator.evaluate(45).summary)
-        assertEquals("Registered 12 months ago", AgeEvaluator.evaluate(365).summary)
-        assertEquals("Very recent: registered 1 day ago", AgeEvaluator.evaluate(1).summary)
+        assertEquals("Registered 3 years ago", ageEvaluator.evaluate(1100).summary)
+        assertEquals("Registered 1 month ago", ageEvaluator.evaluate(45).summary)
+        assertEquals("Registered 12 months ago", ageEvaluator.evaluate(365).summary)
+        assertEquals("Very recent: registered 1 day ago", ageEvaluator.evaluate(1).summary)
     }
 }

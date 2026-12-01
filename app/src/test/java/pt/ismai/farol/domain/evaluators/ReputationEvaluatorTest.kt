@@ -6,10 +6,15 @@ import org.junit.Test
 import pt.ismai.farol.domain.ScoreCalculator
 import pt.ismai.farol.domain.model.CheckId
 import pt.ismai.farol.domain.model.CheckState
+import pt.ismai.farol.TestTexts
 
 class ReputationEvaluatorTest {
+    private val certificateEvaluator = CertificateEvaluator(TestTexts)
+    private val exposureEvaluator = ExposureEvaluator(TestTexts)
+    private val reputationEvaluator = ReputationEvaluator(TestTexts)
+
     private fun verify(malicious: Int, suspicious: Int, state: CheckState, points: Int) {
-        val check = ReputationEvaluator.evaluate(malicious, suspicious)
+        val check = reputationEvaluator.evaluate(malicious, suspicious)
         assertEquals(CheckId.REPUTATION, check.id)
         assertEquals(state, check.state)
         assertEquals(points, check.points)
@@ -31,15 +36,15 @@ class ReputationEvaluatorTest {
     }
 
     @Test fun summaryNamesTheNumberOfEngines() {
-        assertEquals("Flagged as malicious by 1 engine", ReputationEvaluator.evaluate(1, 0).summary)
-        assertEquals("Flagged as malicious by 5 engines", ReputationEvaluator.evaluate(5, 0).summary)
+        assertEquals("Flagged as malicious by 1 engine", reputationEvaluator.evaluate(1, 0).summary)
+        assertEquals("Flagged as malicious by 5 engines", reputationEvaluator.evaluate(5, 0).summary)
     }
 
     @Test fun criticalReputationCapsTheScoreAt40() {
         val perfect = listOf(
-            CertificateEvaluator.evaluate(true, 90, "R3", null),
-            ExposureEvaluator.evaluate(listOf(443), emptyList()),
-            ReputationEvaluator.evaluate(9, 0),
+            certificateEvaluator.evaluate(true, 90, "R3", null),
+            exposureEvaluator.evaluate(listOf(443), emptyList()),
+            reputationEvaluator.evaluate(9, 0),
         )
         assertEquals(CheckId.REPUTATION, ScoreCalculator.cap(perfect)?.checkId)
         assertTrue(ScoreCalculator.calculate(perfect)!! <= 40)

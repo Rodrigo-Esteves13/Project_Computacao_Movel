@@ -4,21 +4,24 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import pt.ismai.farol.TestTexts
 
 class EmailExtrasTest {
+    private val emailExtras = EmailExtras(TestTexts)
+
     @Test fun bothPresent() {
-        val note = EmailExtras.note(mtaSts = true, tlsRpt = true)!!
+        val note = emailExtras.note(mtaSts = true, tlsRpt = true)!!
         assertTrue(note.contains("MTA-STS: present"))
         assertTrue(note.contains("TLS-RPT: present"))
     }
 
     @Test fun missingOnesAreSaidSo() {
-        val note = EmailExtras.note(false, false)!!
+        val note = emailExtras.note(false, false)!!
         assertEquals("MTA-STS: not set.\nTLS-RPT: not set.", note)
     }
 
     @Test fun unknownOnesAreLeftOut() {
-        assertEquals("TLS-RPT: not set.", EmailExtras.note(null, false))
-        assertNull(EmailExtras.note(null, null))
+        assertEquals("TLS-RPT: not set.", emailExtras.note(null, false))
+        assertNull(emailExtras.note(null, null))
     }
 }

@@ -3,18 +3,21 @@ package pt.ismai.farol.domain.evaluators
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import pt.ismai.farol.TestTexts
 
 /** Behaviour reported by the audit. The ID of each finding is in the test name. */
 class AuditEvaluatorsTest {
+    private val emailEvaluator = EmailEvaluator(TestTexts)
+    private val headersEvaluator = HeadersEvaluator(TestTexts)
 
     private fun headerPoints(name: String, value: String): Int =
-        HeadersEvaluator.evaluate(mapOf(name to value)).points
+        headersEvaluator.evaluate(mapOf(name to value)).points
 
     private fun cspPoints(value: String): Int = headerPoints("content-security-policy", value)
 
     @Test
     fun m4_uselessHeaderValuesScoreNothing() {
-        val v = HeadersEvaluator.evaluate(
+        val v = headersEvaluator.evaluate(
             mapOf(
                 "content-security-policy" to "default-src *; frame-ancestors *",
                 "x-content-type-options" to "garbage",
@@ -45,7 +48,7 @@ class AuditEvaluatorsTest {
 
     @Test
     fun m4_frameAncestorsReplacesFrameOptions() {
-        val open = HeadersEvaluator.evaluate(
+        val open = headersEvaluator.evaluate(
             mapOf("content-security-policy" to "frame-ancestors https:", "x-frame-options" to "DENY"),
         )
         assertEquals(0, open.points)
@@ -69,15 +72,15 @@ class AuditEvaluatorsTest {
 
     @Test
     fun m5_spfWithoutAllOrRedirectIsNeutral() {
-        val v = EmailEvaluator.evaluate("v=spf1 include:_spf.example.com", null)
+        val v = emailEvaluator.evaluate("v=spf1 include:_spf.example.com", null)
         assertEquals(4, v.points)
         assertTrue(v.detail.contains("no all or redirect"))
     }
 
     @Test
     fun m5_dmarcTagsMayHaveSpacesAroundTheEqualsSign() {
-        assertEquals(12, EmailEvaluator.evaluate(null, "v = DMARC1; p = reject").points)
-        assertEquals(9, EmailEvaluator.evaluate(null, "v=DMARC1; p =reject; pct = 50").points)
-        assertEquals(12, EmailEvaluator.evaluate(null, "v=DMARC1; p=none; SP = Reject", true).points)
+        assertEquals(12, emailEvaluator.evaluate(null, "v = DMARC1; p = reject").points)
+        assertEquals(9, emailEvaluator.evaluate(null, "v=DMARC1; p =reject; pct = 50").points)
+        assertEquals(12, emailEvaluator.evaluate(null, "v=DMARC1; p=none; SP = Reject", true).points)
     }
 }

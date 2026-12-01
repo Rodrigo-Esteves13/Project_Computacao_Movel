@@ -1,5 +1,6 @@
 package pt.ismai.farol.ui
 
+import androidx.lifecycle.SavedStateHandle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -45,7 +46,7 @@ class AuthViewModelTest {
 
     @Test fun invalidInput_showsFieldErrorsAndSkipsTheCall() {
         val auth = FakeAuth()
-        val vm = AuthViewModel(auth)
+        val vm = AuthViewModel(auth, SavedStateHandle())
         vm.changeEmail("nope")
         vm.changePassword("1")
         vm.submit()
@@ -56,7 +57,7 @@ class AuthViewModelTest {
 
     @Test fun validSignIn_callsSignInAndEndsNotBusy() {
         val auth = FakeAuth()
-        val vm = AuthViewModel(auth)
+        val vm = AuthViewModel(auth, SavedStateHandle())
         vm.changeEmail("a@b.com")
         vm.changePassword("secret123")
         vm.submit()
@@ -68,7 +69,7 @@ class AuthViewModelTest {
 
     @Test fun registerMode_callsRegister() {
         val auth = FakeAuth()
-        val vm = AuthViewModel(auth)
+        val vm = AuthViewModel(auth, SavedStateHandle())
         vm.toggleMode()
         vm.changeEmail("a@b.com")
         vm.changePassword("secret123")
@@ -79,7 +80,7 @@ class AuthViewModelTest {
 
     @Test fun failure_isShownAndClearedWhenTheUserTypes() {
         val auth = FakeAuth(Result.failure(AuthException(AuthError.INVALID_CREDENTIALS)))
-        val vm = AuthViewModel(auth)
+        val vm = AuthViewModel(auth, SavedStateHandle())
         vm.changeEmail("a@b.com")
         vm.changePassword("secret123")
         vm.submit()
@@ -89,7 +90,7 @@ class AuthViewModelTest {
     }
 
     @Test fun toggleMode_keepsEmailButDropsPasswordAndErrors() {
-        val vm = AuthViewModel(FakeAuth())
+        val vm = AuthViewModel(FakeAuth(), SavedStateHandle())
         vm.changeEmail("a@b.com")
         vm.changePassword("x")
         vm.toggleMode()

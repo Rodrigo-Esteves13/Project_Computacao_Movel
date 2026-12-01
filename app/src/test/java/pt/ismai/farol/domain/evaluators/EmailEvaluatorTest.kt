@@ -5,11 +5,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import pt.ismai.farol.domain.ScoreWeights
 import pt.ismai.farol.domain.model.CheckState
+import pt.ismai.farol.TestTexts
 
 class EmailEvaluatorTest {
+    private val emailEvaluator = EmailEvaluator(TestTexts)
 
     private fun verify(spf: String?, dmarc: String?, points: Int, state: CheckState) {
-        val v = EmailEvaluator.evaluate(spf, dmarc)
+        val v = emailEvaluator.evaluate(spf, dmarc)
         assertEquals(ScoreWeights.EMAIL, v.weight)
         assertEquals(points, v.points)
         assertEquals(state, v.state)
@@ -56,7 +58,7 @@ class EmailEvaluatorTest {
     fun plusAllSpfLetsAnyoneSendSoItGetsNothing() {
         verify("v=spf1 +all", null, 0, CheckState.FAIL)
         verify("v=spf1 all", null, 0, CheckState.FAIL)
-        assertTrue(EmailEvaluator.evaluate("v=spf1 +all", null).detail.contains("+all"))
+        assertTrue(emailEvaluator.evaluate("v=spf1 +all", null).detail.contains("+all"))
     }
 
     @Test
@@ -67,7 +69,7 @@ class EmailEvaluatorTest {
     @Test
     fun dmarcAppliedToPartOfTheMailGetsHalfThePolicyPoints() {
         verify("v=spf1 -all", "v=DMARC1; p=reject; pct=25", 17, CheckState.WARNING)
-        assertTrue(EmailEvaluator.evaluate("v=spf1 -all", "v=DMARC1; p=reject; pct=25").detail.contains("pct"))
+        assertTrue(emailEvaluator.evaluate("v=spf1 -all", "v=DMARC1; p=reject; pct=25").detail.contains("pct"))
     }
 
     @Test
@@ -78,14 +80,14 @@ class EmailEvaluatorTest {
 
     @Test
     fun duplicatedSpfRecordsGiveNoSpfPoints() {
-        val v = EmailEvaluator.evaluate("v=spf1 -all", "v=DMARC1; p=reject", spfDuplicated = true)
+        val v = emailEvaluator.evaluate("v=spf1 -all", "v=DMARC1; p=reject", spfDuplicated = true)
         assertEquals(12, v.points)
         assertTrue(v.detail.contains("more than one SPF record"))
     }
 
     @Test
     fun duplicatedDmarcRecordsGiveNoDmarcPoints() {
-        val v = EmailEvaluator.evaluate("v=spf1 -all", "v=DMARC1; p=reject", dmarcDuplicated = true)
+        val v = emailEvaluator.evaluate("v=spf1 -all", "v=DMARC1; p=reject", dmarcDuplicated = true)
         assertEquals(8, v.points)
         assertTrue(v.detail.contains("more than one DMARC record"))
     }

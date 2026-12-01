@@ -4,11 +4,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import pt.ismai.farol.domain.ScoreWeights
 import pt.ismai.farol.domain.model.CheckState
+import pt.ismai.farol.TestTexts
 
 class ExposureEvaluatorTest {
+    private val exposureEvaluator = ExposureEvaluator(TestTexts)
 
     private fun verify(ports: List<Int>, cves: List<String>, points: Int, state: CheckState) {
-        val v = ExposureEvaluator.evaluate(ports, cves)
+        val v = exposureEvaluator.evaluate(ports, cves)
         assertEquals(ScoreWeights.EXPOSURE, v.weight)
         assertEquals(points, v.points)
         assertEquals(state, v.state)
