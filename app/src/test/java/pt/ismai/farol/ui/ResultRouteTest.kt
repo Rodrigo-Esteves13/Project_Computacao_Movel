@@ -70,6 +70,8 @@ class ResultRouteTest {
         override suspend fun setFavorite(target: String, favorite: Boolean) = Unit
         override fun recheckFavorites(): Flow<String> = flowOf()
         override suspend fun myNetwork(): NetworkResult = error("not used")
+        override suspend fun lookUpAddress(input: String): NetworkResult = error("not used")
+        override suspend fun cveDetails(id: String): pt.ismai.farol.domain.model.CveDetails? = error("not used")
     }
 
     @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())

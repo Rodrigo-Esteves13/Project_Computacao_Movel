@@ -1,5 +1,9 @@
 package pt.ismai.farol.ui
 
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.onNodeWithTag
+import pt.ismai.farol.R
+import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.SavedStateHandle
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -105,13 +109,60 @@ class ScreensTest {
     private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.onAllCreateAccountNodes(): Int =
         onAllNodes(hasText("Create account")).fetchSemanticsNodes().size
 
-    @Test fun myNetworkWithoutARecord_saysNoData_notNoPorts() {
-        val exposure = Check("exposure", "Port exposure", CheckState.UNAVAILABLE, "Unavailable", "no record", 0, 15)
-        val result = NetworkResult("203.0.113.5", ConnectionType.WIFI, emptyList(), emptyList(), exposure, hasRecord = false)
-        compose.setContent { FarolTheme { NetworkContent(NetworkUiState.Success(result), onCheck = {}, onBack = {}) } }
-        compose.onAllNodes(hasText("No data")).assertCountEquals(2)
+    private fun showNetwork(result: NetworkResult, onCve: (String) -> Unit = {}) = compose.setContent {
+        FarolTheme { NetworkContent(NetworkUiState.Success(result), onCheck = {}, onBack = {}, onCve = onCve) }
+    }
+
+    private fun record(ports: List<Int> = emptyList(), cves: List<String> = emptyList()) = NetworkResult(
+        "8.8.8.8", ConnectionType.WIFI, ports, cves,
+        Check("exposure", "Port exposure", CheckState.WARNING, "summary", "detail", 12, 15),
+    )
+
+    @Test fun myNetworkWithoutARecord_saysWhyThereIsNoData_notNoPorts() {
+        val exposure = Check("exposure", "Port exposure", CheckState.UNAVAILABLE, "Could not be checked", "no record", 0, 0)
+        showNetwork(NetworkResult("203.0.113.5", ConnectionType.WIFI, emptyList(), emptyList(), exposure, hasRecord = false))
+        compose.onNodeWithText("does not scan ports", substring = true).assertExists()
         compose.onAllNodes(hasText("No known ports")).assertCountEquals(0)
         compose.onAllNodes(hasText("None")).assertCountEquals(0)
+    }
+
+    @Test fun myNetworkWithARecord_explainsEachPort() {
+        showNetwork(record(ports = listOf(22)))
+        compose.onNodeWithText("Port 22").assertExists()
+        compose.onNodeWithText("SSH, remote command line", substring = true).assertExists()
+    }
+
+    @Test fun myNetworkCves_areALazyList_thatScrollsToTheLastAndOpensOnTap() {
+        var opened: String? = null
+        showNetwork(record(cves = (1001..2000).map { "CVE-2021-$it" }), onCve = { opened = it })
+        compose.onAllNodes(hasText("CVE-2021-2000")).assertCountEquals(0) // not composed yet
+        compose.onNodeWithTag("cves").performScrollTo().performScrollToNode(hasText("CVE-2021-2000"))
+        compose.onNodeWithText("CVE-2021-2000").performClick()
+        assertEquals("CVE-2021-2000", opened)
+    }
+
+    @Test fun aLookedUpAddressWithoutARecord_isNotDescribedAsAHomeConnection() {
+        val exposure = Check("exposure", "Port exposure", CheckState.UNAVAILABLE, "Could not be checked", "no record", 0, 0)
+        showNetwork(NetworkResult("8.8.4.4", null, emptyList(), emptyList(), exposure, hasRecord = false))
+        compose.onNodeWithText("does not scan ports", substring = true).assertExists()
+        compose.onAllNodes(hasText("home and mobile", substring = true)).assertCountEquals(0)
+    }
+
+    @Test fun portTexts_doNotAssumeTheAddressIsARouter() {
+        showNetwork(record(ports = listOf(53, 80)))
+        compose.onAllNodes(hasText("router", substring = true)).assertCountEquals(0)
+    }
+
+    @Test fun myNetworkAfterAFailure_tryAgainDoesNotCheckTheOwnNetwork() {
+        var ownChecks = 0
+        compose.setContent {
+            FarolTheme {
+                NetworkContent(NetworkUiState.Error(R.string.error_domain), onCheck = { ownChecks++ }, onBack = {})
+            }
+        }
+        compose.onNodeWithText("Try again").performScrollTo().performClick()
+        assertEquals(0, ownChecks)
+        compose.onNodeWithText("Check my network").assertExists()
     }
 
     @Test fun deleteDialog_needsThePassword_andPassesItOn() {

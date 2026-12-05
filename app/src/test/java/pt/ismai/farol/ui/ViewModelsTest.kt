@@ -1,5 +1,7 @@
 package pt.ismai.farol.ui
 
+import kotlinx.coroutines.test.advanceUntilIdle
+import pt.ismai.farol.ui.screens.network.NetworkViewModel
 import kotlinx.coroutines.job
 import pt.ismai.farol.work.stopDailyCheck
 import kotlinx.coroutines.yield
@@ -83,6 +85,12 @@ class ViewModelsTest {
         }
         override fun recheckFavorites(): Flow<String> = flowOf()
         override suspend fun myNetwork(): NetworkResult = error("not used")
+        val lookUps = mutableListOf<String>()
+        override suspend fun lookUpAddress(input: String): NetworkResult {
+            lookUps += input
+            throw FarolException(ErrorType.DOMAIN_NOT_FOUND)
+        }
+        override suspend fun cveDetails(id: String): pt.ismai.farol.domain.model.CveDetails? = error("not used")
     }
 
     private class FakeSettings : SettingsRepository {
@@ -322,5 +330,15 @@ class ViewModelsTest {
         assertEquals(DailyCheckView(checked = false, blocked = true), dailyCheckView(false, false, true))
         // never asked yet: nothing to explain, the switch asks when touched
         assertEquals(DailyCheckView(checked = false, blocked = false), dailyCheckView(false, false, false))
+    }
+
+    @Test fun networkRetry_repeatsTheFailedLookup() = runTest {
+        val repo = FakeRepository()
+        val viewModel = NetworkViewModel(repo)
+        viewModel.lookUp("nothing.example")
+        advanceUntilIdle()
+        viewModel.retry()
+        advanceUntilIdle()
+        assertEquals(listOf("nothing.example", "nothing.example"), repo.lookUps)
     }
 }

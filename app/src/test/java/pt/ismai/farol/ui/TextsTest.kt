@@ -27,7 +27,7 @@ class TextsTest {
 
         val ownPlurals = R.plurals::class.java.fields
             .filter { runCatching { TestTexts.plural(it.getInt(null), 1, 1) }.isSuccess }
-        assertEquals(7, ownPlurals.size)
+        assertEquals(8, ownPlurals.size)
         for (field in ownPlurals) {
             val id = field.getInt(null)
             for (n in 0..3) assertEquals(field.name, texts.plural(id, n, n), TestTexts.plural(id, n, n))
