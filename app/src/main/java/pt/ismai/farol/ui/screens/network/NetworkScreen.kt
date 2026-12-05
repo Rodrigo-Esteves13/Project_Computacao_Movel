@@ -1,5 +1,12 @@
 package pt.ismai.farol.ui.screens.network
 
+import pt.ismai.farol.ui.screens.common.ErrorWithRetry
+import androidx.compose.ui.platform.LocalFocusManager
+import pt.ismai.farol.ui.components.SearchField
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,9 +26,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -37,66 +41,114 @@ import pt.ismai.farol.domain.model.ConnectionType
 fun NetworkScreen(container: AppContainer, onBack: () -> Unit) {
     val vm: NetworkViewModel = viewModel(factory = NetworkViewModel.factory(container))
     val state by vm.state.collectAsStateWithLifecycle()
-    NetworkContent(state, vm::check, onBack)
+    val cve by vm.cve.collectAsStateWithLifecycle()
+    NetworkContent(
+        state, onCheck = { vm.check() }, onBack = onBack, onLookUp = { vm.lookUp(it) },
+        onCve = vm::openCve, onRetry = vm::retry,
+    )
+    CveDialog(cve, onClose = vm::closeCve, onRetry = vm::openCve)
 }
 
 @Composable
-internal fun NetworkContent(state: NetworkUiState, onCheck: () -> Unit, onBack: () -> Unit) {
+internal fun NetworkContent(
+    state: NetworkUiState,
+    onCheck: () -> Unit,
+    onBack: () -> Unit,
+    onLookUp: (String) -> Unit = {},
+    onCve: (String) -> Unit = {},
+    onRetry: () -> Unit = {},
+) {
     Scaffold(topBar = { BackTopBar(stringResource(R.string.network_title), onBack) }) { padding ->
         Column(
             Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(stringResource(R.string.network_description), style = MaterialTheme.typography.bodyMedium)
-            val label = if (state is NetworkUiState.Error) R.string.network_button_retry else R.string.network_button
             Button(
                 onClick = onCheck,
                 enabled = state !is NetworkUiState.Loading,
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text(stringResource(label)) }
-            NetworkBody(state)
+            ) { Text(stringResource(R.string.network_button)) }
+            LookUpField(enabled = state !is NetworkUiState.Loading, onLookUp = onLookUp)
+            NetworkBody(state, onCve, onRetry)
         }
     }
 }
 
 @Composable
-private fun NetworkBody(state: NetworkUiState) {
+private fun NetworkBody(state: NetworkUiState, onCve: (String) -> Unit, onRetry: () -> Unit) {
     when (state) {
         NetworkUiState.Initial -> Unit
         NetworkUiState.Loading -> Row(verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
             Text(stringResource(R.string.network_checking), Modifier.padding(start = 16.dp))
         }
-        is NetworkUiState.Error -> Text(
-            stringResource(state.message),
-            Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            color = MaterialTheme.colorScheme.error,
-        )
-        is NetworkUiState.Success -> NetworkData(state.result)
+        is NetworkUiState.Error -> ErrorWithRetry(state.message, onRetry)
+        is NetworkUiState.Success -> NetworkData(state.result, onCve)
     }
 }
 
 @Composable
-private fun NetworkData(r: NetworkResult) {
-    // Without a record "no ports" would be a claim nobody made: say there is no data instead.
-    val noData = stringResource(R.string.network_no_data)
-    val noPorts = if (r.hasRecord) stringResource(R.string.network_no_ports) else noData
-    val noCves = if (r.hasRecord) stringResource(R.string.network_no_cves) else noData
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            DataRow(stringResource(R.string.network_ip), r.publicIp)
-            DataRow(stringResource(R.string.network_connection), stringResource(connectionRes(r.connectionType)))
-            DataRow(stringResource(R.string.network_ports), r.ports.joinToString(", ").ifEmpty { noPorts })
-            DataRow(stringResource(R.string.network_cves), r.cves.joinToString(", ").ifEmpty { noCves })
+private fun LookUpField(enabled: Boolean, onLookUp: (String) -> Unit) {
+    var input by rememberSaveable { mutableStateOf("") }
+    val focus = LocalFocusManager.current
+    val send = {
+        if (enabled && input.isNotBlank()) {
+            focus.clearFocus() // closes the keyboard, which would hide the answer
+            onLookUp(input)
         }
     }
-    CheckCard(r.exposure, onClick = null)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.network_lookup_text), style = MaterialTheme.typography.bodyMedium)
+        SearchField(input, { input = it }, send, Modifier.fillMaxWidth())
+        OutlinedButton(onClick = send, enabled = enabled && input.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.network_lookup_button))
+        }
+    }
+}
+
+@Composable
+private fun NetworkData(r: NetworkResult, onCve: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                val type = r.connectionType
+                DataRow(stringResource(if (type != null) R.string.network_ip else R.string.network_address), r.publicIp)
+                if (type != null) DataRow(stringResource(R.string.network_connection), stringResource(connectionRes(type)))
+                if (r.hostnames.isNotEmpty()) {
+                    DataRow(stringResource(R.string.network_hostnames), r.hostnames.joinToString("\n"))
+                }
+            }
+        }
+        CheckCard(r.exposure, onClick = null)
+        // Without a record "no ports" would be a claim nobody made: say there is no data instead.
+        if (r.hasRecord) {
+            NetworkRecord(r, onCve)
+        } else {
+            // Only the device's own address has a connection type.
+            val reason = if (r.connectionType != null) R.string.network_no_record else R.string.network_no_record_other
+            Text(stringResource(reason), style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+@Composable
+private fun NetworkRecord(r: NetworkResult, onCve: (String) -> Unit) {
+    PortsSection(r.ports)
+    if (r.software.isNotEmpty()) {
+        Section(stringResource(R.string.network_software)) {
+            Text(r.software.joinToString("\n"), style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+    CveSection(r.cves, onCve)
+    Text(stringResource(R.string.network_source), style = MaterialTheme.typography.bodySmall)
 }
 
 @StringRes
 internal fun connectionRes(type: ConnectionType): Int = when (type) {
     ConnectionType.WIFI -> R.string.network_type_wifi
     ConnectionType.MOBILE -> R.string.network_type_mobile
+    ConnectionType.ETHERNET -> R.string.network_type_ethernet
     ConnectionType.OTHER -> R.string.network_type_other
     ConnectionType.NONE -> R.string.network_type_none
 }

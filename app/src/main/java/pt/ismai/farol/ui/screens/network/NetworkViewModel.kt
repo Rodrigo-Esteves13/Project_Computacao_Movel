@@ -1,5 +1,7 @@
 package pt.ismai.farol.ui.screens.network
 
+import pt.ismai.farol.domain.model.CveDetails
+import kotlinx.coroutines.Job
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -22,20 +24,57 @@ sealed interface NetworkUiState {
     data class Error(@StringRes val message: Int) : NetworkUiState
 }
 
+sealed interface CveUiState {
+    data object Hidden : CveUiState
+    data class Loading(val id: String) : CveUiState
+    /** [details] is null if the database does not know the CVE. */
+    data class Loaded(val id: String, val details: CveDetails?) : CveUiState
+    data class Error(val id: String, @StringRes val message: Int) : CveUiState
+}
+
 class NetworkViewModel(private val repository: AnalysisRepository) : ViewModel() {
     private val _state = MutableStateFlow<NetworkUiState>(NetworkUiState.Initial)
     val state: StateFlow<NetworkUiState> = _state.asStateFlow()
 
-    private val errorHandler = CoroutineExceptionHandler { _, error ->
-        _state.value = NetworkUiState.Error(error.messageRes())
+    private val _cve = MutableStateFlow<CveUiState>(CveUiState.Hidden)
+    val cve: StateFlow<CveUiState> = _cve.asStateFlow()
+    private var cveJob: Job? = null
+
+    fun check() = load { repository.myNetwork() }
+
+    fun lookUp(input: String) = load { repository.lookUpAddress(input) }
+
+    /** What "Try again" repeats: the last check or lookup that was started. */
+    private var lastRequest: (suspend () -> NetworkResult)? = null
+
+    fun retry() {
+        lastRequest?.let { load(it) }
     }
 
-    fun check() {
+    private fun load(request: suspend () -> NetworkResult) {
         if (_state.value is NetworkUiState.Loading) return
+        lastRequest = request
         _state.value = NetworkUiState.Loading
-        viewModelScope.launch(errorHandler) {
-            _state.value = NetworkUiState.Success(repository.myNetwork())
+        val errors = CoroutineExceptionHandler { _, error ->
+            _state.value = NetworkUiState.Error(error.messageRes())
         }
+        viewModelScope.launch(errors) { _state.value = NetworkUiState.Success(request()) }
+    }
+
+    fun openCve(id: String) {
+        cveJob?.cancel()
+        _cve.value = CveUiState.Loading(id)
+        val errors = CoroutineExceptionHandler { _, error ->
+            _cve.value = CveUiState.Error(id, error.messageRes())
+        }
+        cveJob = viewModelScope.launch(errors) {
+            _cve.value = CveUiState.Loaded(id, repository.cveDetails(id))
+        }
+    }
+
+    fun closeCve() {
+        cveJob?.cancel()
+        _cve.value = CveUiState.Hidden
     }
 
     companion object {

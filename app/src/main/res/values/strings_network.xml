@@ -1,20 +1,64 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="network_title">My network</string>
-    <string name="network_description">Find out the public IP address of your connection and whether it has open ports or known vulnerabilities associated with it. Uses public data only.</string>
+    <string name="network_description">Find out the public IP address of your connection and what public databases say about its ports and vulnerabilities.</string>
     <string name="network_button">Check my network</string>
     <string name="network_button_retry">Try again</string>
     <string name="network_checking">Checking…</string>
     <string name="network_ip">Public IP</string>
     <string name="network_connection">Connection type</string>
     <string name="network_ports">Exposed ports</string>
+    <string name="network_port">Port %1$d</string>
     <string name="network_no_ports">No known ports</string>
     <string name="network_cves">Known vulnerabilities (CVE)</string>
     <string name="network_no_cves">None</string>
-    <string name="network_no_data">No data</string>
     <string name="network_type_wifi">Wi-Fi</string>
     <string name="network_type_mobile">Mobile data</string>
+    <string name="network_type_ethernet">Ethernet</string>
     <string name="network_type_other">Other</string>
     <string name="network_type_none">No connection</string>
+    <string name="network_no_record">The public database (Shodan InternetDB) has no record of this IP address, so there is no data about its ports or vulnerabilities. This is common for home and mobile connections. It does not mean that the network is safe or unsafe: Farol does not scan ports.</string>
+
+    <string name="network_no_record_other">The public database (Shodan InternetDB) has no record of this IP address, so there is no data about its ports or vulnerabilities. It does not mean that the address is safe or unsafe: Farol does not scan ports.</string>
+    <string name="network_lookup_text">Or look up another public address, for example scanme.nmap.org, a public test server.</string>
+    <string name="network_lookup_button">Look up address</string>
+    <string name="network_address">Address looked up</string>
+    <string name="network_hostnames">Host names</string>
+    <string name="network_software">Software detected</string>
+    <string name="network_source">Data from Shodan InternetDB. It may be out of date, and a listed CVE is deduced from the software version: it is not a confirmed flaw.</string>
+
+    <plurals name="network_cve_count">
+        <item quantity="one">%1$d CVE listed. Tap it for details.</item>
+        <item quantity="other">%1$d CVEs listed, newest first. Tap one for details.</item>
+    </plurals>
+    <string name="network_cve_open">Open official page</string>
+    <string name="network_cve_unknown">The CVE database has no details about this identifier.</string>
+    <string name="network_cve_score">Severity: %1$s (CVSS v%2$s score %3$s of 10)</string>
+    <string name="network_cve_no_summary">The database has no description for this CVE.</string>
+    <string name="network_cve_no_score">Severity not rated</string>
+    <string name="network_close">Close</string>
+    <string name="severity_none">none</string>
+    <string name="severity_low">low</string>
+    <string name="severity_medium">medium</string>
+    <string name="severity_high">high</string>
+    <string name="severity_critical">critical</string>
+
+    <string name="port_ftp">FTP, file transfer. Passwords travel unencrypted.</string>
+    <string name="port_ssh">SSH, remote command line. A target for password guessing.</string>
+    <string name="port_telnet">Telnet, old remote command line without encryption. It should be off.</string>
+    <string name="port_smtp">SMTP, sending email.</string>
+    <string name="port_dns">DNS, turns names into addresses.</string>
+    <string name="port_http">HTTP, web page without encryption.</string>
+    <string name="port_mail">Reading email (POP3 or IMAP).</string>
+    <string name="port_ntp">NTP, clock synchronisation.</string>
+    <string name="port_smb">Windows file sharing (SMB). It should never be reachable from the internet.</string>
+    <string name="port_https">HTTPS, encrypted web page.</string>
+    <string name="port_rtsp">RTSP, video streaming, common on cameras.</string>
+    <string name="port_database">Database server. It should not be reachable from the internet.</string>
+    <string name="port_rdp">Remote Desktop. A frequent entry point for ransomware.</string>
+    <string name="port_upnp">Often UPnP or a device administration service.</string>
+    <string name="port_tr069">Remote management used by internet providers (TR-069).</string>
+    <string name="port_web_alt">Alternative web port, often an administration page.</string>
+    <string name="port_unknown">No usual service known to Farol.</string>
 
 </resources>

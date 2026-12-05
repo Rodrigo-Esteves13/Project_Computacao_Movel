@@ -47,6 +47,7 @@ class Connectivity(context: Context) : NetworkStatus {
         return when {
             c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> ConnectionType.WIFI
             c.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> ConnectionType.MOBILE
+            c.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> ConnectionType.ETHERNET
             else -> ConnectionType.OTHER
         }
     }
