@@ -57,6 +57,7 @@ class ScreensTest {
     @get:Rule val compose = createComposeRule()
 
     private class FakeAuth : AuthRepository {
+        override suspend fun resetPassword(email: String): Result<Unit> = Result.success(Unit)
         var signIns = 0
         var lastEmail = ""
         override val session: Flow<AuthSession> = flowOf(AuthSession.SignedOut)

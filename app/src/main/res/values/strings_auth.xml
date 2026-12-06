@@ -33,4 +33,6 @@
     <string name="settings_delete_password">Your password</string>
     <string name="settings_delete_confirm">Delete</string>
     <string name="settings_delete_cancel">Cancel</string>
+    <string name="auth_forgot_password">Forgot your password?</string>
+    <string name="auth_reset_sent">If an account exists for this email, a link to choose a new password was sent to it.</string>
 </resources>

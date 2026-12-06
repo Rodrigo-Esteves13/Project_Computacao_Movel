@@ -25,6 +25,7 @@ import pt.ismai.farol.ui.screens.auth.AuthViewModel
 @OptIn(ExperimentalCoroutinesApi::class)
 class AuthViewModelTest {
     private class FakeAuth(var result: Result<Unit> = Result.success(Unit)) : AuthRepository {
+        override suspend fun resetPassword(email: String): Result<Unit> = Result.success(Unit)
         var signIns = 0
         var registers = 0
         override val session: Flow<AuthSession> = flowOf(AuthSession.SignedOut)

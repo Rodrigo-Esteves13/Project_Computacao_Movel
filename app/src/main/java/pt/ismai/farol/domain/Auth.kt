@@ -41,6 +41,9 @@ interface AuthRepository {
     suspend fun signIn(email: String, password: String): Result<Unit>
     fun signOut()
 
+    /** Emails a link to choose a new password. Succeeds also when no account has that email. */
+    suspend fun resetPassword(email: String): Result<Unit>
+
     /** Deletes the account and everything stored under it, after [password] is confirmed again. */
     suspend fun deleteAccount(password: String): Result<Unit>
 }

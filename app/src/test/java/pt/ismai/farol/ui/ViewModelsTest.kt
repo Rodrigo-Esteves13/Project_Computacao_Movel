@@ -112,6 +112,7 @@ class ViewModelsTest {
     }
 
     private class FakeAuth(var deletion: Result<Unit> = Result.success(Unit)) : AuthRepository {
+        override suspend fun resetPassword(email: String): Result<Unit> = Result.success(Unit)
         var signedOut = false
         var passwordUsed: String? = null
         var gate: CompletableDeferred<Unit>? = null

@@ -85,11 +85,22 @@ fun AuthScreen(viewModel: AuthViewModel) {
                     color = MaterialTheme.colorScheme.error,
                 )
             }
+            if (ui.resetSent) {
+                Text(
+                    stringResource(R.string.auth_reset_sent),
+                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
             Button(onClick = viewModel::submit, enabled = !ui.busy, modifier = Modifier.fillMaxWidth()) {
                 if (ui.busy) {
                     CircularProgressIndicator(Modifier.padding(end = 8.dp).height(18.dp).width(18.dp), strokeWidth = 2.dp)
                 }
                 Text(stringResource(if (ui.registering) R.string.auth_action_register else R.string.auth_action_sign_in))
+            }
+            if (!ui.registering) {
+                TextButton(onClick = viewModel::resetPassword, enabled = !ui.busy, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.auth_forgot_password))
+                }
             }
             TextButton(onClick = viewModel::toggleMode, enabled = !ui.busy, modifier = Modifier.fillMaxWidth()) {
                 Text(

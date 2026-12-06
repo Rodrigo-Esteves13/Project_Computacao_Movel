@@ -78,6 +78,14 @@ internal class FirebaseAuthRepository(
 
     override fun signOut() = auth.signOut()
 
+    override suspend fun resetPassword(email: String): Result<Unit> = call {
+        try {
+            auth.sendPasswordResetEmail(email.trim()).await()
+        } catch (e: FirebaseAuthInvalidUserException) {
+            // No such account: answer as if the email was sent, so accounts are not revealed.
+        }
+    }
+
     override suspend fun deleteAccount(password: String): Result<Unit> = deletion.run {
         call {
             val user = auth.currentUser ?: return@call
@@ -123,6 +131,7 @@ internal class UnavailableAuthRepository : AuthRepository {
     override suspend fun register(email: String, password: String): Result<Unit> = unavailable()
     override suspend fun signIn(email: String, password: String): Result<Unit> = unavailable()
     override fun signOut() = Unit
+    override suspend fun resetPassword(email: String): Result<Unit> = unavailable()
     override suspend fun deleteAccount(password: String): Result<Unit> = unavailable()
 
     private fun unavailable(): Result<Unit> = Result.failure(AuthException(AuthError.UNKNOWN))

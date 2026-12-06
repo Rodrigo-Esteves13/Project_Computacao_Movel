@@ -28,6 +28,7 @@ data class AuthUi(
     @StringRes val emailError: Int? = null,
     @StringRes val passwordError: Int? = null,
     val error: AuthError? = null,
+    val resetSent: Boolean = false,
 )
 
 @StringRes
@@ -47,19 +48,24 @@ class AuthViewModel(
     private val auth: AuthRepository,
     private val savedState: SavedStateHandle,
 ) : ViewModel() {
-    /** The email survives process death (saved state); the password never leaves this object. */
-    private val _ui = MutableStateFlow(AuthUi(email = savedState[KEY_EMAIL] ?: ""))
+    /** Email and mode survive process death (saved state); the password never leaves this object. */
+    private val _ui = MutableStateFlow(
+        AuthUi(email = savedState[KEY_EMAIL] ?: "", registering = savedState[KEY_REGISTERING] ?: false),
+    )
     val ui: StateFlow<AuthUi> = _ui.asStateFlow()
 
     fun changeEmail(text: String) {
         savedState[KEY_EMAIL] = text
-        _ui.update { it.copy(email = text, emailError = null, error = null) }
+        _ui.update { it.copy(email = text, emailError = null, error = null, resetSent = false) }
     }
 
     fun changePassword(text: String) = _ui.update { it.copy(password = text, passwordError = null, error = null) }
 
     /** Ignored while a request runs: it would clear busy and allow a second request. */
-    fun toggleMode() = _ui.update { if (it.busy) it else AuthUi(email = it.email, registering = !it.registering) }
+    fun toggleMode() {
+        _ui.update { if (it.busy) it else AuthUi(email = it.email, registering = !it.registering) }
+        savedState[KEY_REGISTERING] = _ui.value.registering
+    }
 
     fun submit() {
         val current = _ui.value
@@ -70,7 +76,7 @@ class AuthViewModel(
             _ui.update { it.copy(emailError = emailError, passwordError = passwordError) }
             return
         }
-        _ui.update { it.copy(busy = true, error = null) }
+        _ui.update { it.copy(busy = true, error = null, resetSent = false) }
         viewModelScope.launch {
             val result = if (current.registering) {
                 auth.register(current.email, current.password)
@@ -82,8 +88,25 @@ class AuthViewModel(
         }
     }
 
+    /** Only needs the email field. */
+    fun resetPassword() {
+        val current = _ui.value
+        if (current.busy) return
+        if (!AuthValidator.isEmailValid(current.email)) {
+            _ui.update { it.copy(emailError = R.string.auth_error_email_invalid) }
+            return
+        }
+        _ui.update { it.copy(busy = true, error = null, resetSent = false) }
+        viewModelScope.launch {
+            val failure = auth.resetPassword(current.email).exceptionOrNull()
+            val error = failure?.let { (it as? AuthException)?.error ?: AuthError.UNKNOWN }
+            _ui.update { it.copy(busy = false, error = error, resetSent = failure == null) }
+        }
+    }
+
     companion object {
         private const val KEY_EMAIL = "email"
+        private const val KEY_REGISTERING = "registering"
 
         fun factory(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
             initializer { AuthViewModel(container.auth, createSavedStateHandle()) }
