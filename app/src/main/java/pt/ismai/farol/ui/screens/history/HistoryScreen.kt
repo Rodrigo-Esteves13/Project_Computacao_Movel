@@ -1,6 +1,8 @@
 package pt.ismai.farol.ui.screens.history
 
+import pt.ismai.farol.ui.screens.common.ConfirmDialog
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -17,6 +19,7 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -91,7 +94,7 @@ internal fun HistoryBody(
 ) {
     var showArchived by rememberSaveable { mutableStateOf(false) }
     when (state) {
-        HistoryUiState.Loading -> Unit
+        HistoryUiState.Loading -> Box(modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
         is HistoryUiState.Error -> ErrorWithRetry(state.message, onRetry, modifier.padding(horizontal = 16.dp))
         is HistoryUiState.Ready -> if (state.items.isEmpty()) {
             EmptyState(Icons.Filled.History, stringResource(R.string.history_empty), modifier)
@@ -141,6 +144,7 @@ private fun ArchiveHeader(count: Int, open: Boolean, onToggle: () -> Unit) {
 
 @Composable
 private fun HistoryItem(item: AnalysisSummary, onOpen: () -> Unit, onDelete: () -> Unit) {
+    var confirming by rememberSaveable { mutableStateOf(false) }
     Card(onClick = onOpen, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -148,10 +152,21 @@ private fun HistoryItem(item: AnalysisSummary, onOpen: () -> Unit, onDelete: () 
                 Text(formatDate(item.date), style = MaterialTheme.typography.bodyMedium)
             }
             CompactScore(item.score)
-            IconButton(onClick = onDelete) {
+            IconButton(onClick = { confirming = true }) {
                 Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.history_delete_one))
             }
         }
+    }
+    if (confirming) {
+        ConfirmDialog(
+            title = R.string.confirm_delete_analysis,
+            target = item.target,
+            onConfirm = {
+                confirming = false
+                onDelete()
+            },
+            onCancel = { confirming = false },
+        )
     }
 }
 

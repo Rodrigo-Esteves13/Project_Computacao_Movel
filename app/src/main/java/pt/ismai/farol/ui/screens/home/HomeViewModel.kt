@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -44,10 +45,16 @@ class HomeViewModel(
     /** Set when the saved analyses could not be read; shown with "Try again". */
     val latestError: StateFlow<Int?> = _latestError.asStateFlow()
 
+    private val _latestLoaded = MutableStateFlow(false)
+
+    /** False until the saved analyses arrive: an empty list before that does not mean there are none. */
+    val latestLoaded: StateFlow<Boolean> = _latestLoaded.asStateFlow()
+
     val latest: StateFlow<List<AnalysisSummary>> = attempt
         .flatMapLatest {
             repository.history()
                 .map { it.take(MAX_LATEST) }
+                .onEach { _latestLoaded.value = true }
                 .onStart { _latestError.value = null }
                 .catch { error ->
                     _latestError.value = error.messageRes()

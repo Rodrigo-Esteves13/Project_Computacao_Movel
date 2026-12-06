@@ -10,4 +10,8 @@
     <string name="search_label">Domain or IP</string>
     <string name="back">Back</string>
     <string name="score_analyzing">Analyzing…</string>
+    <string name="confirm_delete">Delete</string>
+    <string name="confirm_cancel">Cancel</string>
+    <string name="confirm_delete_analysis">Delete this analysis?</string>
+    <string name="confirm_remove_favorite">Remove from favorites?</string>
 </resources>

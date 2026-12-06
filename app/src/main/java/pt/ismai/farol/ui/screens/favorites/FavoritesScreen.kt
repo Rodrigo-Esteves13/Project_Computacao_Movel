@@ -1,5 +1,9 @@
 package pt.ismai.farol.ui.screens.favorites
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import pt.ismai.farol.ui.screens.common.ConfirmDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +18,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -118,7 +123,7 @@ private fun FavoritesBody(
     onRetry: () -> Unit,
 ) {
     when (state) {
-        FavoritesUiState.Loading -> Unit
+        FavoritesUiState.Loading -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
         is FavoritesUiState.Error -> ErrorWithRetry(state.message, onRetry)
         is FavoritesUiState.Ready -> if (state.items.isEmpty()) {
             EmptyState(Icons.Filled.StarBorder, stringResource(R.string.favorites_empty))
@@ -134,6 +139,7 @@ private fun FavoritesBody(
 
 @Composable
 private fun FavoriteItem(info: FavoriteInfo, onOpen: () -> Unit, onRemove: () -> Unit) {
+    var confirming by rememberSaveable { mutableStateOf(false) }
     Card(onClick = onOpen, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -141,10 +147,21 @@ private fun FavoriteItem(info: FavoriteInfo, onOpen: () -> Unit, onRemove: () ->
                 ChangeDetail(info)
             }
             CompactScore(info.score)
-            IconButton(onClick = onRemove) {
+            IconButton(onClick = { confirming = true }) {
                 Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.favorites_remove))
             }
         }
+    }
+    if (confirming) {
+        ConfirmDialog(
+            title = R.string.confirm_remove_favorite,
+            target = info.target,
+            onConfirm = {
+                confirming = false
+                onRemove()
+            },
+            onCancel = { confirming = false },
+        )
     }
 }
 

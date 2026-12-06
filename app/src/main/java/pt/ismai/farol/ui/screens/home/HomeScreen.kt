@@ -3,6 +3,7 @@ package pt.ismai.farol.ui.screens.home
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -15,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -53,11 +55,13 @@ fun HomeScreen(
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val latest by viewModel.latest.collectAsStateWithLifecycle()
     val latestError by viewModel.latestError.collectAsStateWithLifecycle()
+    val latestLoaded by viewModel.latestLoaded.collectAsStateWithLifecycle()
     Scaffold { padding ->
         HomeContent(
             ui = ui,
             latest = latest,
             latestError = latestError,
+            latestLoaded = latestLoaded,
             onRetryLatest = viewModel::retryLatest,
             onNetwork = onNetwork,
             onTextChange = viewModel::changeText,
@@ -73,6 +77,7 @@ private fun HomeContent(
     ui: HomeUi,
     latest: List<AnalysisSummary>,
     @StringRes latestError: Int?,
+    latestLoaded: Boolean,
     onRetryLatest: () -> Unit,
     onNetwork: () -> Unit,
     onTextChange: (String) -> Unit,
@@ -98,6 +103,8 @@ private fun HomeContent(
         item { Text(stringResource(R.string.home_latest), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium) }
         if (latestError != null) {
             item { ErrorWithRetry(latestError, onRetryLatest) }
+        } else if (!latestLoaded) {
+            item { Box(Modifier.fillMaxWidth(), Alignment.Center) { CircularProgressIndicator() } }
         } else if (latest.isEmpty()) {
             item {
                 EmptyState(Icons.Filled.History, stringResource(R.string.home_no_analyses), Modifier.height(EMPTY_HEIGHT))
