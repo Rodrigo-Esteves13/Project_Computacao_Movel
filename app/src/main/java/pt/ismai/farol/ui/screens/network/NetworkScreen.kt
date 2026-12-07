@@ -120,11 +120,12 @@ private fun NetworkData(r: NetworkResult, onCve: (String) -> Unit) {
                 }
             }
         }
-        CheckCard(r.exposure, onClick = null)
-        // Without a record "no ports" would be a claim nobody made: say there is no data instead.
         if (r.hasRecord) {
+            CheckCard(r.exposure, onClick = null)
             NetworkRecord(r, onCve)
         } else {
+            // No record: "no known ports", never a verdict, and the reason why that is not "safe".
+            PortsSection(emptyList())
             // Only the device's own address has a connection type.
             val reason = if (r.connectionType != null) R.string.network_no_record else R.string.network_no_record_other
             Text(stringResource(reason), style = MaterialTheme.typography.bodyMedium)

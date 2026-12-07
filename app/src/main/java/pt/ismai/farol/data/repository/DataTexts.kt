@@ -19,6 +19,7 @@ interface DataTexts {
     val unknownToVirusTotal: String
     val noExposureData: String
     val virusTotalQuota: String
+    val rateLimited: String
 }
 
 /** The real texts, from strings_data.xml. */
@@ -38,4 +39,5 @@ class AndroidDataTexts(context: Context) : DataTexts {
     override val unknownToVirusTotal: String get() = ctx.getString(R.string.data_reason_unknown_to_virustotal)
     override val noExposureData: String get() = ctx.getString(R.string.data_reason_no_exposure_data)
     override val virusTotalQuota: String get() = ctx.getString(R.string.data_reason_virustotal_quota)
+    override val rateLimited: String get() = ctx.getString(R.string.data_reason_rate_limited)
 }

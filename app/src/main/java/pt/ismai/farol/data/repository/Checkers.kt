@@ -5,8 +5,8 @@ import pt.ismai.farol.domain.CveNames
 import pt.ismai.farol.data.remote.dto.InternetDbResponse
 import pt.ismai.farol.data.remote.CveDbApi
 import java.io.IOException
+import java.io.InterruptedIOException
 import java.net.ConnectException
-import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.time.Instant
 import java.time.ZoneOffset
@@ -164,7 +164,11 @@ internal class Checkers(
      * Final 404, 429 or no date -> UNAVAILABLE.
      */
     suspend fun age(domain: String): Check {
-        val found = ageFromRdap(domain) ?: if (domain.endsWith(PT_SUFFIX)) ageFromPtRegistry(domain) else null
+        val found = try {
+            ageFromRdap(domain) ?: if (domain.endsWith(PT_SUFFIX)) ageFromPtRegistry(domain) else null
+        } catch (e: FarolException) {
+            return Checks.unavailable(domainTexts, CheckId.AGE, texts.rateLimited)
+        }
         return if (found == null) {
             Checks.unavailable(domainTexts, CheckId.AGE, texts.noRdap)
         } else {
@@ -179,6 +183,8 @@ internal class Checkers(
                 daysSinceRegistration(body.events, now())?.let { it to daysUntilExpiry(body.events, now()) }
             }
         } catch (e: FarolException) {
+            // Rate limit. As below, .pt still has its own registry to ask.
+            if (!domain.endsWith(PT_SUFFIX)) throw e
             null
         } catch (e: IOException) {
             // For .pt the registry is still to be asked; for the others the failure is reported.
@@ -228,7 +234,7 @@ internal class Checkers(
             )
         }
     } catch (e: FarolException) {
-        Checks.unavailable(domainTexts, CheckId.EMAIL, texts.noDns)
+        Checks.unavailable(domainTexts, CheckId.EMAIL, texts.rateLimited)
     }
 
     private fun combineEmail(
@@ -324,7 +330,8 @@ internal class Checkers(
                 ?: return Checks.unavailable(domainTexts, CheckId.EXPOSURE, texts.noExposureData)
             exposureEvaluator.evaluate(record.ports.orEmpty(), record.vulns.orEmpty())
         } catch (e: FarolException) {
-            Checks.unavailable(domainTexts, CheckId.EXPOSURE, texts.error)
+            val reason = if (e.type == ErrorType.RATE_LIMITED) texts.rateLimited else texts.error
+            Checks.unavailable(domainTexts, CheckId.EXPOSURE, reason)
         }
     }
 
@@ -361,7 +368,7 @@ internal class Checkers(
             dnsSignalsEvaluator.evaluate(dnssec, caa.await(), ipv6.await())
         }
     } catch (e: FarolException) {
-        Checks.unavailable(domainTexts, CheckId.DNS_SIGNALS, texts.noDns)
+        Checks.unavailable(domainTexts, CheckId.DNS_SIGNALS, texts.rateLimited)
     }
 
     private suspend fun ipv6OrNull(domain: String): Boolean? = try {
@@ -388,14 +395,15 @@ internal class Checkers(
         null
     }
 
-    /** Unreachable DNS is treated as having no internet; a timeout is a generic error. */
+    /** Unreachable DNS is treated as having no internet; a timeout, as a service that did not answer. */
     private suspend fun <T> mapNetworkErrors(block: suspend () -> T): T = try {
         block()
     } catch (e: UnknownHostException) {
         throw FarolException(ErrorType.NO_INTERNET, e)
     } catch (e: ConnectException) {
         throw FarolException(ErrorType.NO_INTERNET, e)
-    } catch (e: SocketTimeoutException) {
-        throw FarolException(ErrorType.UNKNOWN, e)
+    } catch (e: InterruptedIOException) {
+        // Socket and whole-call timeouts.
+        throw FarolException(ErrorType.SERVICE_UNREACHABLE, e)
     }
 }

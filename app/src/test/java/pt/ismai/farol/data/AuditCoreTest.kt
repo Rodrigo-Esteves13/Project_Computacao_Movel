@@ -69,6 +69,7 @@ class AuditCoreTest {
         override val noReputationKey = "no key"
         override val unknownToVirusTotal = "unknown to vt"
         override val virusTotalQuota = "vt quota"
+        override val rateLimited = "rate limited"
         override val noExposureData = "no exposure data"
     }
 

@@ -73,6 +73,7 @@ class AnalysisRepositoryTest {
         override val unknownToVirusTotal = "unknown to vt"
         override val noExposureData = "no exposure data"
         override val virusTotalQuota = "vt quota"
+        override val rateLimited = "rate limited"
     }
 
     private class FakeNetwork(var online: Boolean = true) : NetworkStatus {

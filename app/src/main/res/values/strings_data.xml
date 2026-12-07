@@ -14,4 +14,5 @@
     <string name="data_reason_unknown_to_virustotal">VirusTotal has no record of this domain yet.</string>
     <string name="data_reason_no_exposure_data">The public database has no record of this address, so nothing can be said about its open ports.</string>
     <string name="data_reason_virustotal_quota">The VirusTotal quota was reached (per minute or daily), so the reputation was not checked. Try again later.</string>
+    <string name="data_reason_rate_limited">The source received too many requests, so this was not checked. Try again later.</string>
 </resources>

@@ -119,11 +119,11 @@ class ScreensTest {
         Check("exposure", "Port exposure", CheckState.WARNING, "summary", "detail", 12, 15),
     )
 
-    @Test fun myNetworkWithoutARecord_saysWhyThereIsNoData_notNoPorts() {
+    @Test fun myNetworkWithoutARecord_saysNoKnownPorts_andWhy() {
         val exposure = Check("exposure", "Port exposure", CheckState.UNAVAILABLE, "Could not be checked", "no record", 0, 0)
         showNetwork(NetworkResult("203.0.113.5", ConnectionType.WIFI, emptyList(), emptyList(), exposure, hasRecord = false))
         compose.onNodeWithText("does not scan ports", substring = true).assertExists()
-        compose.onAllNodes(hasText("No known ports")).assertCountEquals(0)
+        compose.onNodeWithText("No known ports").assertExists()
         compose.onAllNodes(hasText("None")).assertCountEquals(0)
     }
 
