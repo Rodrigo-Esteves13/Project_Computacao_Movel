@@ -20,3 +20,4 @@ keystore.properties
 
 # Personal study documents stay out of the repository
 docs/
+.kotlin/

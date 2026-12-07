@@ -2,11 +2,11 @@
 
 > Look before you click.
 
-Android app (Kotlin + Jetpack Compose) for passive reconnaissance of domains and IPs. It uses public data only (DNS, RDAP, the .PT registry over WHOIS, InternetDB, a normal HTTPS request to the site). It does not do port scanning.
+Android app (Kotlin + Jetpack Compose) for non-intrusive reconnaissance of domains and IPs. It uses public data only (DNS, RDAP, the .PT registry over WHOIS, InternetDB, a normal HTTPS request to the site). It does not do port scanning.
 
 ## Requirements
 - Android Studio **Quail 3 | 2026.1.3** (or newer, but the project is pinned to this version)
-- JDK: Android Studio's **Embedded JDK (JBR)** (*Settings → Build Tools → Gradle → Gradle JDK*)
+- JDK: Android Studio's **Embedded JDK (JBR)** (*Settings → Build Tools → Gradle → Gradle JDK*). The Gradle daemon asks for Java 25 (`gradle/gradle-daemon-jvm.properties`) and may download it on the first build
 - Versions pinned in `gradle/libs.versions.toml`: AGP 9.3.0, Gradle 9.5.0 (wrapper), Kotlin 2.4.10
 - `minSdk` 26, `compileSdk`/`targetSdk` 36 (install the Android 36 platform in the SDK Manager)
 - Needs internet access. No API keys are required.
@@ -35,8 +35,8 @@ Debug APK: `./gradlew :app:assembleDebug` (output in `app/build/outputs/apk/debu
 | Same target twice within 10 min | Result comes from the cache |
 
 ## Privacy and ethics
-- Passive reconnaissance only (Portuguese Law no. 109/2009, art. 6): the app reads public data and does not probe third-party systems.
-- Searched targets are sent to third parties: Google (DNS), Shodan (InternetDB), RDAP registries, DNS.PT (.pt domains only, over WHOIS, which is not encrypted), VirusTotal (only when the build has a key) and the analyzed site itself. ipify sees your public IP in "My network". With an account, history and favorites are kept in Firebase. The app has no server of its own.
+- Non-intrusive only (Portuguese Law no. 109/2009, art. 6): the app reads public data and sends ordinary requests to the site's home page. It does not scan ports or try to get in.
+- Searched targets are sent to third parties: Google (DNS), Shodan (InternetDB), RDAP registries, DNS.PT (.pt domains only, over WHOIS, which is not encrypted), VirusTotal (only when the build has a key), the analyzed site itself, Shodan CVEDB (a CVE you open) and your device's DNS resolver. ipify sees your public IP in "My network". With an account, history and favorites are kept in Firebase. The app has no server of its own.
 - Accounts (email and password) are handled by Firebase Authentication; the account can be deleted in Settings.
 - History and favorites are stored per account in Cloud Firestore (EU region), readable only by their owner (`firestore.rules`), and are removed when the account is deleted.
 - A high score does not guarantee that a site is legitimate.
