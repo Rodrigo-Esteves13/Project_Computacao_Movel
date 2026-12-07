@@ -17,7 +17,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pt.ismai.farol.R
@@ -26,6 +25,7 @@ import pt.ismai.farol.ui.components.StateIcon
 import pt.ismai.farol.ui.components.color
 import pt.ismai.farol.ui.components.labelRes
 import pt.ismai.farol.ui.screens.common.BackTopBar
+import pt.ismai.farol.ui.screens.result.ErrorContent
 
 private val SPACING = 16.dp
 
@@ -38,9 +38,7 @@ fun DetailScreen(viewModel: DetailViewModel, onBack: () -> Unit) {
         val contentModifier = Modifier.padding(padding)
         when (val e = state) {
             DetailUiState.Loading -> Box(contentModifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
-            is DetailUiState.Error -> Box(contentModifier.fillMaxSize().padding(SPACING), Alignment.Center) {
-                Text(stringResource(e.message), textAlign = TextAlign.Center)
-            }
+            is DetailUiState.Error -> ErrorContent(e.message, viewModel::load, contentModifier)
             is DetailUiState.Success -> DetailContent(e.check, contentModifier)
         }
     }

@@ -37,6 +37,11 @@ class DetailViewModel(
     }
 
     init {
+        load()
+    }
+
+    fun load() {
+        _state.value = DetailUiState.Loading
         viewModelScope.launch(handler) {
             val check = repository.getAnalysis(analysisId)?.checks?.firstOrNull { it.id == checkId }
             _state.value = if (check == null) {

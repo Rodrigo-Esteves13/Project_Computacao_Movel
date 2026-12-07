@@ -1,5 +1,6 @@
 package pt.ismai.farol.ui.screens.result
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +41,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import pt.ismai.farol.MainActivity
 import pt.ismai.farol.R
 import pt.ismai.farol.domain.Checks
 import pt.ismai.farol.domain.Lookalike
@@ -61,6 +63,12 @@ import pt.ismai.farol.util.AndroidTexts
 
 private val SPACING = 16.dp
 
+/** Errors that trying again cannot change. */
+private val FINAL_ERRORS = setOf(
+    R.string.error_domain, R.string.error_invalid, R.string.error_private_address,
+    R.string.result_not_found, R.string.detail_not_found,
+)
+
 @Composable
 fun ResultScreen(
     viewModel: ResultViewModel,
@@ -78,11 +86,14 @@ fun ResultScreen(
     Scaffold(
         topBar = {
             BackTopBar(target, onBack) {
-                ResultActions(
-                    favorite = favorite,
-                    onToggle = viewModel::toggleFavorite,
-                    onShare = { viewModel.report(AndroidTexts(context))?.let { share(context, it, title) } },
-                )
+                // Only a finished result can be kept or shared: not an error, not half an analysis.
+                if ((state as? ResultUiState.Success)?.progress?.finished == true) {
+                    ResultActions(
+                        favorite = favorite,
+                        onToggle = viewModel::toggleFavorite,
+                        onShare = { viewModel.report(AndroidTexts(context))?.let { share(context, it, title) } },
+                    )
+                }
             }
         },
     ) { padding ->
@@ -229,8 +240,10 @@ internal fun ErrorContent(message: Int, onRetry: () -> Unit, modifier: Modifier 
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodyLarge,
         )
-        Button(onClick = onRetry, modifier = Modifier.padding(top = SPACING)) {
-            Text(stringResource(R.string.result_try_again))
+        if (message !in FINAL_ERRORS) {
+            Button(onClick = onRetry, modifier = Modifier.padding(top = SPACING)) {
+                Text(stringResource(R.string.result_try_again))
+            }
         }
     }
 }
@@ -240,5 +253,8 @@ private fun share(context: Context, text: String, title: String) {
         type = "text/plain"
         putExtra(Intent.EXTRA_TEXT, text)
     }
-    context.startActivity(Intent.createChooser(sendIntent, title))
+    // Farol also receives shared text: without this it would offer to analyze its own report.
+    val chooser = Intent.createChooser(sendIntent, title)
+        .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ComponentName(context, MainActivity::class.java)))
+    context.startActivity(chooser)
 }

@@ -134,7 +134,8 @@ interface DailyCheckJob {
 }
 
 class DailyCheckScheduler(context: Context) : DailyCheckJob {
-    private val workManager by lazy { WorkManager.getInstance(context.applicationContext) }
+    private val appContext = context.applicationContext
+    private val workManager by lazy { WorkManager.getInstance(appContext) }
 
     override fun enable() {
         val request = PeriodicWorkRequestBuilder<FavoritesWorker>(1, TimeUnit.DAYS)
@@ -151,5 +152,7 @@ class DailyCheckScheduler(context: Context) : DailyCheckJob {
 
     override fun disable() {
         workManager.cancelUniqueWork(WORK_NAME)
+        // Alerts name favorite sites: they must not stay after signing out or deleting the account.
+        NotificationManagerCompat.from(appContext).cancelAll()
     }
 }
