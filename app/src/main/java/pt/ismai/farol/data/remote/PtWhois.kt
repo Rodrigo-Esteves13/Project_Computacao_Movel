@@ -7,7 +7,8 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 
 /** The two dates Farol needs from the .PT registry. Nothing else of the answer is kept. */
 data class PtRegistration(val created: LocalDate, val expires: LocalDate?)
@@ -49,11 +50,20 @@ class PtWhoisClient(
     override suspend fun lookup(domain: String): PtRegistration? {
         // A line break in the name would start a second command: only host name characters pass.
         if (!HOST_NAME.matches(domain)) return null
-        return withContext(Dispatchers.IO) { parsePtWhois(ask(domain)) }
+        // A blocking socket read ignores cancellation: closing the socket is what ends it.
+        val socket = Socket()
+        return coroutineScope {
+            val answer = async(Dispatchers.IO) { ask(socket, domain) }
+            try {
+                parsePtWhois(answer.await())
+            } finally {
+                socket.close()
+            }
+        }
     }
 
     @Throws(IOException::class)
-    private fun ask(domain: String): String = Socket().use { socket ->
+    private fun ask(socket: Socket, domain: String): String {
         val millis = timeoutSeconds() * MILLIS
         socket.connect(InetSocketAddress(host, port), millis)
         socket.soTimeout = millis
@@ -70,7 +80,7 @@ class PtWhoisClient(
             if (read < 0) break
             size += read
         }
-        String(buffer, 0, size, Charsets.UTF_8)
+        return String(buffer, 0, size, Charsets.UTF_8)
     }
 
     private companion object {

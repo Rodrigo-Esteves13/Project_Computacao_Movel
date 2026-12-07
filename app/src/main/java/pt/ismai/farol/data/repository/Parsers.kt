@@ -131,7 +131,7 @@ fun vcardValue(vcard: JsonArray?, field: String): String? {
     for (p in properties) {
         if (!p.isJsonArray) continue
         val arr = p.asJsonArray
-        if (arr.size() <= POS_VALUE || arr[0].asString != field) continue
+        if (arr.size() <= POS_VALUE || arr[0].takeIf { it.isJsonPrimitive }?.asString != field) continue
         val v = arr[POS_VALUE]
         val text = if (v.isJsonArray) {
             v.asJsonArray.firstOrNull { it.isJsonPrimitive }?.asString

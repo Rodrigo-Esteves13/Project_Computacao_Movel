@@ -19,7 +19,8 @@ private const val DELETION_TIMEOUT_MS = 30_000L
  * A failure before erasing keeps its own error (wrong password, no internet). Once erasing has
  * started, any failure is DELETION_INCOMPLETE: part of the data may already be gone. The time
  * limit only stops the waiting: Firestore batches already sent stay queued and cannot be
- * cancelled, so they may still delete data later.
+ * cancelled, so they may still delete data later. The same goes for the last step: if the time
+ * runs out while the account is being deleted, it may still be deleted after the error is shown.
  */
 internal suspend fun eraseThenDelete(
     reauthenticate: suspend () -> Unit,

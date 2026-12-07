@@ -5,17 +5,20 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.retryWhen
 import pt.ismai.farol.data.repository.RemoteSettings
 import pt.ismai.farol.data.repository.SyncedSettings
 
 private const val TAG = "FirestoreSettings"
 internal const val SETTINGS = "settings"
 private const val PREFERENCES = "preferences"
+private const val RETRY_MS = 30_000L
 
 /**
  * The settings that follow the account (theme and timeout), in users/{uid}/settings/preferences.
@@ -39,7 +42,7 @@ internal class FirestoreRemoteSettings(
                 when {
                     error != null -> {
                         Log.w(TAG, "Listener failed", error)
-                        close()
+                        close(error)
                     }
                     snapshot == null -> Unit
                     else -> {
@@ -53,6 +56,10 @@ internal class FirestoreRemoteSettings(
                 }
             }
             awaitClose { registration.remove() }
+        }.retryWhen { _, _ ->
+            // A failed listener is dead: subscribe again after a while.
+            delay(RETRY_MS)
+            true
         }
     }
 

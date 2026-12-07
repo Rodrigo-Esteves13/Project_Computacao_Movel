@@ -14,6 +14,7 @@ import kotlinx.coroutines.channels.ProducerScope
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -129,9 +130,11 @@ internal class AnalysisRepositoryImpl(
         val completed = mutableListOf<Check>()
         val pending = order.toMutableList()
         val mutex = Mutex()
+        // A check that no task announced (Redirect) goes last.
+        fun position(check: Check) = order.indexOf(check.id).let { if (it < 0) order.size else it }
         fun partial(score: Int? = null, finished: Boolean = false, id: Long? = null) = AnalysisProgress(
             target = target.value, type = target.type,
-            completed = completed.sortedBy { order.indexOf(it.id) },
+            completed = completed.sortedBy(::position),
             pending = pending.toList(), score = score, finished = finished,
             fromCache = false, analysisId = id,
         )
@@ -148,7 +151,7 @@ internal class AnalysisRepositoryImpl(
                 }
             }.awaitAll()
         }
-        val ordered = completed.sortedBy { order.indexOf(it.id) }
+        val ordered = completed.sortedBy(::position)
         val score = ScoreCalculator.calculate(ordered)
         val result = AnalysisResult(target.value, target.type, ordered, score, now())
         val id = if (allUnavailable(ordered)) null else store.save(result, owner)
@@ -206,6 +209,13 @@ internal class AnalysisRepositoryImpl(
      * With a VirusTotal key, consecutive domains are 15 s apart to stay within its free quota.
      */
     override fun recheckFavorites(): Flow<String> = flow {
+        // The daily job and "Re-check all" take turns: together they would break the VirusTotal quota.
+        recheckMutex.withLock { recheckAll() }
+    }
+
+    private val recheckMutex = Mutex()
+
+    private suspend fun FlowCollector<String>.recheckAll() {
         val owner = store.owner()
         val saved = store.analyses.first()
         val oldestFirst = store.favorites.first().sortedBy { target ->
@@ -215,7 +225,7 @@ internal class AnalysisRepositoryImpl(
         for (target in oldestFirst) {
             val isDomain = TargetNormalizer.parse(target)?.type == TargetType.DOMAIN
             if (isDomain && domainBefore && checkers.hasVirusTotalKey) delay(VIRUSTOTAL_GAP_MS)
-            if (store.owner() != owner) return@flow
+            if (store.owner() != owner) return
             if (isDomain) domainBefore = true
             try {
                 analyzeFor(target, force = true) { owner }.collect { }
