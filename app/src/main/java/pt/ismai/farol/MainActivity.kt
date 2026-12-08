@@ -26,7 +26,7 @@ private const val KEY_FAVORITES = "open_favorites"
 const val EXTRA_OPEN_FAVORITES = "pt.ismai.farol.OPEN_FAVORITES"
 
 class MainActivity : ComponentActivity() {
-    /** A domain or IP received through the share sheet, waiting for the user to accept or cancel it. */
+    /** A domain or IP received from another app, waiting for the user to accept or cancel it. */
     private var sharedTarget by mutableStateOf<String?>(null)
 
     /** The favorites notification was tapped, waiting for the navigation to open the screen. */
@@ -86,8 +86,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun readShared(intent: Intent) {
-        if (intent.action != Intent.ACTION_SEND) return
-        val target = SharedText.extractTarget(intent.getStringExtra(Intent.EXTRA_TEXT))
+        val text = when (intent.action) {
+            Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
+            // Sent by the text selection menu, possibly as styled text.
+            Intent.ACTION_PROCESS_TEXT -> intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
+            else -> return
+        }
+        val target = SharedText.extractTarget(text)
         if (target == null) {
             Toast.makeText(this, R.string.share_no_target, Toast.LENGTH_LONG).show()
         } else {

@@ -1,6 +1,7 @@
 package pt.ismai.farol.ui
 
 import android.content.Intent
+import android.text.SpannableString
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
@@ -57,6 +58,17 @@ class MainActivityIntentTest {
             scenario.recreate()
             waitFor("Home")
             compose.onNodeWithText("Analyze this address?").assertDoesNotExist()
+        }
+    }
+
+    @Test fun textSelectedInAnotherApp_asksBeforeAnalyzing() {
+        launch {
+            action = Intent.ACTION_PROCESS_TEXT
+            type = "text/plain"
+            putExtra(Intent.EXTRA_PROCESS_TEXT, SpannableString("selected.example"))
+        }.use {
+            waitFor("Analyze this address?")
+            compose.onNodeWithText("selected.example", substring = true).assertIsDisplayed()
         }
     }
 
