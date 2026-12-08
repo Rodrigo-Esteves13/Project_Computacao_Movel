@@ -41,6 +41,7 @@ import pt.ismai.farol.domain.model.FarolException
 import retrofit2.Response
 import pt.ismai.farol.domain.Texts
 
+private const val HTTP_UNAUTHORIZED = 401
 private const val HTTP_NOT_FOUND = 404
 private const val HTTP_TOO_MANY_REQUESTS = 429
 private const val DNS_NXDOMAIN = 3
@@ -72,8 +73,8 @@ internal class Checkers(
     private val rdap: RdapApi,
     private val http: HttpChecker,
     private val virusTotal: VirusTotalApi,
-    /** Empty when the build has no key: the reputation check then reports itself unavailable. */
-    private val virusTotalKey: String,
+    /** The user's own key; empty when there is none: the reputation check is then unavailable. */
+    private val virusTotalKey: suspend () -> String,
     private val texts: DataTexts,
     private val ptWhois: PtWhois,
     /** The texts of the check results; [texts] holds the "unavailable" reasons of this file. */
@@ -92,8 +93,8 @@ internal class Checkers(
     private val redirectEvaluator = RedirectEvaluator(domainTexts)
     private val reputationEvaluator = ReputationEvaluator(domainTexts)
 
-    /** true when the build has a VirusTotal key, whose free quota allows 4 requests per minute. */
-    val hasVirusTotalKey: Boolean get() = virusTotalKey.isNotBlank()
+    /** true when there is a VirusTotal key, whose free quota allows 4 requests per minute. */
+    suspend fun hasVirusTotalKey(): Boolean = virusTotalKey().isNotBlank()
 
     /** First IPv4 (null if none) and whether the answer was DNSSEC-validated (null if it could not tell). */
     class Resolution(val ipv4: String?, val dnssec: Boolean?, val answered: Boolean)
@@ -336,13 +337,17 @@ internal class Checkers(
     }
 
     /**
-     * What the VirusTotal engines say about the domain. No key, an unknown domain (404) or an
-     * exhausted quota (429, with its own reason) make only this check UNAVAILABLE.
+     * What the VirusTotal engines say about the domain. No key, a rejected key (401), an unknown
+     * domain (404) or an exhausted quota (429) make only this check UNAVAILABLE, each with its reason.
      */
     suspend fun reputation(domain: String): Check {
-        if (virusTotalKey.isBlank()) return Checks.unavailable(domainTexts, CheckId.REPUTATION, texts.noReputationKey)
+        val key = virusTotalKey()
+        if (key.isBlank()) return Checks.unavailable(domainTexts, CheckId.REPUTATION, texts.noReputationKey)
         return try {
-            val response = virusTotal.domain(virusTotalKey, domain)
+            val response = virusTotal.domain(key, domain)
+            if (response.code() == HTTP_UNAUTHORIZED) {
+                return Checks.unavailable(domainTexts, CheckId.REPUTATION, texts.virusTotalKeyRejected)
+            }
             if (response.code() == HTTP_NOT_FOUND) {
                 return Checks.unavailable(domainTexts, CheckId.REPUTATION, texts.unknownToVirusTotal)
             }

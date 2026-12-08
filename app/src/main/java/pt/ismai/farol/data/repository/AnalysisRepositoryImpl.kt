@@ -224,7 +224,7 @@ internal class AnalysisRepositoryImpl(
         var domainBefore = false
         for (target in oldestFirst) {
             val isDomain = TargetNormalizer.parse(target)?.type == TargetType.DOMAIN
-            if (isDomain && domainBefore && checkers.hasVirusTotalKey) delay(VIRUSTOTAL_GAP_MS)
+            if (isDomain && domainBefore && checkers.hasVirusTotalKey()) delay(VIRUSTOTAL_GAP_MS)
             if (store.owner() != owner) return
             if (isDomain) domainBefore = true
             try {

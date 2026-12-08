@@ -16,6 +16,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import pt.ismai.farol.AppContainer
+import pt.ismai.farol.domain.ApiKeyRepository
 import pt.ismai.farol.domain.AuthError
 import pt.ismai.farol.domain.AuthException
 import pt.ismai.farol.domain.AuthRepository
@@ -32,6 +33,8 @@ sealed interface SettingsUiState {
         val timeoutSeconds: Int,
         val session: AuthSession,
         val dailyCheck: Boolean,
+        /** Only whether there is a key: its value never reaches the screen. */
+        val hasVirusTotalKey: Boolean = false,
     ) : SettingsUiState
 }
 
@@ -57,10 +60,12 @@ class SettingsViewModel(
     private val settings: SettingsRepository,
     private val auth: AuthRepository,
     private val dailyCheck: DailyCheckJob,
+    private val apiKeys: ApiKeyRepository,
 ) : ViewModel() {
     val state: StateFlow<SettingsUiState> =
-        combine(settings.theme, settings.timeoutSeconds, auth.session, settings.dailyCheck) { theme, timeout, session, daily ->
-            SettingsUiState.Ready(theme, timeout, session, daily) as SettingsUiState
+        combine(settings.theme, settings.timeoutSeconds, auth.session, settings.dailyCheck, apiKeys.virusTotalKey) {
+                theme, timeout, session, daily, key ->
+            SettingsUiState.Ready(theme, timeout, session, daily, !key.isNullOrEmpty()) as SettingsUiState
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_TIMEOUT_MS), SettingsUiState.Loading)
 
     private val errorHandler = CoroutineExceptionHandler { _, error ->
@@ -124,6 +129,11 @@ class SettingsViewModel(
         }
     }
 
+    /** A blank key removes the saved one. */
+    fun saveVirusTotalKey(key: String) {
+        viewModelScope.launch(errorHandler) { apiKeys.setVirusTotalKey(key) }
+    }
+
     fun chooseTimeout(seconds: Int) {
         viewModelScope.launch(errorHandler) { settings.setTimeout(seconds) }
     }
@@ -132,7 +142,7 @@ class SettingsViewModel(
         private const val SUBSCRIPTION_TIMEOUT_MS = 5_000L
 
         fun factory(container: AppContainer) = viewModelFactory {
-            initializer { SettingsViewModel(container.settings, container.auth, container.dailyCheck) }
+            initializer { SettingsViewModel(container.settings, container.auth, container.dailyCheck, container.apiKeys) }
         }
     }
 }

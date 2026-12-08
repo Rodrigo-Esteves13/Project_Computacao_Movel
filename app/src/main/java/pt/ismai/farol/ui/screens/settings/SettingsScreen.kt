@@ -57,6 +57,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import pt.ismai.farol.AppContainer
 import pt.ismai.farol.R
 import pt.ismai.farol.domain.AuthSession
+import pt.ismai.farol.domain.cleanApiKey
 import pt.ismai.farol.domain.model.ThemePref
 import pt.ismai.farol.ui.screens.auth.messageRes
 import pt.ismai.farol.ui.screens.common.BackTopBar
@@ -92,6 +93,9 @@ fun SettingsScreen(container: AppContainer, onBack: () -> Unit) {
                 TimeoutSection(ready.timeoutSeconds, vm::chooseTimeout)
                 // Favorites only live in an account, so the background check needs one.
                 if (ready.session is AuthSession.SignedIn) DailyCheckSection(ready.dailyCheck, vm::chooseDailyCheck)
+                if (ready.session is AuthSession.SignedIn) {
+                    VirusTotalSection(ready.hasVirusTotalKey, vm::saveVirusTotalKey)
+                }
                 (ready.session as? AuthSession.SignedIn)?.let {
                     AccountSection(it.user.email.orEmpty(), vm)
                 }
@@ -115,6 +119,39 @@ private fun TimeoutSection(current: Int, onChoose: (Int) -> Unit) {
     TIMEOUT_OPTIONS_SECONDS.forEach { seconds ->
         RadioOption(stringResource(R.string.settings_timeout_value, seconds), seconds == current) {
             onChoose(seconds)
+        }
+    }
+}
+
+/** The user's own VirusTotal key. The saved value is never shown again. */
+@Composable
+internal fun VirusTotalSection(hasKey: Boolean, onSave: (String) -> Unit) {
+    // remember, not rememberSaveable: a secret is never written to the saved state.
+    var key by remember { mutableStateOf("") }
+    SectionTitle(R.string.settings_vt_title)
+    Text(
+        stringResource(if (hasKey) R.string.settings_vt_saved else R.string.settings_vt_text),
+        style = MaterialTheme.typography.bodyMedium,
+    )
+    OutlinedTextField(
+        value = key,
+        onValueChange = { key = it },
+        label = { Text(stringResource(R.string.settings_vt_field)) },
+        singleLine = true,
+        visualTransformation = PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Button(
+        onClick = { onSave(key); key = "" },
+        enabled = cleanApiKey(key).isNotEmpty(),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(stringResource(R.string.settings_vt_save))
+    }
+    if (hasKey) {
+        OutlinedButton(onClick = { onSave("") }, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.settings_vt_remove))
         }
     }
 }

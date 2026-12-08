@@ -73,6 +73,7 @@ class AnalysisRepositoryTest {
         override val unknownToVirusTotal = "unknown to vt"
         override val noExposureData = "no exposure data"
         override val virusTotalQuota = "vt quota"
+        override val virusTotalKeyRejected = "vt key rejected"
         override val rateLimited = "rate limited"
     }
 
@@ -179,7 +180,7 @@ class AnalysisRepositoryTest {
         }.build()
         val checkers = Checkers(
             fakes.dns, fakes.internetDbApi, fakes.ipify, fakes.rdap, HttpChecker(okHttp),
-            fakes.virusTotalApi, virusTotalKey, Texts, fakes.ptWhois, TestTexts, fakes.cveDb,
+            fakes.virusTotalApi, { virusTotalKey }, Texts, fakes.ptWhois, TestTexts, fakes.cveDb,
         ) { java.time.Instant.parse("2026-01-11T12:00:00Z") }
         val repo = AnalysisRepositoryImpl(checkers, network, Texts, store, TestTexts) { clock[0] }
         return Setup(repo, store, fakes, network, clock)
@@ -398,6 +399,14 @@ class AnalysisRepositoryTest {
         val last = s.repo.analyze("example.com").last()
         assertEquals(CheckState.FAIL, last.completed.first { it.id == CheckId.REPUTATION }.state)
         assertTrue(last.score!! <= 40)
+    }
+
+    @Test fun aRejectedKey_hasItsOwnReason() = runTest {
+        val s = setup(virusTotalKey = "k")
+        s.fakes.virusTotal = { Response.error(401, "".toResponseBody()) }
+        val reputation = s.repo.analyze("example.com").last().completed.first { it.id == CheckId.REPUTATION }
+        assertEquals(CheckState.UNAVAILABLE, reputation.state)
+        assertEquals("vt key rejected", reputation.detail)
     }
 
     @Test fun virusTotalUnknownDomainOrQuota_onlyMakesThatCheckUnavailable() = runTest {

@@ -7,15 +7,23 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import pt.ismai.farol.data.auth.FirebaseAuthRepository
 import pt.ismai.farol.data.auth.UnavailableAuthRepository
 import pt.ismai.farol.data.firestore.FirestoreAnalysisStore
+import pt.ismai.farol.data.firestore.FirestoreApiKeyStore
 import pt.ismai.farol.data.firestore.FirestoreRemoteSettings
 import pt.ismai.farol.data.remote.ConfigurableTimeout
 import pt.ismai.farol.data.remote.DnsApi
@@ -35,6 +43,7 @@ import pt.ismai.farol.data.repository.InMemoryAnalysisStore
 import pt.ismai.farol.data.repository.SettingsRepositoryImpl
 import pt.ismai.farol.data.repository.farolDataStore
 import pt.ismai.farol.domain.AnalysisRepository
+import pt.ismai.farol.domain.ApiKeyRepository
 import pt.ismai.farol.domain.AuthRepository
 import pt.ismai.farol.domain.AuthSession
 import pt.ismai.farol.domain.SettingsRepository
@@ -44,6 +53,12 @@ import pt.ismai.farol.work.DailyCheckScheduler
 import pt.ismai.farol.util.AndroidTexts
 
 private const val TAG = "Farol"
+private const val KEY_WAIT_MS = 3_000L
+
+private object NoApiKeys : ApiKeyRepository {
+    override val virusTotalKey: Flow<String?> = flowOf("")
+    override suspend fun setVirusTotalKey(key: String) = Unit
+}
 
 /** Manual injection. The property names are the contract with the UI. */
 class AppContainer(context: Context) {
@@ -99,6 +114,21 @@ class AppContainer(context: Context) {
         }
     }
 
+    /** The signed-in user's own VirusTotal key; without Firebase there is no account to keep one. */
+    val apiKeys: ApiKeyRepository by lazy {
+        if (firebaseConfigured) {
+            FirestoreApiKeyStore(FirebaseFirestore.getInstance(), signedInUid) { firestoreStore.erasing }
+        } else {
+            NoApiKeys
+        }
+    }
+
+    private val loadedKey by lazy { apiKeys.virusTotalKey.stateIn(scope, SharingStarted.Eagerly, null) }
+
+    /** Waits a little for the key, so the first analysis after start-up does not run without it. */
+    private suspend fun currentVirusTotalKey(): String =
+        withTimeoutOrNull(KEY_WAIT_MS) { loadedKey.filterNotNull().first() }.orEmpty()
+
     private val okHttp by lazy {
         // Follows the saved timeout; a request made in the first instants uses the default.
         scope.launch { settings.timeoutSeconds.collect { timeout.seconds = it } }
@@ -116,7 +146,7 @@ class AppContainer(context: Context) {
                 rdap = createApi<RdapApi>(okHttp, RdapApi.BASE_URL),
                 http = HttpChecker(okHttp),
                 virusTotal = createApi<VirusTotalApi>(okHttp, VirusTotalApi.BASE_URL),
-                virusTotalKey = BuildConfig.VIRUSTOTAL_API_KEY,
+                virusTotalKey = ::currentVirusTotalKey,
                 texts = texts,
                 ptWhois = PtWhoisClient(timeoutSeconds = { timeout.seconds }),
                 domainTexts = domainTexts,

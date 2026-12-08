@@ -36,7 +36,7 @@ Debug APK: `./gradlew :app:assembleDebug` (output in `app/build/outputs/apk/debu
 
 ## Privacy and ethics
 - Non-intrusive only (Portuguese Law no. 109/2009, art. 6): the app reads public data and sends ordinary requests to the site's home page. It does not scan ports or try to get in.
-- Searched targets are sent to third parties: Google (DNS), Shodan (InternetDB), RDAP registries, DNS.PT (.pt domains only, over WHOIS, which is not encrypted), VirusTotal (only when the build has a key), the analyzed site itself, Shodan CVEDB (a CVE you open) and your device's DNS resolver. ipify sees your public IP in "My network". With an account, history and favorites are kept in Firebase. The app has no server of its own.
+- Searched targets are sent to third parties: Google (DNS), Shodan (InternetDB), RDAP registries, DNS.PT (.pt domains only, over WHOIS, which is not encrypted), VirusTotal (only if you save your own key), the analyzed site itself, Shodan CVEDB (a CVE you open) and your device's DNS resolver. ipify sees your public IP in "My network". With an account, history and favorites are kept in Firebase. The app has no server of its own.
 - Accounts (email and password) are handled by Firebase Authentication; the account can be deleted in Settings.
 - History and favorites are stored per account in Cloud Firestore (EU region), readable only by their owner (`firestore.rules`), and are removed when the account is deleted.
 - A high score does not guarantee that a site is legitimate.
@@ -60,10 +60,4 @@ keyPassword=...
 Create the keystore with `keytool -genkeypair -v -keystore farol-release.jks -alias farol -keyalg RSA -keysize 2048 -validity 10000`. Without `keystore.properties` the release APK is built unsigned, which cannot be installed. If you use the Firebase login, add the release key's SHA-1 (`keytool -list -v -keystore farol-release.jks`) to the Android API key restriction in Google Cloud, or sign-in fails.
 
 ## VirusTotal (optional)
-The reputation check asks VirusTotal whether its security engines flag a domain. It needs a free personal API key: create an account at virustotal.com, copy the key from your profile and add this line to `local.properties` (the file is ignored by git):
-
-```
-VIRUSTOTAL_API_KEY=your_key_here
-```
-
-Without the key the app works the same, and the reputation check shows as "Unavailable" and does not count toward the score. The free key is limited to 4 requests per minute and 500 per day. A key inside an APK can be extracted by anyone who gets the APK, so do not publish an APK built with your key; a public release would need a small backend that holds the key.
+The reputation check asks VirusTotal whether its security engines flag a domain. No key ships with the app: each user can add their own. Create a free account at virustotal.com, copy the API key from your profile and save it in Farol under Settings > VirusTotal key (you need to be signed in). The key is stored with your account in Firestore, readable only by you and by whoever manages the Firebase project. Without a key the reputation check is unavailable.

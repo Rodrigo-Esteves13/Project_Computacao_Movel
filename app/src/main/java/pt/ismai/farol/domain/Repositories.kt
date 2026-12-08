@@ -43,6 +43,21 @@ interface AnalysisRepository {
     suspend fun cveDetails(id: String): CveDetails?
 }
 
+/** The user's own VirusTotal API key, kept with the account. */
+interface ApiKeyRepository {
+    /** Empty when there is no key; null while the account's key has not been read yet. */
+    val virusTotalKey: Flow<String?>
+
+    /** A blank key removes the saved one. */
+    suspend fun setVirusTotalKey(key: String)
+}
+
+private const val API_KEY_MAX_LENGTH = 128
+
+/** Keeps ASCII letters and digits only: the key goes into an HTTP header. */
+fun cleanApiKey(raw: String): String =
+    raw.filter { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' }.take(API_KEY_MAX_LENGTH)
+
 interface SettingsRepository {
     val theme: Flow<ThemePref>
     val timeoutSeconds: Flow<Int>

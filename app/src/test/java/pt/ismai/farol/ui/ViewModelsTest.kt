@@ -33,6 +33,8 @@ import pt.ismai.farol.domain.AuthException
 import pt.ismai.farol.domain.AuthRepository
 import pt.ismai.farol.domain.AuthSession
 import pt.ismai.farol.domain.SettingsRepository
+import pt.ismai.farol.domain.ApiKeyRepository
+import pt.ismai.farol.domain.cleanApiKey
 import pt.ismai.farol.domain.model.AnalysisProgress
 import pt.ismai.farol.domain.model.AnalysisResult
 import pt.ismai.farol.domain.model.AnalysisSummary
@@ -102,6 +104,14 @@ class ViewModelsTest {
         override suspend fun setTimeout(seconds: Int) = Unit
         override suspend fun setDailyCheck(enabled: Boolean) {
             daily.value = enabled
+        }
+    }
+
+    private class FakeApiKeys : ApiKeyRepository {
+        val saved = MutableStateFlow<String?>("")
+        override val virusTotalKey: Flow<String?> = saved
+        override suspend fun setVirusTotalKey(key: String) {
+            saved.value = cleanApiKey(key)
         }
     }
 
@@ -252,13 +262,27 @@ class ViewModelsTest {
         assertFalse(vm.ui.value.busy)
     }
 
+    @Test fun settings_savesAndRemovesTheVirusTotalKey() = runTest {
+        val keys = FakeApiKeys()
+        val vm = SettingsViewModel(FakeSettings(), FakeAuth(), FakeJob(), keys)
+        vm.saveVirusTotalKey(" abc-123\n")
+        assertEquals("abc123", keys.saved.value)
+        vm.saveVirusTotalKey("")
+        assertEquals("", keys.saved.value)
+    }
+
+    @Test fun anApiKey_keepsOnlyAsciiLettersAndDigits_upTo128() {
+        assertEquals("aB9", cleanApiKey("a B\r\n9é:"))
+        assertEquals(128, cleanApiKey("a".repeat(200)).length)
+    }
+
     // A4 and M10: deleting needs the password; leaving the account turns the daily check off.
 
     @Test fun settings_signOutTurnsTheDailyCheckOff() = runTest {
         val settings = FakeSettings()
         val job = FakeJob()
         val auth = FakeAuth()
-        SettingsViewModel(settings, auth, job).signOut()
+        SettingsViewModel(settings, auth, job, FakeApiKeys()).signOut()
         assertTrue(auth.signedOut)
         assertFalse(job.enabled)
         assertFalse(settings.daily.value)
@@ -268,7 +292,7 @@ class ViewModelsTest {
         val settings = FakeSettings()
         val job = FakeJob()
         val auth = FakeAuth()
-        val vm = SettingsViewModel(settings, auth, job)
+        val vm = SettingsViewModel(settings, auth, job, FakeApiKeys())
         vm.deleteAccount("secret123")
         assertEquals("secret123", auth.passwordUsed)
         assertNull(vm.accountError.value)
@@ -279,7 +303,7 @@ class ViewModelsTest {
     @Test fun settings_aWrongPasswordIsShown_andKeepsTheDailyCheck() = runTest {
         val settings = FakeSettings()
         val job = FakeJob()
-        val vm = SettingsViewModel(settings, FakeAuth(Result.failure(AuthException(AuthError.WRONG_PASSWORD))), job)
+        val vm = SettingsViewModel(settings, FakeAuth(Result.failure(AuthException(AuthError.WRONG_PASSWORD))), job, FakeApiKeys())
         vm.deleteAccount("wrong")
         assertEquals(AuthError.WRONG_PASSWORD, vm.accountError.value)
         assertTrue(job.enabled)
@@ -292,7 +316,7 @@ class ViewModelsTest {
         val job = FakeJob()
         val auth = FakeAuth().apply { gate = CompletableDeferred() }
         val store = ViewModelStore()
-        val vm = SettingsViewModel(settings, auth, job)
+        val vm = SettingsViewModel(settings, auth, job, FakeApiKeys())
         store.put("settings", vm)
         vm.deleteAccount("secret123")
         store.clear()

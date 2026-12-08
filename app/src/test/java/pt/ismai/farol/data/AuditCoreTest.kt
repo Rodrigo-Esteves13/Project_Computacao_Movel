@@ -69,6 +69,7 @@ class AuditCoreTest {
         override val noReputationKey = "no key"
         override val unknownToVirusTotal = "unknown to vt"
         override val virusTotalQuota = "vt quota"
+        override val virusTotalKeyRejected = "vt key rejected"
         override val rateLimited = "rate limited"
         override val noExposureData = "no exposure data"
     }
@@ -148,7 +149,7 @@ class AuditCoreTest {
         val store = InMemoryAnalysisStore()
         val repo = AnalysisRepositoryImpl(
             Checkers(
-                dns, internetDbApi, ipify, rdap, HttpChecker(okHttp), virusTotal, "", Texts,
+                dns, internetDbApi, ipify, rdap, HttpChecker(okHttp), virusTotal, { "" }, Texts,
                 PtWhois { ptRegistration }, TestTexts,
                 object : pt.ismai.farol.data.remote.CveDbApi {
                     override suspend fun cve(id: String) = error("not used")

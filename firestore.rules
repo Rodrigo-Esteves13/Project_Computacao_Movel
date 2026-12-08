@@ -51,9 +51,15 @@ service cloud.firestore {
           && request.resource.data.addedAt is int;
       }
 
-      // Settings: one document; a save may carry only one of the two fields (merge).
+      // Settings: the preferences and, optionally, the user's own VirusTotal key.
       match /settings/{settingsId} {
         allow read, delete: if isOwner();
+        allow create, update: if isOwner()
+          && settingsId == 'virustotal'
+          && request.resource.data.keys().hasOnly(['key'])
+          && request.resource.data.key is string
+          && request.resource.data.key.matches('^[A-Za-z0-9]{1,128}$');
+        // A save of the preferences may carry only one of the two fields (merge).
         allow create, update: if isOwner()
           && settingsId == 'preferences'
           && request.resource.data.keys().hasOnly(['theme', 'timeoutSeconds'])

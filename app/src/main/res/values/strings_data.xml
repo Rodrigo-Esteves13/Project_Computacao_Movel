@@ -10,7 +10,8 @@
     <string name="data_reason_no_dns">The DNS records could not be queried.</string>
     <string name="data_mx_with">Mail servers (MX): %1$s.</string>
     <string name="data_mx_none">No MX records: this domain does not seem to receive email.</string>
-    <string name="data_reason_no_reputation_key">This build has no VirusTotal key, so the reputation was not checked.</string>
+    <string name="data_reason_no_reputation_key">No VirusTotal key, so the reputation was not checked. You can add your own in Settings.</string>
+    <string name="data_reason_virustotal_key_rejected">VirusTotal rejected your key, so the reputation was not checked. Check it in Settings.</string>
     <string name="data_reason_unknown_to_virustotal">VirusTotal has no record of this domain yet.</string>
     <string name="data_reason_no_exposure_data">The public database has no record of this address, so nothing can be said about its open ports.</string>
     <string name="data_reason_virustotal_quota">The VirusTotal quota was reached (per minute or daily), so the reputation was not checked. Try again later.</string>
