@@ -11,11 +11,13 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import pt.ismai.farol.R
@@ -37,12 +39,18 @@ class ResultViewModel(
     private val target: String,
     private val initialAnalysisId: Long,
     private val savedState: SavedStateHandle,
+    offlineChanges: Flow<Boolean> = flowOf(false),
 ) : ViewModel() {
     private val _state = MutableStateFlow<ResultUiState>(ResultUiState.Loading)
     val state: StateFlow<ResultUiState> = _state.asStateFlow()
 
     /** A favorite state that cannot be read shows as "not a favorite" instead of crashing the screen. */
     val isFavorite: StateFlow<Boolean> = repository.isFavorite(target)
+        .catch { emit(false) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(SHARING_TIMEOUT_MS), false)
+
+    /** true while the device has no internet: saved data is then labelled and cannot be refreshed. */
+    val offline: StateFlow<Boolean> = offlineChanges
         .catch { emit(false) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(SHARING_TIMEOUT_MS), false)
 
@@ -119,8 +127,14 @@ class ResultViewModel(
         private const val SHARING_TIMEOUT_MS = 5_000L
         private const val KEY_REANALYZED = "reanalyzed"
 
-        fun factory(repository: AnalysisRepository, target: String, analysisId: Long): ViewModelProvider.Factory =
-            viewModelFactory { initializer { ResultViewModel(repository, target, analysisId, createSavedStateHandle()) } }
+        fun factory(
+            repository: AnalysisRepository,
+            target: String,
+            analysisId: Long,
+            offlineChanges: Flow<Boolean>,
+        ): ViewModelProvider.Factory = viewModelFactory {
+            initializer { ResultViewModel(repository, target, analysisId, createSavedStateHandle(), offlineChanges) }
+        }
     }
 }
 

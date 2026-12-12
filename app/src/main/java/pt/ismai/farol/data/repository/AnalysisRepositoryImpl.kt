@@ -199,7 +199,12 @@ internal class AnalysisRepositoryImpl(
         return store.favorites.map { k in it }
     }
 
-    override suspend fun setFavorite(target: String, favorite: Boolean) = store.setFavorite(key(target), favorite)
+    /** A private or reserved address could never be re-checked, so it is not accepted. Removing one still works. */
+    override suspend fun setFavorite(target: String, favorite: Boolean) {
+        val k = key(target)
+        if (favorite && AddressGuard.isBlockedLiteral(k)) throw FarolException(ErrorType.PRIVATE_ADDRESS)
+        store.setFavorite(k, favorite)
+    }
 
     private fun key(target: String): String = TargetNormalizer.parse(target)?.value ?: target.trim().lowercase()
 

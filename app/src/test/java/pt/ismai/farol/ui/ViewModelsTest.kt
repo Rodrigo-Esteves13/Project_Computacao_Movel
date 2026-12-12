@@ -194,6 +194,17 @@ class ViewModelsTest {
         assertFalse(vm.isFavorite.value)
     }
 
+    @Test fun result_followsTheConnection() = runTest {
+        val connection = MutableStateFlow(false)
+        val vm = ResultViewModel(FakeRepository(), "a.example", -1L, SavedStateHandle(), connection)
+        backgroundScope.launch { vm.offline.collect { } }
+        runCurrent()
+        assertFalse(vm.offline.value)
+        connection.value = true
+        runCurrent()
+        assertTrue(vm.offline.value)
+    }
+
     // M6: the result screen sets a value, it does not flip one.
 
     @Test fun result_twoQuickTapsOnTheStarBothAdd() = runTest {

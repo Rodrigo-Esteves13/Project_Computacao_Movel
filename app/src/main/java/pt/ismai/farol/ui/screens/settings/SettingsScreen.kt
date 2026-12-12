@@ -39,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -61,6 +62,9 @@ import pt.ismai.farol.domain.cleanApiKey
 import pt.ismai.farol.domain.model.ThemePref
 import pt.ismai.farol.ui.screens.auth.messageRes
 import pt.ismai.farol.ui.screens.common.BackTopBar
+
+/** VirusTotal shows the signed-in user their key here, after the sign-in page if needed. */
+private const val VT_KEY_PAGE = "https://www.virustotal.com/gui/my-apikey"
 
 private data class AboutSection(@StringRes val title: Int, @StringRes val text: Int)
 
@@ -128,11 +132,16 @@ private fun TimeoutSection(current: Int, onChoose: (Int) -> Unit) {
 internal fun VirusTotalSection(hasKey: Boolean, onSave: (String) -> Unit) {
     // remember, not rememberSaveable: a secret is never written to the saved state.
     var key by remember { mutableStateOf("") }
+    val browser = LocalUriHandler.current
     SectionTitle(R.string.settings_vt_title)
     Text(
         stringResource(if (hasKey) R.string.settings_vt_saved else R.string.settings_vt_text),
         style = MaterialTheme.typography.bodyMedium,
     )
+    Text(stringResource(R.string.settings_vt_steps), style = MaterialTheme.typography.bodyMedium)
+    TextButton(onClick = { runCatching { browser.openUri(VT_KEY_PAGE) } }) {
+        Text(stringResource(R.string.settings_vt_open))
+    }
     OutlinedTextField(
         value = key,
         onValueChange = { key = it },

@@ -80,6 +80,9 @@ class AppContainer(context: Context) {
 
     val dailyCheck: DailyCheckJob by lazy { DailyCheckScheduler(appContext) }
 
+    /** true while the device has no internet. */
+    val offlineChanges: Flow<Boolean> by lazy { Connectivity(appContext).offlineChanges() }
+
     private val firebaseConfigured: Boolean get() = FirebaseApp.getApps(appContext).isNotEmpty()
 
     /** Accounts need app/google-services.json; without it the app runs with no sign-in gate. */

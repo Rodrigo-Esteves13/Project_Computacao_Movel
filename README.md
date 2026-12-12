@@ -16,7 +16,8 @@ Android app (Kotlin + Jetpack Compose) for non-intrusive reconnaissance of domai
 2. *File → Open* in Android Studio and wait for the Gradle sync
 3. ▶ Run (recommended AVD: Pixel, x86_64 image with Google APIs, API 36) or a phone over USB cable
 
-Unit tests (no emulator): `./gradlew :app:testDebugUnitTest`
+Unit tests (no emulator): `./gradlew :app:testDebugUnitTest`  
+Firestore rules tests (Node 20+ and Java 21+; local emulator, no Firebase project touched): `cd firestore-tests`, `npm install`, `npm test`
 Debug APK: `./gradlew :app:assembleDebug` (output in `app/build/outputs/apk/debug/`)
 
 ## Manual tests

@@ -453,6 +453,17 @@ class AnalysisRepositoryTest {
         assertTrue(s.repo.favorites().first().isEmpty())
     }
 
+    @Test fun setFavorite_refusesAPrivateAddress() = runTest {
+        val s = setup()
+        try {
+            s.repo.setFavorite("192.168.1.1", true)
+            fail("a private address cannot be a favorite")
+        } catch (e: FarolException) {
+            assertEquals(ErrorType.PRIVATE_ADDRESS, e.type)
+        }
+        assertTrue(s.repo.favorites().first().isEmpty())
+    }
+
     @Test fun recheckFavorites_startsWithTheOldestAnalysis() = runTest {
         val s = setup()
         listOf("8.8.8.8", "1.1.1.1", "9.9.9.9").forEach { s.repo.setFavorite(it, true) }

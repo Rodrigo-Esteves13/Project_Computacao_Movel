@@ -1,0 +1,129 @@
+// Tests for ../firestore.rules, run against the local Firestore emulator.
+// The "demo-" project id means no real Firebase project can be reached.
+import { readFileSync } from 'node:fs';
+import { after, before, beforeEach, test } from 'node:test';
+import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
+import { deleteDoc, doc, getDoc, setDoc, setLogLevel } from 'firebase/firestore';
+
+let env;
+let owner;
+let stranger;
+let anonymous;
+
+before(async () => {
+  setLogLevel('silent'); // every refused write would otherwise be logged
+  env = await initializeTestEnvironment({
+    projectId: 'demo-farol',
+    firestore: { rules: readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8') },
+  });
+  owner = env.authenticatedContext('alice').firestore();
+  stranger = env.authenticatedContext('bob').firestore();
+  anonymous = env.unauthenticatedContext().firestore();
+});
+
+beforeEach(() => env.clearFirestore());
+
+after(() => env.cleanup());
+
+const analysis = { target: 'example.com', type: 'DOMAIN', score: 70, date: 1700000000000, resultJson: '{}' };
+const favorite = { target: 'example.com', addedAt: 1700000000000 };
+
+const save = (db, path, data) => setDoc(doc(db, path), data);
+
+/** Writes a document as an administrator would, without the rules. */
+const seed = (path, data) => env.withSecurityRulesDisabled((ctx) => save(ctx.firestore(), path, data));
+
+test('the owner can save, read and delete each kind of document', async () => {
+  const documents = {
+    'users/alice/analyses/1': analysis,
+    'users/alice/favorites/example.com': favorite,
+    'users/alice/settings/virustotal': { key: 'abc123' },
+    'users/alice/settings/preferences': { theme: 'DARK', timeoutSeconds: 15 },
+  };
+  for (const [path, data] of Object.entries(documents)) {
+    await assertSucceeds(save(owner, path, data));
+    await assertSucceeds(getDoc(doc(owner, path)));
+    await assertSucceeds(deleteDoc(doc(owner, path)));
+  }
+});
+
+test('another user and a signed-out visitor cannot read, write or delete', async () => {
+  const documents = {
+    'users/alice/analyses/1': analysis,
+    'users/alice/favorites/example.com': favorite,
+    'users/alice/settings/virustotal': { key: 'abc123' },
+    'users/alice/settings/preferences': { theme: 'DARK' },
+  };
+  for (const [path, data] of Object.entries(documents)) {
+    await seed(path, data);
+    for (const db of [stranger, anonymous]) {
+      await assertFails(getDoc(doc(db, path)));
+      await assertFails(save(db, path, data));
+      await assertFails(deleteDoc(doc(db, path)));
+    }
+  }
+});
+
+test('an analysis without a score is accepted', async () => {
+  await assertSucceeds(save(owner, 'users/alice/analyses/1', { ...analysis, score: null }));
+});
+
+test('an analysis with the wrong shape is refused', async () => {
+  const { resultJson, ...withoutResult } = analysis;
+  const wrong = [
+    withoutResult,
+    { ...analysis, extra: true },
+    { ...analysis, target: '' },
+    { ...analysis, target: 'a'.repeat(254) },
+    { ...analysis, type: 'URL' },
+    { ...analysis, score: -1 },
+    { ...analysis, score: 101 },
+    { ...analysis, score: 50.5 },
+    { ...analysis, date: 0 },
+    { ...analysis, date: 'today' },
+    { ...analysis, resultJson: 'a'.repeat(100001) },
+  ];
+  for (const data of wrong) {
+    await assertFails(save(owner, 'users/alice/analyses/1', data));
+  }
+  await assertFails(save(owner, 'users/alice/analyses/not-a-number', analysis));
+});
+
+test('a favourite must be named after its target and have no other fields', async () => {
+  const path = 'users/alice/favorites/example.com';
+  await assertFails(save(owner, path, { ...favorite, target: 'other.com' }));
+  await assertFails(save(owner, path, { ...favorite, extra: true }));
+  await assertFails(save(owner, path, { ...favorite, addedAt: 'today' }));
+  await assertFails(save(owner, path, { target: 'example.com' }));
+});
+
+test('a VirusTotal key with the wrong shape is refused', async () => {
+  const path = 'users/alice/settings/virustotal';
+  await assertFails(save(owner, path, { key: '' }));
+  await assertFails(save(owner, path, { key: 'with space' }));
+  await assertFails(save(owner, path, { key: 'a'.repeat(129) }));
+  await assertFails(save(owner, path, { key: 'abc123', extra: true }));
+});
+
+test('preferences can be saved one at a time, within their limits', async () => {
+  const path = 'users/alice/settings/preferences';
+  await assertSucceeds(setDoc(doc(owner, path), { theme: 'LIGHT' }, { merge: true }));
+  await assertSucceeds(setDoc(doc(owner, path), { timeoutSeconds: 30 }, { merge: true }));
+  await assertFails(save(owner, path, { theme: 'BLUE' }));
+  await assertFails(save(owner, path, { timeoutSeconds: 0 }));
+  await assertFails(save(owner, path, { timeoutSeconds: 121 }));
+  await assertFails(save(owner, path, { extra: true }));
+});
+
+test('an old document with another shape can still be read and deleted', async () => {
+  await seed('users/alice/analyses/old', { something: 'else' });
+  await assertSucceeds(getDoc(doc(owner, 'users/alice/analyses/old')));
+  await assertSucceeds(deleteDoc(doc(owner, 'users/alice/analyses/old')));
+});
+
+test('everything not listed in the rules is denied', async () => {
+  await assertFails(save(owner, 'users/alice', { name: 'Alice' }));
+  await assertFails(save(owner, 'users/alice/other/1', analysis));
+  await assertFails(save(owner, 'users/alice/settings/other', { key: 'abc123' }));
+  await assertFails(save(owner, 'public/1', analysis));
+});

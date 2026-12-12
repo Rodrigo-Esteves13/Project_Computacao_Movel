@@ -22,6 +22,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import pt.ismai.farol.AppContainer
 import pt.ismai.farol.domain.AnalysisRepository
 import pt.ismai.farol.domain.AuthSession
@@ -99,7 +101,7 @@ fun AppNavigation(navController: NavHostController, container: AppContainer, sta
             AuthScreen(viewModel(factory = AuthViewModel.factory(container)))
         }
         home(navController, container)
-        result(navController, container.analysisRepository)
+        result(navController, container.analysisRepository, container.offlineChanges)
         detail(navController, container)
         secondary(navController, container)
     }
@@ -117,7 +119,11 @@ private fun NavGraphBuilder.home(nav: NavHostController, container: AppContainer
     }
 }
 
-internal fun NavGraphBuilder.result(nav: NavHostController, repository: AnalysisRepository) {
+internal fun NavGraphBuilder.result(
+    nav: NavHostController,
+    repository: AnalysisRepository,
+    offlineChanges: Flow<Boolean> = flowOf(false),
+) {
     composable(
         Routes.RESULT,
         arguments = listOf(
@@ -130,7 +136,7 @@ internal fun NavGraphBuilder.result(nav: NavHostController, repository: Analysis
     ) { entry ->
         val target = entry.arguments?.getString(Routes.ARG_TARGET).orEmpty()
         val vm: ResultViewModel = viewModel(
-            factory = ResultViewModel.factory(repository, target, entry.analysisId()),
+            factory = ResultViewModel.factory(repository, target, entry.analysisId(), offlineChanges),
         )
         ResultScreen(
             viewModel = vm,

@@ -12,6 +12,8 @@
     <string name="settings_vt_title">VirusTotal key</string>
     <string name="settings_vt_text">Optional. With your own free key from virustotal.com, Farol also checks the reputation of a domain. The key is saved in your account.</string>
     <string name="settings_vt_saved">A key is saved in your account. To change it, type the new one.</string>
+    <string name="settings_vt_steps">How to get a key:\n1. Create a free account on virustotal.com, or sign in.\n2. Open the menu on your profile and choose API key (the link below goes there).\n3. Copy the key, paste it below and tap Save key.</string>
+    <string name="settings_vt_open">Get your free key</string>
     <string name="settings_vt_field">API key</string>
     <string name="settings_vt_save">Save key</string>
     <string name="settings_vt_remove">Remove key</string>

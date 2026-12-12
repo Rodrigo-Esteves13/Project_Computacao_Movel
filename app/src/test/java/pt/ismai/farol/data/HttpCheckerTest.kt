@@ -10,7 +10,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
+import pt.ismai.farol.data.remote.BlockedAddressException
 import pt.ismai.farol.data.remote.HttpChecker
 
 /** Redirect handling, with an interceptor that plays the site: no network. */
@@ -57,6 +59,18 @@ class HttpCheckerTest {
             val site = checker { 302 to target }
             assertNotNull("$target should be reported", site.check("a.com").redirectedElsewhere)
             assertEquals(listOf("https://a.com/"), requested)
+        }
+    }
+
+    /** OkHttp asks no DNS about a literal address, so only the check in HttpChecker can refuse it. */
+    @Test fun aLiteralPrivateAddress_isRefusedBeforeAnyRequest() = runTest {
+        for (host in listOf("127.0.0.1", "192.168.1.1", "[::1]")) {
+            try {
+                checker { 200 to null }.check(host)
+                fail("$host should be refused")
+            } catch (e: BlockedAddressException) {
+                assertEquals(emptyList<String>(), requested)
+            }
         }
     }
 

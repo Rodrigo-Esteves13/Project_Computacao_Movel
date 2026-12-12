@@ -58,7 +58,6 @@ import pt.ismai.farol.ui.components.CheckCard
 import pt.ismai.farol.ui.components.ScoreGauge
 import pt.ismai.farol.ui.screens.common.BackTopBar
 import pt.ismai.farol.ui.screens.common.formatDate
-import pt.ismai.farol.util.Connectivity
 import pt.ismai.farol.util.AndroidTexts
 
 private val SPACING = 16.dp
@@ -80,9 +79,7 @@ fun ResultScreen(
     val favorite by viewModel.isFavorite.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val title = stringResource(R.string.result_share)
-    val connectivity = remember(context) { Connectivity(context) }
-    val offlineChanges = remember(connectivity) { connectivity.offlineChanges() }
-    val offline by offlineChanges.collectAsStateWithLifecycle(initialValue = !connectivity.hasInternet())
+    val offline by viewModel.offline.collectAsStateWithLifecycle()
     Scaffold(
         topBar = {
             BackTopBar(target, onBack) {

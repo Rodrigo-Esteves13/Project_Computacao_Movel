@@ -45,6 +45,11 @@ import pt.ismai.farol.ui.screens.auth.AuthViewModel
 import pt.ismai.farol.domain.model.NetworkResult
 import pt.ismai.farol.ui.screens.network.NetworkContent
 import pt.ismai.farol.ui.screens.settings.DeleteAccountDialog
+import pt.ismai.farol.ui.screens.settings.VirusTotalSection
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import pt.ismai.farol.ui.screens.network.NetworkUiState
 import pt.ismai.farol.ui.theme.FarolTheme
 import pt.ismai.farol.domain.model.ConnectionType
@@ -55,6 +60,24 @@ import pt.ismai.farol.domain.model.ConnectionType
 @Config(sdk = [35])
 class ScreensTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun virusTotalSection_linksToThePageWithTheKey() {
+        val opened = mutableListOf<String>()
+        val browser = object : UriHandler {
+            override fun openUri(uri: String) {
+                opened += uri
+            }
+        }
+        compose.setContent {
+            CompositionLocalProvider(LocalUriHandler provides browser) {
+                FarolTheme { Column { VirusTotalSection(hasKey = false, onSave = {}) } }
+            }
+        }
+        compose.onNodeWithText("How to get a key", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Get your free key").performClick()
+        assertEquals(listOf("https://www.virustotal.com/gui/my-apikey"), opened)
+    }
 
     private class FakeAuth : AuthRepository {
         override suspend fun resetPassword(email: String): Result<Unit> = Result.success(Unit)
