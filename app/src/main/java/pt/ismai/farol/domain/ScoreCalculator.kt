@@ -20,17 +20,20 @@ data class ScoreCoverage(val available: Int, val total: Int)
  * A critical certificate, exposure or reputation result also caps the score, so a site with an invalid
  * certificate cannot look trustworthy just because its other checks are perfect. A redirect to
  * another domain caps it too.
+ *
+ * The user's own [ScoreSettings] may replace the weights and the caps; null means the recommendation.
  */
 object ScoreCalculator {
-    fun calculate(checks: List<Check>): Int? = if (hasEnoughData(checks)) cappedScore(checks) else null
+    fun calculate(checks: List<Check>, settings: ScoreSettings? = null): Int? =
+        if (hasEnoughData(checks)) cappedScore(checks, settings) else null
 
     /**
      * The score of whatever answered, without asking for a minimum. Only for comparing two analyses
      * over the checks they share; never show it to the user.
      */
-    fun cappedScore(checks: List<Check>): Int? {
-        val raw = rawScore(checks) ?: return null
-        return minOf(raw, lowestCap(checks)?.limit ?: ScoreWeights.SCALE)
+    fun cappedScore(checks: List<Check>, settings: ScoreSettings? = null): Int? {
+        val raw = rawScore(checks, settings) ?: return null
+        return minOf(raw, lowestCap(checks, settings)?.limit ?: ScoreWeights.SCALE)
     }
 
     private fun hasEnoughData(checks: List<Check>): Boolean {
@@ -40,33 +43,42 @@ object ScoreCalculator {
     }
 
     /** The score before any cap; null if no check with a weight answered. */
-    private fun rawScore(checks: List<Check>): Int? {
+    private fun rawScore(checks: List<Check>, settings: ScoreSettings?): Int? {
         val counted = checks.filter { it.state != CheckState.UNAVAILABLE && it.weight > 0 }
-        val weights = counted.sumOf { it.weight }
+        // The recommended weights are the exact points of each check; custom ones rescale them.
+        val custom = settings?.takeUnless { it.hasRecommendedWeights }
+        val weights = counted.sumOf { custom?.weight(it.id) ?: it.weight }
         if (weights <= 0) return null
-        val points = counted.sumOf { it.points.coerceIn(0, it.weight) }
-        return (points.toDouble() / weights * ScoreWeights.SCALE).roundToInt()
+        val points = counted.sumOf {
+            val earned = it.points.coerceIn(0, it.weight)
+            val weight = custom?.weight(it.id) ?: it.weight
+            earned.toDouble() * weight / it.weight
+        }
+        return (points / weights * ScoreWeights.SCALE).roundToInt()
     }
 
     /**
      * The cap that actually lowered the score of [checks], or null. A check whose limit is
      * not below the score changes nothing, so there is nothing to explain to the user.
      */
-    fun cap(checks: List<Check>): ScoreCap? {
-        val raw = rawScore(checks) ?: return null
-        return lowestCap(checks)?.takeIf { raw > it.limit }
+    fun cap(checks: List<Check>, settings: ScoreSettings? = null): ScoreCap? {
+        val raw = rawScore(checks, settings) ?: return null
+        return lowestCap(checks, settings)?.takeIf { raw > it.limit }
     }
 
     /** The lowest limit among the results that can cap a score. */
-    private fun lowestCap(checks: List<Check>): ScoreCap? = CAPS
+    private fun lowestCap(checks: List<Check>, settings: ScoreSettings?): ScoreCap? = CAPS
         .filter { rule -> checks.any { it.id == rule.id && it.state == rule.state } }
+        .map { ScoreCap(it.id, settings?.cap(it.id) ?: it.limit) }
         .minByOrNull { it.limit }
-        ?.let { ScoreCap(it.id, it.limit) }
 
     /** Scored checks that answered, out of all scored checks (informative ones are not counted). */
-    fun coverage(checks: List<Check>): ScoreCoverage {
+    fun coverage(checks: List<Check>, settings: ScoreSettings? = null): ScoreCoverage {
         // An unavailable check has weight 0, so it is recognised as scored by its id.
-        val scored = checks.filter { it.weight > 0 || (it.state == CheckState.UNAVAILABLE && it.id in SCORED_IDS) }
+        // A check the user weighs at 0% is not part of the score, so it is not counted either.
+        val scored = checks.filter {
+            (it.weight > 0 || (it.state == CheckState.UNAVAILABLE && it.id in SCORED_IDS)) && settings?.weight(it.id) != 0
+        }
         return ScoreCoverage(scored.count { it.state != CheckState.UNAVAILABLE }, scored.size)
     }
 

@@ -13,6 +13,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import pt.ismai.farol.domain.ScoreSettings
+import pt.ismai.farol.domain.ScoreSettingsRepository
 import pt.ismai.farol.domain.SettingsRepository
 import pt.ismai.farol.domain.model.ThemePref
 
@@ -22,7 +24,7 @@ internal const val TIMEOUT_MAX_S = 120
 internal val Context.farolDataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
 /** The settings that follow the account. A null field means "not set". */
-data class SyncedSettings(val theme: ThemePref?, val timeoutSeconds: Int?)
+data class SyncedSettings(val theme: ThemePref?, val timeoutSeconds: Int?, val score: ScoreSettings? = null)
 
 /** The account's copy of [SyncedSettings] in the cloud. */
 internal interface RemoteSettings {
@@ -35,18 +37,20 @@ internal interface RemoteSettings {
 /**
  * Settings live in DataStore on the device, so they work offline, before sign-in and at start-up
  * (the theme is needed before the first screen). Theme and timeout are also kept in the account
- * when [remote] is given, so they follow the user to another device. The daily check stays on the
+ * (with the score parameters) when [remote] is given, so they follow the user to another device. The daily check stays on the
  * device on purpose: the background job and the notification permission belong to each phone.
  */
 class SettingsRepositoryImpl internal constructor(
     private val dataStore: DataStore<Preferences>,
     private val remote: RemoteSettings?,
-) : SettingsRepository {
+) : SettingsRepository, ScoreSettingsRepository {
     constructor(dataStore: DataStore<Preferences>) : this(dataStore, null)
 
     private val themeKey = stringPreferencesKey("theme")
     private val timeoutKey = intPreferencesKey("timeout_s")
     private val dailyCheckKey = booleanPreferencesKey("daily_check")
+
+    private val scoreKey = stringPreferencesKey("score_settings")
 
     private val prefs: Flow<Preferences> = dataStore.data.catch { emit(androidx.datastore.preferences.core.emptyPreferences()) }
 
@@ -55,6 +59,18 @@ class SettingsRepositoryImpl internal constructor(
     override val timeoutSeconds: Flow<Int> = prefs.map { it.currentTimeout() }
 
     override val dailyCheck: Flow<Boolean> = prefs.map { it[dailyCheckKey] ?: false }
+
+    override val scoreSettings: Flow<ScoreSettings> = prefs.map { it.currentScore() ?: ScoreSettings.RECOMMENDED }
+
+    override suspend fun setScoreSettings(settings: ScoreSettings) {
+        if (!settings.isValid) return
+        dataStore.edit { it[scoreKey] = settings.encode() }
+        remote?.save(SyncedSettings(null, null, settings))
+    }
+
+    override suspend fun forgetScoreSettings() {
+        dataStore.edit { it.remove(scoreKey) }
+    }
 
     override suspend fun setTheme(theme: ThemePref) {
         dataStore.edit { it[themeKey] = theme.name }
@@ -81,7 +97,7 @@ class SettingsRepositoryImpl internal constructor(
         cloud.observe().collect { saved ->
             if (saved == null) {
                 val current = prefs.first()
-                cloud.save(SyncedSettings(current.currentTheme(), current.currentTimeout()))
+                cloud.save(SyncedSettings(current.currentTheme(), current.currentTimeout(), current.currentScore()))
             } else {
                 apply(saved)
             }
@@ -93,11 +109,14 @@ class SettingsRepositoryImpl internal constructor(
             // Only real changes are written, so the echo of this device's own save does nothing.
             saved.theme?.takeIf { it != p.currentTheme() }?.let { p[themeKey] = it.name }
             saved.timeoutSeconds?.takeIf { it != p.currentTimeout() }?.let { p[timeoutKey] = it }
+            saved.score?.takeIf { it != p.currentScore() }?.let { p[scoreKey] = it.encode() }
         }
     }
 
     private fun Preferences.currentTheme(): ThemePref =
         this[themeKey]?.let { name -> ThemePref.entries.firstOrNull { it.name == name } } ?: ThemePref.SYSTEM
+
+    private fun Preferences.currentScore(): ScoreSettings? = ScoreSettings.decode(this[scoreKey])
 
     private fun Preferences.currentTimeout(): Int =
         (this[timeoutKey] ?: TIMEOUT_DEFAULT_S).coerceIn(TIMEOUT_MIN_S, TIMEOUT_MAX_S)

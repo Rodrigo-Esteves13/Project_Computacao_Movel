@@ -21,6 +21,7 @@ import pt.ismai.farol.domain.AuthError
 import pt.ismai.farol.domain.AuthException
 import pt.ismai.farol.domain.AuthRepository
 import pt.ismai.farol.domain.AuthSession
+import pt.ismai.farol.domain.ScoreSettingsRepository
 import pt.ismai.farol.domain.SettingsRepository
 import pt.ismai.farol.domain.model.ThemePref
 import pt.ismai.farol.work.DailyCheckJob
@@ -61,6 +62,7 @@ class SettingsViewModel(
     private val auth: AuthRepository,
     private val dailyCheck: DailyCheckJob,
     private val apiKeys: ApiKeyRepository,
+    private val scoreSettings: ScoreSettingsRepository? = null,
 ) : ViewModel() {
     val state: StateFlow<SettingsUiState> =
         combine(settings.theme, settings.timeoutSeconds, auth.session, settings.dailyCheck, apiKeys.virusTotalKey) {
@@ -83,6 +85,7 @@ class SettingsViewModel(
         viewModelScope.launch(errorHandler) {
             try {
                 turnOffDailyCheck()
+                scoreSettings?.forgetScoreSettings()
             } finally {
                 auth.signOut()
             }
@@ -99,7 +102,10 @@ class SettingsViewModel(
                 withContext(NonCancellable) {
                     val failure = auth.deleteAccount(password).exceptionOrNull()
                     _accountError.value = failure?.let { (it as? AuthException)?.error ?: AuthError.UNKNOWN }
-                    if (failure == null) turnOffDailyCheck()
+                    if (failure == null) {
+                        turnOffDailyCheck()
+                        scoreSettings?.forgetScoreSettings()
+                    }
                 }
             } finally {
                 _deleting.value = false
@@ -142,7 +148,11 @@ class SettingsViewModel(
         private const val SUBSCRIPTION_TIMEOUT_MS = 5_000L
 
         fun factory(container: AppContainer) = viewModelFactory {
-            initializer { SettingsViewModel(container.settings, container.auth, container.dailyCheck, container.apiKeys) }
+            initializer { SettingsViewModel(
+                    container.settings, container.auth, container.dailyCheck, container.apiKeys,
+                    container.scoreSettings,
+                )
+            }
         }
     }
 }

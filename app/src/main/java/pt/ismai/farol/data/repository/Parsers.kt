@@ -11,6 +11,7 @@ import pt.ismai.farol.data.remote.dto.DnsResponse
 import pt.ismai.farol.data.remote.dto.RdapEntity
 import pt.ismai.farol.data.remote.dto.RdapEvent
 import pt.ismai.farol.domain.ScoreCalculator
+import pt.ismai.farol.domain.ScoreSettings
 import pt.ismai.farol.domain.cleanTxt
 import pt.ismai.farol.domain.model.AnalysisResult
 import pt.ismai.farol.domain.model.Check
@@ -170,13 +171,25 @@ fun resultChanged(previous: AnalysisResult?, latest: AnalysisResult): Boolean {
     if (changedChecks(previous, latest).isNotEmpty()) return true
     val before = answered(previous).keys
     val after = answered(latest).keys
-    if (before == after) return previous.score != latest.score
+    if (before == after) return comparableScore(previous, latest) != latest.score
     val common = before intersect after
-    fun commonScore(r: AnalysisResult) = ScoreCalculator.cappedScore(r.checks.filter { it.id in common })
+    val parameters = ScoreSettings.decode(latest.scoreSettings)
+    fun commonScore(r: AnalysisResult) = ScoreCalculator.cappedScore(r.checks.filter { it.id in common }, parameters)
     // A site that starts (or stops) redirecting elsewhere changed, though no shared check shows it.
     val redirectChanged = CheckId.CERTIFICATE in common && (CheckId.REDIRECT in before) != (CheckId.REDIRECT in after)
     return redirectChanged || commonScore(previous) != commonScore(latest)
 }
+
+/**
+ * The score of [previous] with the parameters of [latest]: when the user changed them in between,
+ * the difference in score says nothing about the site.
+ */
+fun comparableScore(previous: AnalysisResult, latest: AnalysisResult): Int? =
+    if (previous.scoreSettings == latest.scoreSettings) {
+        previous.score
+    } else {
+        ScoreCalculator.calculate(previous.checks, ScoreSettings.decode(latest.scoreSettings))
+    }
 
 /** Titles of the checks answered by both analyses whose state differs. */
 fun changedChecks(previous: AnalysisResult?, latest: AnalysisResult): List<String> {

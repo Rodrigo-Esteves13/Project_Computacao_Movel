@@ -46,6 +46,7 @@ import pt.ismai.farol.domain.AnalysisRepository
 import pt.ismai.farol.domain.ApiKeyRepository
 import pt.ismai.farol.domain.AuthRepository
 import pt.ismai.farol.domain.AuthSession
+import pt.ismai.farol.domain.ScoreSettingsRepository
 import pt.ismai.farol.domain.SettingsRepository
 import pt.ismai.farol.util.Connectivity
 import pt.ismai.farol.work.DailyCheckJob
@@ -71,7 +72,12 @@ class AppContainer(context: Context) {
     private val timeout = ConfigurableTimeout()
 
     /** Theme and timeout are kept on the device and, with an account, in Firestore too. */
-    val settings: SettingsRepository by lazy {
+    val settings: SettingsRepository by lazy { settingsStore }
+
+    /** The same store, seen as the score parameters. */
+    val scoreSettings: ScoreSettingsRepository by lazy { settingsStore }
+
+    private val settingsStore: SettingsRepositoryImpl by lazy {
         val remote = if (firebaseConfigured) FirestoreRemoteSettings(FirebaseFirestore.getInstance(), signedInUid) { firestoreStore.erasing } else null
         SettingsRepositoryImpl(appContext.farolDataStore, remote).also { repository ->
             if (remote != null) scope.launch { repository.sync() }
@@ -159,6 +165,7 @@ class AppContainer(context: Context) {
             texts = texts,
             store = store,
             domainTexts = domainTexts,
+            scoreSettings = { scoreSettings.scoreSettings.first() },
         )
     }
 }

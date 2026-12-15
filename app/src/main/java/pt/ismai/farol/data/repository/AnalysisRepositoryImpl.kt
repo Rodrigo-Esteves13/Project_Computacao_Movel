@@ -28,6 +28,7 @@ import pt.ismai.farol.data.remote.AddressGuard
 import pt.ismai.farol.domain.AnalysisRepository
 import pt.ismai.farol.domain.Checks
 import pt.ismai.farol.domain.ScoreCalculator
+import pt.ismai.farol.domain.ScoreSettings
 import pt.ismai.farol.domain.TargetNormalizer
 import pt.ismai.farol.domain.evaluators.ExposureEvaluator
 import pt.ismai.farol.domain.model.AnalysisProgress
@@ -59,6 +60,7 @@ internal class AnalysisRepositoryImpl(
     private val store: AnalysisStore,
     /** The texts of the check results; [texts] holds the "unavailable" reasons. */
     private val domainTexts: Texts,
+    private val scoreSettings: suspend () -> ScoreSettings = { ScoreSettings.RECOMMENDED },
     private val now: () -> Long = System::currentTimeMillis,
 ) : AnalysisRepository {
 
@@ -99,12 +101,18 @@ internal class AnalysisRepositoryImpl(
             return null
         }
         val r = freshResult(saved, target.value, now()) ?: return null
+        // A cached score computed with other parameters would look like the new ones did nothing.
+        if (r.scoreSettings != currentScoreSettings()) return null
         return AnalysisProgress(
             target = r.target, type = r.type, completed = r.checks, pending = emptyList(),
             score = r.score, finished = true, fromCache = true, analysisId = r.id,
-            date = r.date,
+            date = r.date, scoreSettings = r.scoreSettings,
         )
     }
+
+    /** The user's parameters as stored in a result: null while they are the recommended ones. */
+    private suspend fun currentScoreSettings(): String? =
+        scoreSettings().takeIf { it != ScoreSettings.RECOMMENDED }?.encode()
 
     private suspend fun domainTasks(domain: String): List<Task> {
         // Resolving first makes a missing domain abort the whole analysis (DOMAIN_NOT_FOUND).
@@ -132,11 +140,13 @@ internal class AnalysisRepositoryImpl(
         val mutex = Mutex()
         // A check that no task announced (Redirect) goes last.
         fun position(check: Check) = order.indexOf(check.id).let { if (it < 0) order.size else it }
+        // Read once, so the whole analysis uses the same parameters.
+        val parameters = currentScoreSettings()
         fun partial(score: Int? = null, finished: Boolean = false, id: Long? = null) = AnalysisProgress(
             target = target.value, type = target.type,
             completed = completed.sortedBy(::position),
             pending = pending.toList(), score = score, finished = finished,
-            fromCache = false, analysisId = id,
+            fromCache = false, analysisId = id, scoreSettings = parameters,
         )
         send(partial())
         coroutineScope {
@@ -152,8 +162,8 @@ internal class AnalysisRepositoryImpl(
             }.awaitAll()
         }
         val ordered = completed.sortedBy(::position)
-        val score = ScoreCalculator.calculate(ordered)
-        val result = AnalysisResult(target.value, target.type, ordered, score, now())
+        val score = ScoreCalculator.calculate(ordered, ScoreSettings.decode(parameters))
+        val result = AnalysisResult(target.value, target.type, ordered, score, now(), scoreSettings = parameters)
         val id = if (allUnavailable(ordered)) null else store.save(result, owner)
         send(partial(score = score, finished = true, id = id))
     }
@@ -311,7 +321,7 @@ internal fun favoriteInfoFor(target: String, analyses: List<AnalysisResult>): Fa
     return FavoriteInfo(
         target = target,
         score = last?.score,
-        previousScore = previous?.score,
+        previousScore = if (last != null && previous != null) comparableScore(previous, last) else previous?.score,
         changed = last != null && resultChanged(previous, last),
         date = last?.date,
         lastAnalysisId = last?.id,

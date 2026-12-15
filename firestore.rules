@@ -62,13 +62,17 @@ service cloud.firestore {
         // A save of the preferences may carry only one of the two fields (merge).
         allow create, update: if isOwner()
           && settingsId == 'preferences'
-          && request.resource.data.keys().hasOnly(['theme', 'timeoutSeconds'])
+          && request.resource.data.keys().hasOnly(['theme', 'timeoutSeconds', 'score'])
           && (!('theme' in request.resource.data)
             || request.resource.data.theme in ['SYSTEM', 'DARK', 'LIGHT'])
           && (!('timeoutSeconds' in request.resource.data)
             || (request.resource.data.timeoutSeconds is int
               && request.resource.data.timeoutSeconds >= 1
-              && request.resource.data.timeoutSeconds <= 120));
+              && request.resource.data.timeoutSeconds <= 120))
+          // Score parameters: six weights (one decimal at most) and four whole caps (see ScoreSettings.encode).
+          && (!('score' in request.resource.data)
+            || (request.resource.data.score is string
+              && request.resource.data.score.matches('^([0-9]{1,3}([.][0-9])?,){6}([0-9]{1,3},){3}[0-9]{1,3}$')));
       }
     }
   }

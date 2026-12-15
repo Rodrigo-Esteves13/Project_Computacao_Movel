@@ -45,6 +45,8 @@ data class AnalysisResult(
     val score: Int?,
     val date: Long,
     val id: Long = 0,
+    /** The user's score parameters when this was computed (see ScoreSettings); null = recommended. */
+    val scoreSettings: String? = null,
 )
 
 /** Emitted several times during an analysis (progressive UI). */
@@ -62,6 +64,8 @@ data class AnalysisProgress(
     val analysisId: Long?,
     /** When the data was collected, only for a saved or cached analysis (null for a fresh one). */
     val date: Long? = null,
+    /** As in [AnalysisResult.scoreSettings]. */
+    val scoreSettings: String? = null,
 )
 
 /** History row. */

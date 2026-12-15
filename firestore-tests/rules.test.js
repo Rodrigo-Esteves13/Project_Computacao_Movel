@@ -127,3 +127,12 @@ test('everything not listed in the rules is denied', async () => {
   await assertFails(save(owner, 'users/alice/settings/other', { key: 'abc123' }));
   await assertFails(save(owner, 'public/1', analysis));
 });
+
+test('score settings are saved only in their encoded form', async () => {
+  const db = env.authenticatedContext('alice').firestore();
+  const ref = doc(db, 'users/alice/settings/preferences');
+  await assertSucceeds(setDoc(ref, { score: '21.8,17.4,17.4,17.4,13.0,13.0,40,60,40,60' }, { merge: true }));
+  await assertFails(setDoc(ref, { score: '21.75,17.4,17.4,17.4,13.0,13.0,40,60,40,60' }, { merge: true }));
+  await assertFails(setDoc(ref, { score: '22,18,17' }, { merge: true }));
+  await assertFails(setDoc(ref, { score: 100 }, { merge: true }));
+});

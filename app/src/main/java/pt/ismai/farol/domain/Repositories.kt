@@ -67,3 +67,12 @@ interface SettingsRepository {
     suspend fun setTimeout(seconds: Int)
     suspend fun setDailyCheck(enabled: Boolean)
 }
+
+/** The user's own score parameters. They follow the account, like the theme. */
+interface ScoreSettingsRepository {
+    val scoreSettings: Flow<ScoreSettings>
+    /** Invalid settings (weights that do not add up to 100) are ignored. */
+    suspend fun setScoreSettings(settings: ScoreSettings)
+    /** Forgets the device's copy only (sign-out): the account keeps its own. */
+    suspend fun forgetScoreSettings()
+}
