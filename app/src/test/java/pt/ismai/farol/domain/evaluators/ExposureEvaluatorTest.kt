@@ -27,23 +27,28 @@ class ExposureEvaluatorTest {
     }
 
     @Test
+    fun sshIsAsNormalAsTheWebPorts() {
+        verify(listOf(22, 80, 443), emptyList(), 15, CheckState.OK)
+    }
+
+    @Test
     fun eachExtraPortTakes3() {
-        verify(listOf(22), emptyList(), 12, CheckState.WARNING)
+        verify(listOf(23), emptyList(), 12, CheckState.WARNING)
         verify(listOf(53, 443), emptyList(), 12, CheckState.WARNING)
-        verify(listOf(21, 22, 25, 80, 443), emptyList(), 6, CheckState.WARNING)
-        verify(listOf(21, 22, 23, 25), emptyList(), 3, CheckState.WARNING)
+        verify(listOf(21, 22, 25, 80, 443), emptyList(), 9, CheckState.WARNING)
+        verify(listOf(21, 23, 25, 110), emptyList(), 3, CheckState.WARNING)
     }
 
     @Test
     fun portsAloneStopAtZeroAndStayAWarning() {
         // FAIL means a known flaw (it caps the score and the screen says CVE), so open ports never give it.
-        verify(listOf(21, 22, 23, 25, 110), emptyList(), 0, CheckState.WARNING)
-        verify(listOf(21, 22, 23, 25, 110, 3306, 5432), emptyList(), 0, CheckState.WARNING)
+        verify(listOf(21, 23, 25, 53, 110), emptyList(), 0, CheckState.WARNING)
+        verify(listOf(21, 23, 25, 53, 110, 3306, 5432), emptyList(), 0, CheckState.WARNING)
     }
 
     @Test
     fun repeatedPortsCountOnce() {
-        verify(listOf(22, 22), emptyList(), 12, CheckState.WARNING)
+        verify(listOf(23, 23), emptyList(), 12, CheckState.WARNING)
     }
 
     @Test

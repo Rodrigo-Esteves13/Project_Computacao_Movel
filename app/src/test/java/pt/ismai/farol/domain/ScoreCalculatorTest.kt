@@ -170,7 +170,7 @@ class ScoreCalculatorTest {
         val list = listOf(
             full(CheckId.CERTIFICATE, 45),
             full(CheckId.AGE, 40),
-            exposureEvaluator.evaluate(listOf(21, 22, 23, 25, 3306), emptyList()),
+            exposureEvaluator.evaluate(listOf(21, 23, 25, 53, 3306), emptyList()),
         )
         // 85 / 100 = 85: lower because of the lost points, but not held at 60
         assertEquals(85, ScoreCalculator.calculate(list))

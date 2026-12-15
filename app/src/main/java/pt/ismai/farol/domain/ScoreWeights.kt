@@ -76,7 +76,8 @@ object ScoreWeights {
     const val EMAIL_DMARC_POLICY_PARTIAL = 3
     const val DMARC_FULL_PCT = 100
 
-    // Exposure: starts at the maximum and loses points for each port beyond the web ports.
+    // Exposure: starts at the maximum and loses points for each port a website is not expected to
+    // have open. SSH (22) is expected: servers are managed through it, and github.com also serves git on it.
     const val EXPOSURE_PORT_PENALTY = 3
-    val WEB_PORTS: Set<Int> = setOf(80, 443)
+    val EXPECTED_PORTS: Set<Int> = setOf(22, 80, 443)
 }

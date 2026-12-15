@@ -11,13 +11,13 @@ import pt.ismai.farol.domain.Texts
 /**
  * Weight 15. A record with no ports and no CVEs = "no known ports" -> 15 points (an address that
  * InternetDB does not know is not scored in an analysis: see Checkers.exposure).
- * -3 for each port beyond 80/443 (min. 0), at most a WARNING; any CVE = 0 FAIL.
+ * -3 for each port beyond 22/80/443 (min. 0), at most a WARNING; any CVE = 0 FAIL.
  * FAIL is kept for known flaws because it caps the total score.
  */
 class ExposureEvaluator(private val texts: Texts) {
     fun evaluate(ports: List<Int>, cves: List<String>): Check {
         val openPorts = ports.distinct().sorted()
-        val extra = openPorts.filterNot { it in ScoreWeights.WEB_PORTS }
+        val extra = openPorts.filterNot { it in ScoreWeights.EXPECTED_PORTS }
         val vulns = cves.distinct()
         if (vulns.isNotEmpty()) return withVulnerabilities(openPorts, vulns)
         val points = (WEIGHT - extra.size * ScoreWeights.EXPOSURE_PORT_PENALTY).coerceAtLeast(0)
