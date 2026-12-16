@@ -8,15 +8,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import pt.ismai.farol.R
 
-/** Asks before something is removed for good. */
+/** Asks before a risky action; by default, removing something for good. */
 @Composable
-fun ConfirmDialog(@StringRes title: Int, target: String, onConfirm: () -> Unit, onCancel: () -> Unit) {
+fun ConfirmDialog(
+    @StringRes title: Int,
+    target: String,
+    onConfirm: () -> Unit,
+    onCancel: () -> Unit,
+    @StringRes confirmLabel: Int = R.string.confirm_delete,
+) {
     AlertDialog(
         onDismissRequest = onCancel,
         title = { Text(stringResource(title)) },
         text = { Text(target) },
         confirmButton = {
-            TextButton(onClick = onConfirm) { Text(stringResource(R.string.confirm_delete)) }
+            TextButton(onClick = onConfirm) { Text(stringResource(confirmLabel)) }
         },
         dismissButton = {
             TextButton(onClick = onCancel) { Text(stringResource(R.string.confirm_cancel)) }

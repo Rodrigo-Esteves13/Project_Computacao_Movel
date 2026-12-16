@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="score_settings_section">Score settings</string>
+    <string name="score_settings_summary">Change how much each check weighs in the score and adjust critical limits.</string>
+    <string name="score_settings_open">Customize score</string>
+
+    <string name="score_settings_title">Score settings</string>
+    <string name="score_percent">%1$s%%</string>
+    <string name="score_total_label">Total</string>
+    <string name="score_total_over">%1$s%% over 100%%.</string>
+    <string name="score_total_missing">%1$s%% missing to reach 100%%.</string>
+    <string name="score_rebalance">Adjust the rest automatically</string>
+    <string name="score_value_field_cd">%1$s value</string>
+    <string name="score_save">Save</string>
+    <string name="score_saved">Score settings saved.</string>
+
+    <string name="score_presets_title">Presets</string>
+    <string name="score_preset_recommended">Farol recommended</string>
+    <string name="score_preset_technical">Technical</string>
+    <string name="score_preset_simple">Everyday user</string>
+    <string name="score_presets_note">Recommended balances trust, setup and threats; Technical favours VirusTotal and exposure; Everyday user focuses on the certificate. Nothing changes until you tap Save.</string>
+
+    <string name="score_why_title">Why Farol recommends these values</string>
+    <string name="score_why_body">Certificate weighs most because without a valid certificate the connection cannot be trusted. Domain age, headers and email protection come next. Exposure and VirusTotal weigh less in the average because their serious results already limit the whole score.\n\nNew settings apply to new analyses only; history keeps its old scores. A check that did not answer is left out and the others are rescaled.</string>
+
+    <string name="score_weights_title">Check weights</string>
+    <string name="score_weight_zero_warning">Weight is 0%: this check will not count toward the score.</string>
+    <string name="score_weight_slider_cd">%1$s weight</string>
+    <string name="score_weight_slider_state">%1$s percent</string>
+
+    <string name="score_note_certificate">Full points if valid for more than 30 days; part if 8 to 30 days left; little if 7 days or less; zero if expired, invalid or without HTTPS.</string>
+    <string name="score_note_age">Full points if older than 365 days; part from 90 to 365 days; little from 30 to 89 days; zero under 30 days.</string>
+    <string name="score_note_headers">HSTS (6 of 20 points, half if shorter than 180 days), Content-Security-Policy (5), X-Content-Type-Options (3), X-Frame-Options (3), Referrer-Policy (3).</string>
+    <string name="score_note_email">SPF (8 of 20, half if neutral, zero if +all), a DMARC record (6), and a strong DMARC policy (6, half if applied to only part of the mail).</string>
+    <string name="score_note_exposure">Starts full and loses a fifth (3 of 15) for each open port other than 22, 80 and 443, or drops to zero if known vulnerabilities are found.</string>
+    <string name="score_note_reputation">Full points if no engine flags it; about half if only suspicious; low if 1 or 2 engines say malicious; zero if more than 2. Needs your own VirusTotal key.</string>
+
+    <string name="score_caps_title">Critical limits (advanced)</string>
+    <string name="score_caps_description">The highest score allowed when that problem appears; 100 means the limit is off.</string>
+    <string name="score_caps_warning_title">Careful when raising limits</string>
+    <string name="score_caps_warning_body">Raising these can make a dangerous site look safe.</string>
+    <string name="score_cap_certificate">Certificate (expired or invalid)</string>
+    <string name="score_cap_exposure">Known vulnerabilities (exposure)</string>
+    <string name="score_cap_reputation">Flagged by several engines (reputation)</string>
+    <string name="score_cap_redirect">Redirect to another domain</string>
+    <string name="score_cap_value">%1$d</string>
+    <string name="score_cap_value_off">100 (off)</string>
+    <string name="score_cap_slider_cd">%1$s limit</string>
+    <string name="score_cap_slider_state">Maximum score %1$d</string>
+    <string name="score_cap_slider_state_off">Limit off, 100</string>
+    <string name="score_cap_above_recommended">Above the recommended limit (%1$d). A dangerous site with this issue could look safer than it is.</string>
+    <string name="score_cap_confirm_title">Save raised limits?</string>
+    <string name="score_cap_confirm_text">One or more critical limits are above Farol\'s recommendation. Raising them can make a dangerous site look safe. Save these settings anyway?</string>
+</resources>

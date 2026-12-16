@@ -10,6 +10,7 @@ object Routes {
     const val FAVORITES = "favorites"
     const val HISTORY = "history"
     const val SETTINGS = "settings"
+    const val SCORE_SETTINGS = "score_settings"
 
     const val ARG_TARGET = "target"
     const val ARG_ANALYSIS_ID = "analysisId"

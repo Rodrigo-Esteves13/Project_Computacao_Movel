@@ -83,7 +83,11 @@ private fun ThemePref.labelRes(): Int = when (this) {
 }
 
 @Composable
-fun SettingsScreen(container: AppContainer, onBack: () -> Unit) {
+fun SettingsScreen(
+    container: AppContainer,
+    onBack: () -> Unit,
+    onScoreSettings: () -> Unit = {},
+) {
     val vm: SettingsViewModel = viewModel(factory = SettingsViewModel.factory(container))
     val state by vm.state.collectAsStateWithLifecycle()
     Scaffold(topBar = { BackTopBar(stringResource(R.string.settings_title), onBack) }) { padding ->
@@ -95,6 +99,7 @@ fun SettingsScreen(container: AppContainer, onBack: () -> Unit) {
                 val ready = state as SettingsUiState.Ready
                 ThemeSection(ready.theme, vm::chooseTheme)
                 TimeoutSection(ready.timeoutSeconds, vm::chooseTimeout)
+                ScoreSection(onScoreSettings)
                 // Favorites only live in an account, so the background check needs one.
                 if (ready.session is AuthSession.SignedIn) DailyCheckSection(ready.dailyCheck, vm::chooseDailyCheck)
                 if (ready.session is AuthSession.SignedIn) {
@@ -124,6 +129,15 @@ private fun TimeoutSection(current: Int, onChoose: (Int) -> Unit) {
         RadioOption(stringResource(R.string.settings_timeout_value, seconds), seconds == current) {
             onChoose(seconds)
         }
+    }
+}
+
+@Composable
+private fun ScoreSection(onOpen: () -> Unit) {
+    SectionTitle(R.string.score_settings_section)
+    Text(stringResource(R.string.score_settings_summary), style = MaterialTheme.typography.bodyMedium)
+    OutlinedButton(onClick = onOpen, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.score_settings_open))
     }
 }
 

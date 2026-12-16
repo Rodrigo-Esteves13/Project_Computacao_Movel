@@ -1,0 +1,494 @@
+package pt.ismai.farol.ui.screens.score
+
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlin.math.roundToInt
+import pt.ismai.farol.AppContainer
+import pt.ismai.farol.R
+import pt.ismai.farol.domain.Checks
+import pt.ismai.farol.domain.ScoreSettings
+import pt.ismai.farol.domain.model.CheckId
+import pt.ismai.farol.ui.screens.common.BackTopBar
+import pt.ismai.farol.ui.screens.common.ConfirmDialog
+
+private val SPACING = 16.dp
+/** A finger moves a weight 0.5% at a time (5 tenths) and a cap one point at a time. */
+private const val WEIGHT_DRAG_STEP = 5
+private const val CAP_DRAG_STEP = 1
+
+private data class PresetOption(
+    @StringRes val label: Int,
+    val settings: ScoreSettings,
+)
+
+private val PRESET_OPTIONS = listOf(
+    PresetOption(R.string.score_preset_recommended, ScoreSettings.RECOMMENDED),
+    PresetOption(R.string.score_preset_technical, ScoreSettings.TECHNICAL),
+    PresetOption(R.string.score_preset_simple, ScoreSettings.SIMPLE),
+)
+
+private data class WeightSliderSpec(
+    val id: String,
+    @StringRes val label: Int,
+    @StringRes val note: Int,
+    val value: (ScoreSettings) -> Int,
+)
+
+private val WEIGHT_SLIDERS = listOf(
+    WeightSliderSpec(
+        CheckId.CERTIFICATE,
+        Checks.titleRes(CheckId.CERTIFICATE) ?: R.string.score_settings_title,
+        R.string.score_note_certificate,
+    ) { it.certificate },
+    WeightSliderSpec(
+        CheckId.AGE,
+        Checks.titleRes(CheckId.AGE) ?: R.string.score_settings_title,
+        R.string.score_note_age,
+    ) { it.age },
+    WeightSliderSpec(
+        CheckId.HEADERS,
+        Checks.titleRes(CheckId.HEADERS) ?: R.string.score_settings_title,
+        R.string.score_note_headers,
+    ) { it.headers },
+    WeightSliderSpec(
+        CheckId.EMAIL,
+        Checks.titleRes(CheckId.EMAIL) ?: R.string.score_settings_title,
+        R.string.score_note_email,
+    ) { it.email },
+    WeightSliderSpec(
+        CheckId.EXPOSURE,
+        Checks.titleRes(CheckId.EXPOSURE) ?: R.string.score_settings_title,
+        R.string.score_note_exposure,
+    ) { it.exposure },
+    WeightSliderSpec(
+        CheckId.REPUTATION,
+        Checks.titleRes(CheckId.REPUTATION) ?: R.string.score_settings_title,
+        R.string.score_note_reputation,
+    ) { it.reputation },
+)
+
+private data class CapSliderSpec(
+    val id: String,
+    @StringRes val label: Int,
+    val recommended: Int,
+    val value: (ScoreSettings) -> Int,
+)
+
+private val CAP_SLIDERS = listOf(
+    CapSliderSpec(
+        CheckId.CERTIFICATE,
+        R.string.score_cap_certificate,
+        ScoreSettings.RECOMMENDED.capCertificate,
+    ) { it.capCertificate },
+    CapSliderSpec(
+        CheckId.EXPOSURE,
+        R.string.score_cap_exposure,
+        ScoreSettings.RECOMMENDED.capExposure,
+    ) { it.capExposure },
+    CapSliderSpec(
+        CheckId.REPUTATION,
+        R.string.score_cap_reputation,
+        ScoreSettings.RECOMMENDED.capReputation,
+    ) { it.capReputation },
+    CapSliderSpec(
+        CheckId.REDIRECT,
+        R.string.score_cap_redirect,
+        ScoreSettings.RECOMMENDED.capRedirect,
+    ) { it.capRedirect },
+)
+
+@Composable
+fun ScoreSettingsScreen(container: AppContainer, onBack: () -> Unit) {
+    val vm: ScoreSettingsViewModel = viewModel(factory = ScoreSettingsViewModel.factory(container))
+    val draft by vm.draft.collectAsStateWithLifecycle()
+    val saved by vm.saved.collectAsStateWithLifecycle()
+    val savedTick by vm.savedTick.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val savedMessage = stringResource(R.string.score_saved)
+    var confirmingCaps by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(savedTick) {
+        if (savedTick > 0) {
+            snackbarHostState.showSnackbar(savedMessage, duration = SnackbarDuration.Short)
+        }
+    }
+
+    Scaffold(
+        topBar = { BackTopBar(stringResource(R.string.score_settings_title), onBack) },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        bottomBar = {
+            if (saved != null) {
+                ScoreBottomBar(
+                    draft = draft,
+                    canSave = draft.isValid && draft != saved,
+                    onRebalance = vm::rebalance,
+                    onSave = {
+                        if (draft.hasRaisedCaps()) confirmingCaps = true else vm.save()
+                    },
+                )
+            }
+        },
+    ) { padding ->
+        if (saved == null) {
+            Box(Modifier.padding(padding).fillMaxSize(), Alignment.Center) {
+                CircularProgressIndicator()
+            }
+        } else {
+            Column(
+                Modifier
+                    .padding(padding)
+                    .verticalScroll(rememberScrollState())
+                    .padding(SPACING),
+                verticalArrangement = Arrangement.spacedBy(SPACING),
+            ) {
+                PresetsSection(draft, vm::applyPreset)
+                WhyRecommendedCard()
+                WeightsSection(draft, vm::setWeight)
+                CriticalLimitsSection(draft, vm::setCap)
+            }
+        }
+    }
+
+    if (confirmingCaps) {
+        ConfirmDialog(
+            title = R.string.score_cap_confirm_title,
+            target = stringResource(R.string.score_cap_confirm_text),
+            onConfirm = {
+                confirmingCaps = false
+                vm.save()
+            },
+            onCancel = { confirmingCaps = false },
+            confirmLabel = R.string.score_save,
+        )
+    }
+}
+
+@Composable
+private fun PresetsSection(draft: ScoreSettings, onApply: (ScoreSettings) -> Unit) {
+    SectionTitle(R.string.score_presets_title)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        PRESET_OPTIONS.forEach { preset ->
+            val selected = draft == preset.settings
+            if (selected) {
+                FilledTonalButton(onClick = { onApply(preset.settings) }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(preset.label))
+                }
+            } else {
+                OutlinedButton(onClick = { onApply(preset.settings) }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(preset.label))
+                }
+            }
+        }
+    }
+    Text(stringResource(R.string.score_presets_note), style = MaterialTheme.typography.bodyMedium)
+}
+
+@Composable
+private fun WhyRecommendedCard() {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(SPACING), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                stringResource(R.string.score_why_title),
+                modifier = Modifier.semantics { heading() },
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text(stringResource(R.string.score_why_body), style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+@Composable
+private fun WeightsSection(draft: ScoreSettings, onWeightChange: (String, Int) -> Unit) {
+    SectionTitle(R.string.score_weights_title)
+    WEIGHT_SLIDERS.forEach { spec ->
+        val value = spec.value(draft)
+        val label = stringResource(spec.label)
+        val contentDesc = stringResource(R.string.score_weight_slider_cd, label)
+        val stateDesc = stringResource(R.string.score_weight_slider_state, ScoreSettings.format(value))
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            SliderHeader(label) {
+                NumberField(
+                    value = value,
+                    format = ScoreSettings::format,
+                    parse = ScoreSettings::parse,
+                    max = ScoreSettings.TOTAL,
+                    allowDecimal = true,
+                    suffix = "%",
+                    contentDescription = stringResource(R.string.score_value_field_cd, label),
+                    onValueChange = { onWeightChange(spec.id, it) },
+                )
+            }
+            SteppedSlider(
+                value = value,
+                max = ScoreSettings.TOTAL,
+                step = WEIGHT_DRAG_STEP,
+                onValueChange = { onWeightChange(spec.id, it) },
+                contentDescription = contentDesc,
+                stateDescription = stateDesc,
+            )
+            Text(stringResource(spec.note), style = MaterialTheme.typography.bodySmall)
+            if (value == 0) {
+                Text(
+                    stringResource(R.string.score_weight_zero_warning),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CriticalLimitsSection(draft: ScoreSettings, onCapChange: (String, Int) -> Unit) {
+    SectionTitle(R.string.score_caps_title)
+    Text(stringResource(R.string.score_caps_description), style = MaterialTheme.typography.bodyMedium)
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+    ) {
+        Column(Modifier.padding(SPACING), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                stringResource(R.string.score_caps_warning_title),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+            )
+            Text(
+                stringResource(R.string.score_caps_warning_body),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+            )
+        }
+    }
+    CAP_SLIDERS.forEach { spec ->
+        val value = spec.value(draft)
+        val label = stringResource(spec.label)
+        val contentDesc = stringResource(R.string.score_cap_slider_cd, label)
+        val stateDesc = if (value == ScoreSettings.MAX_CAP) {
+            stringResource(R.string.score_cap_slider_state_off)
+        } else {
+            stringResource(R.string.score_cap_slider_state, value)
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            SliderHeader(label) {
+                NumberField(
+                    value = value,
+                    format = Int::toString,
+                    parse = String::toIntOrNull,
+                    max = ScoreSettings.MAX_CAP,
+                    allowDecimal = false,
+                    suffix = "",
+                    contentDescription = stringResource(R.string.score_value_field_cd, label),
+                    onValueChange = { onCapChange(spec.id, it) },
+                )
+            }
+            if (value == ScoreSettings.MAX_CAP) {
+                Text(stringResource(R.string.score_cap_value_off), style = MaterialTheme.typography.bodySmall)
+            }
+            SteppedSlider(
+                value = value,
+                max = ScoreSettings.MAX_CAP,
+                step = CAP_DRAG_STEP,
+                onValueChange = { onCapChange(spec.id, it) },
+                contentDescription = contentDesc,
+                stateDescription = stateDesc,
+            )
+            if (value > spec.recommended) {
+                Text(
+                    stringResource(R.string.score_cap_above_recommended, spec.recommended),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ScoreBottomBar(
+    draft: ScoreSettings,
+    canSave: Boolean,
+    onRebalance: () -> Unit,
+    onSave: () -> Unit,
+) {
+    val total = draft.total
+    val validTotal = total == ScoreSettings.TOTAL
+    Surface(tonalElevation = 3.dp, shadowElevation = 4.dp) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = SPACING, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(R.string.score_total_label), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    stringResource(R.string.score_percent, ScoreSettings.format(total)),
+                    color = if (validTotal) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.titleLarge,
+                )
+            }
+            if (!validTotal) {
+                val diff = kotlin.math.abs(total - ScoreSettings.TOTAL)
+                val diffText = stringResource(
+                    if (total > ScoreSettings.TOTAL) R.string.score_total_over else R.string.score_total_missing,
+                    ScoreSettings.format(diff),
+                )
+                Text(
+                    diffText,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                OutlinedButton(onClick = onRebalance, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.score_rebalance))
+                }
+            }
+            Button(onClick = onSave, enabled = canSave, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.score_save))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SliderHeader(name: String, field: @Composable () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(name, Modifier.weight(1f).padding(end = 8.dp), style = MaterialTheme.typography.titleSmall)
+        field()
+    }
+}
+
+/** The value written by hand. Only what [parse] accepts, up to [max], can be typed. */
+@Composable
+private fun NumberField(
+    value: Int,
+    format: (Int) -> String,
+    parse: (String) -> Int?,
+    max: Int,
+    allowDecimal: Boolean,
+    suffix: String,
+    contentDescription: String,
+    onValueChange: (Int) -> Unit,
+) {
+    var text by remember { mutableStateOf(format(value)) }
+    // Rewritten only when the value changed elsewhere (slider, preset), never while it is typed.
+    LaunchedEffect(value) {
+        if ((parse(text) ?: 0) != value) text = format(value)
+    }
+    OutlinedTextField(
+        value = text,
+        onValueChange = { typed ->
+            val number = if (typed.isEmpty()) 0 else parse(typed)
+            if (number != null && number <= max) {
+                text = typed
+                onValueChange(number)
+            }
+        },
+        modifier = Modifier.width(112.dp).semantics { this.contentDescription = contentDescription },
+        singleLine = true,
+        suffix = { Text(suffix) },
+        textStyle = MaterialTheme.typography.titleSmall.copy(textAlign = TextAlign.End),
+        keyboardOptions = KeyboardOptions(
+            keyboardType = if (allowDecimal) KeyboardType.Decimal else KeyboardType.Number,
+            imeAction = ImeAction.Done,
+        ),
+    )
+}
+
+@Composable
+private fun SteppedSlider(
+    value: Int,
+    max: Int,
+    step: Int,
+    onValueChange: (Int) -> Unit,
+    contentDescription: String,
+    stateDescription: String,
+) {
+    Slider(
+        value = value.toFloat(),
+        // Snapped here rather than with `steps`, which would draw hundreds of tick marks.
+        onValueChange = { onValueChange((it / step).roundToInt() * step) },
+        valueRange = 0f..max.toFloat(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics {
+                this.contentDescription = contentDescription
+                this.stateDescription = stateDescription
+            },
+    )
+}
+
+@Composable
+private fun SectionTitle(@StringRes title: Int) {
+    Text(
+        stringResource(title),
+        Modifier.semantics { heading() },
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.primary,
+    )
+}
+
+private fun ScoreSettings.hasRaisedCaps(): Boolean {
+    val recommended = ScoreSettings.RECOMMENDED
+    return capCertificate > recommended.capCertificate ||
+        capExposure > recommended.capExposure ||
+        capReputation > recommended.capReputation ||
+        capRedirect > recommended.capRedirect
+}

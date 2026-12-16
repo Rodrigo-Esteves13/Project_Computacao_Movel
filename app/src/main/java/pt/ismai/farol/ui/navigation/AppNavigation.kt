@@ -29,6 +29,7 @@ import pt.ismai.farol.domain.AnalysisRepository
 import pt.ismai.farol.domain.AuthSession
 import pt.ismai.farol.ui.screens.auth.AuthScreen
 import pt.ismai.farol.ui.screens.auth.AuthViewModel
+import pt.ismai.farol.ui.screens.score.ScoreSettingsScreen
 import pt.ismai.farol.ui.screens.settings.SettingsScreen
 import pt.ismai.farol.ui.screens.detail.DetailScreen
 import pt.ismai.farol.ui.screens.detail.DetailViewModel
@@ -178,7 +179,16 @@ private fun NavGraphBuilder.secondary(nav: NavHostController, container: AppCont
             onOpenAnalysis = { id, target -> nav.goTo(entry, Routes.result(target, id)) },
         )
     }
-    composable(Routes.SETTINGS) { entry -> SettingsScreen(container, onBack = { nav.goBack(entry) }) }
+    composable(Routes.SETTINGS) { entry ->
+        SettingsScreen(
+            container,
+            onBack = { nav.goBack(entry) },
+            onScoreSettings = { nav.goTo(entry, Routes.SCORE_SETTINGS) },
+        )
+    }
+    composable(Routes.SCORE_SETTINGS) { entry ->
+        ScoreSettingsScreen(container, onBack = { nav.goBack(entry) })
+    }
 }
 
 private fun NavBackStackEntry.analysisId(): Long =

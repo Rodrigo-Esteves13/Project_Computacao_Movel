@@ -1,0 +1,56 @@
+package pt.ismai.farol.ui
+
+import android.app.Application
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextReplacement
+import androidx.test.core.app.ApplicationProvider
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import pt.ismai.farol.AppContainer
+import pt.ismai.farol.ui.screens.score.ScoreSettingsScreen
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], application = Application::class)
+class ScoreSettingsScreenTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    @Test
+    fun saveIsBlockedUntilTheWeightsAddUpTo100() {
+        val container = AppContainer(ApplicationProvider.getApplicationContext<Application>())
+        compose.setContent { ScoreSettingsScreen(container, onBack = {}) }
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Save")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Save").assertIsNotEnabled()
+
+        compose.onNode(hasContentDescription("Certificate", substring = true, ignoreCase = true) and
+            hasContentDescription("weight", substring = true))
+            .performScrollTo()
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(603f) }
+        compose.onNodeWithText("38.7% over 100%.").assertExists()
+        compose.onNodeWithText("Save").assertIsNotEnabled()
+
+        compose.onNodeWithText("Adjust the rest automatically").performClick()
+        compose.onNodeWithText("100.0%").assertExists()
+        compose.onNodeWithText("Save").assertIsEnabled()
+
+        // Typed by hand: a comma is accepted, a second decimal is not.
+        val field = compose.onNode(hasContentDescription("value", substring = true) and
+            hasContentDescription("SSL", substring = true))
+        field.performScrollTo().performTextReplacement("33,3")
+        field.performTextReplacement("33,33")
+        field.assert(hasText("33,3"))
+    }
+}
