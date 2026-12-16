@@ -15,11 +15,13 @@ import kotlinx.coroutines.launch
 import pt.ismai.farol.AppContainer
 import pt.ismai.farol.R
 import pt.ismai.farol.domain.AnalysisRepository
+import pt.ismai.farol.domain.ScoreSettings
 import pt.ismai.farol.domain.model.Check
 
 sealed interface DetailUiState {
     data object Loading : DetailUiState
-    data class Success(val check: Check) : DetailUiState
+    /** [customWeight]: the check's weight in percent, only when the user's own weights were used. */
+    data class Success(val check: Check, val customWeight: Int? = null) : DetailUiState
     data class Error(@StringRes val message: Int) : DetailUiState
 }
 
@@ -43,11 +45,13 @@ class DetailViewModel(
     fun load() {
         _state.value = DetailUiState.Loading
         viewModelScope.launch(handler) {
-            val check = repository.getAnalysis(analysisId)?.checks?.firstOrNull { it.id == checkId }
+            val analysis = repository.getAnalysis(analysisId)
+            val check = analysis?.checks?.firstOrNull { it.id == checkId }
             _state.value = if (check == null) {
                 DetailUiState.Error(R.string.detail_not_found)
             } else {
-                DetailUiState.Success(check)
+                val settings = ScoreSettings.decode(analysis.scoreSettings)?.takeUnless { it.hasRecommendedWeights }
+                DetailUiState.Success(check, settings?.weight(check.id))
             }
         }
     }

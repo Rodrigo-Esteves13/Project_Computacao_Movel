@@ -10,6 +10,7 @@
     <string name="report_no_score">not enough data</string>
     <string name="report_warning">Warning: %1$s</string>
     <string name="report_basis">Based on %1$s of %2$s checks</string>
+    <string name="report_custom_weights">Calculated with custom score settings, not the Farol recommendation.</string>
     <string name="report_cap">Score limited to %1$s because of the %2$s result</string>
     <string name="report_check_line">- %1$s: %2$s - %3$s</string>
     <string name="report_notice">A high score does not guarantee that a site is legitimate. Non-intrusive analysis: no port scanning.</string>

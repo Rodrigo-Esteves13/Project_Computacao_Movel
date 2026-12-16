@@ -90,6 +90,7 @@ class ResultViewModel(
         val progress = (_state.value as? ResultUiState.Success)?.progress?.takeIf { it.finished } ?: return null
         val result = AnalysisResult(
             target, progress.type, progress.completed, progress.score, analysisDate, progress.analysisId ?: 0,
+            progress.scoreSettings,
         )
         return reportText(result, texts)
     }
@@ -148,4 +149,5 @@ private fun AnalysisResult.asProgress() = AnalysisProgress(
     fromCache = false,
     analysisId = id,
     date = date,
+    scoreSettings = scoreSettings,
 )

@@ -32,9 +32,10 @@ fun reportText(r: AnalysisResult, texts: Texts): String {
             }
         }
         if (r.score != null) {
-            val coverage = ScoreCalculator.coverage(r.checks)
+            val coverage = ScoreCalculator.coverage(r.checks, ScoreSettings.decode(r.scoreSettings))
+            if (r.scoreSettings != null) appendLine(texts.get(R.string.report_custom_weights))
             appendLine(texts.get(R.string.report_basis, coverage.available, coverage.total))
-            ScoreCalculator.cap(r.checks)?.let {
+            ScoreCalculator.cap(r.checks, ScoreSettings.decode(r.scoreSettings))?.let {
                 appendLine(texts.get(R.string.report_cap, it.limit, Checks.title(texts, it.checkId)))
             }
         }

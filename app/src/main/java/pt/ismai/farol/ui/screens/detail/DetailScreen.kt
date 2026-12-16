@@ -20,6 +20,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pt.ismai.farol.R
+import pt.ismai.farol.domain.ScoreSettings
 import pt.ismai.farol.domain.model.Check
 import pt.ismai.farol.ui.components.StateIcon
 import pt.ismai.farol.ui.components.color
@@ -39,13 +40,13 @@ fun DetailScreen(viewModel: DetailViewModel, onBack: () -> Unit) {
         when (val e = state) {
             DetailUiState.Loading -> Box(contentModifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
             is DetailUiState.Error -> ErrorContent(e.message, viewModel::load, contentModifier)
-            is DetailUiState.Success -> DetailContent(e.check, contentModifier)
+            is DetailUiState.Success -> DetailContent(e.check, e.customWeight, contentModifier)
         }
     }
 }
 
 @Composable
-private fun DetailContent(v: Check, modifier: Modifier = Modifier) {
+private fun DetailContent(v: Check, customWeight: Int?, modifier: Modifier = Modifier) {
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(SPACING),
         verticalArrangement = Arrangement.spacedBy(SPACING),
@@ -62,6 +63,9 @@ private fun DetailContent(v: Check, modifier: Modifier = Modifier) {
         Text(v.summary, style = MaterialTheme.typography.titleMedium)
         if (v.weight > 0) {
             Text(stringResource(R.string.detail_points, v.points, v.weight), style = MaterialTheme.typography.bodyMedium)
+            if (customWeight != null) {
+                Text(stringResource(R.string.detail_custom_weight, ScoreSettings.format(customWeight)), style = MaterialTheme.typography.bodyMedium)
+            }
         }
         Text(v.detail, style = MaterialTheme.typography.bodyLarge)
     }

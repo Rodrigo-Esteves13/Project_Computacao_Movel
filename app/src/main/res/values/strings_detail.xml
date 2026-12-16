@@ -2,5 +2,6 @@
 <resources>
     <string name="detail_screen_title">Details</string>
     <string name="detail_points">Points: %1$d of %2$d</string>
+    <string name="detail_custom_weight">Weight in your score settings: %1$s%%</string>
     <string name="detail_not_found">Check not found.</string>
 </resources>
