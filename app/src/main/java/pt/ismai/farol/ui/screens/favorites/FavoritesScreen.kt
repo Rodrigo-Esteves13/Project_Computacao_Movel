@@ -141,12 +141,12 @@ private fun FavoritesBody(
 private fun FavoriteItem(info: FavoriteInfo, onOpen: () -> Unit, onRemove: () -> Unit) {
     var confirming by rememberSaveable { mutableStateOf(false) }
     Card(onClick = onOpen, modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
+        Row(Modifier.padding(start = 12.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            CompactScore(info.score)
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
                 Text(info.target, style = MaterialTheme.typography.titleMedium)
                 ChangeDetail(info)
             }
-            CompactScore(info.score)
             IconButton(onClick = { confirming = true }) {
                 Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.favorites_remove))
             }
@@ -170,7 +170,12 @@ private fun ChangeDetail(info: FavoriteInfo) {
     val previous = info.previousScore
     val current = info.score
     if (previous != null && current != null && previous != current) {
-        Text(stringResource(R.string.favorites_score_change, previous, current), style = MaterialTheme.typography.bodyMedium)
+        // Green when the site got better, red when it got worse.
+        Text(
+            stringResource(R.string.favorites_score_change, previous, current),
+            color = if (current > previous) CheckState.OK.color() else CheckState.FAIL.color(),
+            style = MaterialTheme.typography.bodyMedium,
+        )
     }
     if (info.changed) {
         val what = info.changedChecks.takeIf { it.isNotEmpty() }?.joinToString(", ")

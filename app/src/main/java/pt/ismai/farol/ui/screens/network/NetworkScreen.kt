@@ -1,5 +1,10 @@
 package pt.ismai.farol.ui.screens.network
 
+import pt.ismai.farol.domain.model.Check
+import androidx.compose.material3.CardDefaults
+import pt.ismai.farol.domain.model.CheckState
+import pt.ismai.farol.ui.components.StateIcon
+import pt.ismai.farol.ui.components.color
 import pt.ismai.farol.ui.screens.common.ErrorWithRetry
 import androidx.compose.ui.platform.LocalFocusManager
 import pt.ismai.farol.ui.components.SearchField
@@ -121,7 +126,7 @@ private fun NetworkData(r: NetworkResult, onCve: (String) -> Unit) {
             }
         }
         if (r.hasRecord) {
-            CheckCard(r.exposure, onClick = null)
+            VerdictBanner(r.exposure)
             NetworkRecord(r, onCve)
         } else {
             // No record: "no known ports", never a verdict, and the reason why that is not "safe".
@@ -143,6 +148,30 @@ private fun NetworkRecord(r: NetworkResult, onCve: (String) -> Unit) {
     }
     CveSection(r.cves, onCve)
     Text(stringResource(R.string.network_source), style = MaterialTheme.typography.bodySmall)
+}
+
+/** The answer in one glance, before the details. */
+@Composable
+private fun VerdictBanner(check: Check) {
+    val state = check.state
+    val text = when (state) {
+        CheckState.OK -> R.string.network_verdict_ok
+        CheckState.WARNING -> R.string.network_verdict_warning
+        CheckState.FAIL -> R.string.network_verdict_fail
+        CheckState.UNAVAILABLE -> {
+            CheckCard(check, onClick = null)
+            return
+        }
+    }
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = state.color().copy(alpha = 0.14f))) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            StateIcon(state, Modifier.size(40.dp), withDescription = false)
+            Column(Modifier.padding(start = 16.dp)) {
+                Text(stringResource(text), color = state.color(), style = MaterialTheme.typography.titleMedium)
+                Text(check.summary, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
 }
 
 @StringRes

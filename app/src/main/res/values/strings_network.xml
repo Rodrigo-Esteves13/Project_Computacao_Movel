@@ -61,4 +61,7 @@
     <string name="port_web_alt">Alternative web port, often an administration page.</string>
     <string name="port_unknown">No usual service known to Farol.</string>
 
+    <string name="network_verdict_ok">Looks good: nothing unusual is exposed.</string>
+    <string name="network_verdict_warning">Needs attention: some ports are open that usually should not be.</string>
+    <string name="network_verdict_fail">Risk found: there are known security flaws.</string>
 </resources>

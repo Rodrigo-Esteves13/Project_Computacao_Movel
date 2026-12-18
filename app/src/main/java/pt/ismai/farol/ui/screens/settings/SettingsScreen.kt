@@ -1,5 +1,22 @@
 package pt.ismai.farol.ui.screens.settings
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.vector.ImageVector
+import pt.ismai.farol.domain.model.CheckState
+import pt.ismai.farol.ui.components.StateIcon
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -97,26 +114,28 @@ fun SettingsScreen(
         ) {
             if (state is SettingsUiState.Ready) {
                 val ready = state as SettingsUiState.Ready
-                ThemeSection(ready.theme, vm::chooseTheme)
-                TimeoutSection(ready.timeoutSeconds, vm::chooseTimeout)
-                ScoreSection(onScoreSettings)
+                SettingsCard { ThemeSection(ready.theme, vm::chooseTheme) }
+                SettingsCard { TimeoutSection(ready.timeoutSeconds, vm::chooseTimeout) }
+                SettingsCard { ScoreSection(onScoreSettings) }
                 // Favorites only live in an account, so the background check needs one.
-                if (ready.session is AuthSession.SignedIn) DailyCheckSection(ready.dailyCheck, vm::chooseDailyCheck)
                 if (ready.session is AuthSession.SignedIn) {
-                    VirusTotalSection(ready.hasVirusTotalKey, vm::saveVirusTotalKey)
+                    SettingsCard { DailyCheckSection(ready.dailyCheck, vm::chooseDailyCheck) }
+                }
+                if (ready.session is AuthSession.SignedIn) {
+                    SettingsCard { VirusTotalSection(ready.hasVirusTotalKey, vm::saveVirusTotalKey) }
                 }
                 (ready.session as? AuthSession.SignedIn)?.let {
-                    AccountSection(it.user.email.orEmpty(), vm)
+                    SettingsCard { AccountSection(it.user.email.orEmpty(), vm) }
                 }
             }
-            AboutPrivacy()
+            SettingsCard { AboutPrivacy() }
         }
     }
 }
 
 @Composable
 private fun ThemeSection(current: ThemePref, onChoose: (ThemePref) -> Unit) {
-    SectionTitle(R.string.settings_theme)
+    SectionTitle(R.string.settings_theme, Icons.Filled.Palette)
     ThemePref.entries.forEach { theme ->
         RadioOption(stringResource(theme.labelRes()), theme == current) { onChoose(theme) }
     }
@@ -124,7 +143,7 @@ private fun ThemeSection(current: ThemePref, onChoose: (ThemePref) -> Unit) {
 
 @Composable
 private fun TimeoutSection(current: Int, onChoose: (Int) -> Unit) {
-    SectionTitle(R.string.settings_timeout)
+    SectionTitle(R.string.settings_timeout, Icons.Filled.Timer)
     TIMEOUT_OPTIONS_SECONDS.forEach { seconds ->
         RadioOption(stringResource(R.string.settings_timeout_value, seconds), seconds == current) {
             onChoose(seconds)
@@ -134,7 +153,7 @@ private fun TimeoutSection(current: Int, onChoose: (Int) -> Unit) {
 
 @Composable
 private fun ScoreSection(onOpen: () -> Unit) {
-    SectionTitle(R.string.score_settings_section)
+    SectionTitle(R.string.score_settings_section, Icons.Filled.Tune)
     Text(stringResource(R.string.score_settings_summary), style = MaterialTheme.typography.bodyMedium)
     OutlinedButton(onClick = onOpen, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.score_settings_open))
@@ -147,11 +166,15 @@ internal fun VirusTotalSection(hasKey: Boolean, onSave: (String) -> Unit) {
     // remember, not rememberSaveable: a secret is never written to the saved state.
     var key by remember { mutableStateOf("") }
     val browser = LocalUriHandler.current
-    SectionTitle(R.string.settings_vt_title)
-    Text(
-        stringResource(if (hasKey) R.string.settings_vt_saved else R.string.settings_vt_text),
-        style = MaterialTheme.typography.bodyMedium,
-    )
+    SectionTitle(R.string.settings_vt_title, Icons.Filled.Key)
+    // A saved key is shown as done, so it is clear at a glance that there is nothing left to do.
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (hasKey) StateIcon(CheckState.OK, Modifier.padding(end = 8.dp), withDescription = false)
+        Text(
+            stringResource(if (hasKey) R.string.settings_vt_saved else R.string.settings_vt_text),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
     Text(stringResource(R.string.settings_vt_steps), style = MaterialTheme.typography.bodyMedium)
     TextButton(onClick = { runCatching { browser.openUri(VT_KEY_PAGE) } }) {
         Text(stringResource(R.string.settings_vt_open))
@@ -200,7 +223,7 @@ private fun DailyCheckSection(saved: Boolean, onChoose: (Boolean) -> Unit) {
         if (needsPermission) permission.launch(Manifest.permission.POST_NOTIFICATIONS) else onChoose(on)
     }
     val view = dailyCheckView(saved, allowed, denied)
-    SectionTitle(R.string.settings_daily_title)
+    SectionTitle(R.string.settings_daily_title, Icons.Filled.Notifications)
     Row(
         Modifier.fillMaxWidth().toggleable(view.checked, role = Role.Switch, onValueChange = ::change),
         verticalAlignment = Alignment.CenterVertically,
@@ -239,7 +262,7 @@ private fun AccountSection(email: String, vm: SettingsViewModel) {
     var confirming by rememberSaveable { mutableStateOf(false) }
     val error by vm.accountError.collectAsStateWithLifecycle()
     val deleting by vm.deleting.collectAsStateWithLifecycle()
-    SectionTitle(R.string.settings_account)
+    SectionTitle(R.string.settings_account, Icons.Filled.Person)
     Text(stringResource(R.string.settings_account_email, email), style = MaterialTheme.typography.bodyMedium)
     error?.let {
         Text(
@@ -254,6 +277,7 @@ private fun AccountSection(email: String, vm: SettingsViewModel) {
     Button(
         onClick = { vm.dismissAccountError(); confirming = true },
         enabled = !deleting,
+        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Text(stringResource(if (deleting) R.string.settings_deleting else R.string.settings_delete_account))
@@ -301,27 +325,43 @@ internal fun DeleteAccountDialog(onConfirm: (password: String) -> Unit, onCancel
 
 @Composable
 private fun AboutPrivacy() {
-    SectionTitle(R.string.settings_about)
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            ABOUT_SECTIONS.forEach { section ->
-                Column {
-                    Text(stringResource(section.title), style = MaterialTheme.typography.titleSmall)
-                    Text(stringResource(section.text), style = MaterialTheme.typography.bodyMedium)
-                }
-            }
+    SectionTitle(R.string.settings_about, Icons.Filled.Info)
+    ABOUT_SECTIONS.forEach { AboutRow(it) }
+}
+
+@Composable
+private fun AboutRow(section: AboutSection) {
+    var open by rememberSaveable(section.title) { mutableStateOf(false) }
+    Column(Modifier.animateContentSize()) {
+        Row(
+            Modifier.fillMaxWidth().toggleable(open, role = Role.Button) { open = it }.padding(vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(section.title), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+            Icon(if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, contentDescription = null)
         }
+        if (open) Text(stringResource(section.text), style = MaterialTheme.typography.bodyMedium)
     }
 }
 
 @Composable
-private fun SectionTitle(@StringRes title: Int) {
-    Text(
-        stringResource(title),
-        Modifier.semantics { heading() },
-        style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.primary,
-    )
+private fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+    }
+}
+
+@Composable
+private fun SectionTitle(@StringRes title: Int, icon: ImageVector) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        Text(
+            stringResource(title),
+            Modifier.padding(start = 12.dp).semantics { heading() },
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.primary,
+        )
+    }
 }
 
 @Composable

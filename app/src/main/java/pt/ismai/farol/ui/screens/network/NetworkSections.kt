@@ -1,5 +1,11 @@
 package pt.ismai.farol.ui.screens.network
 
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.Alignment
+import pt.ismai.farol.domain.ScoreWeights
+import pt.ismai.farol.domain.model.CheckState
+import pt.ismai.farol.ui.components.StateIcon
+import pt.ismai.farol.ui.components.color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyColumn
@@ -54,9 +60,14 @@ internal fun PortsSection(ports: List<Int>) {
 
 @Composable
 internal fun PortRow(port: Int) {
-    Column {
-        Text(stringResource(R.string.network_port, port), style = MaterialTheme.typography.labelLarge)
-        Text(stringResource(portRes(port)), style = MaterialTheme.typography.bodyMedium)
+    // Same rule as the score: the usual server ports are fine, any other deserves a look.
+    val state = if (port in ScoreWeights.EXPECTED_PORTS) CheckState.OK else CheckState.WARNING
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        StateIcon(state)
+        Column(Modifier.padding(start = 12.dp)) {
+            Text(stringResource(R.string.network_port, port), style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(portRes(port)), style = MaterialTheme.typography.bodyMedium)
+        }
     }
 }
 
@@ -86,9 +97,19 @@ internal fun portRes(port: Int): Int = when (port) {
 internal fun CveSection(cves: List<String>, onCve: (String) -> Unit) {
     Section(stringResource(R.string.network_cves)) {
         if (cves.isEmpty()) {
-            Text(stringResource(R.string.network_no_cves))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                StateIcon(CheckState.OK, withDescription = false)
+                Text(stringResource(R.string.network_no_cves), Modifier.padding(start = 12.dp))
+            }
         } else {
-            Text(pluralStringResource(R.plurals.network_cve_count, cves.size, cves.size))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                StateIcon(CheckState.FAIL, withDescription = false)
+                Text(
+                    pluralStringResource(R.plurals.network_cve_count, cves.size, cves.size),
+                    Modifier.padding(start = 12.dp),
+                    color = CheckState.FAIL.color(),
+                )
+            }
             LazyColumn(Modifier.fillMaxWidth().heightIn(max = CVE_LIST_HEIGHT).testTag("cves")) {
                 items(cves) { id -> TextButton(onClick = { onCve(id) }) { Text(id) } }
             }
