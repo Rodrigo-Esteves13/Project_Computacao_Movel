@@ -134,5 +134,8 @@ test('score settings are saved only in their encoded form', async () => {
   await assertSucceeds(setDoc(ref, { score: '21.8,17.4,17.4,17.4,13.0,13.0,40,60,40,60' }, { merge: true }));
   await assertFails(setDoc(ref, { score: '21.75,17.4,17.4,17.4,13.0,13.0,40,60,40,60' }, { merge: true }));
   await assertFails(setDoc(ref, { score: '22,18,17' }, { merge: true }));
+  // Weights that do not add up to 100.0, and a cap above 100.
+  await assertFails(setDoc(ref, { score: '21.8,17.4,17.4,17.4,13.0,13.1,40,60,40,60' }, { merge: true }));
+  await assertFails(setDoc(ref, { score: '21.8,17.4,17.4,17.4,13.0,13.0,101,60,40,60' }, { merge: true }));
   await assertFails(setDoc(ref, { score: 100 }, { merge: true }));
 });

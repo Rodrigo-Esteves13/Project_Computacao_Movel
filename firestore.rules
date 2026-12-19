@@ -15,6 +15,21 @@ service cloud.firestore {
   match /databases/{database}/documents {
     match /users/{uid} {
 
+      function validScore(text) {
+        return text is string
+          && text.matches('^([0-9]{1,3}[.][0-9],){6}([0-9]{1,3},){3}[0-9]{1,3}$')
+          && int(text.split(',')[0].replace('[.]', ''))
+            + int(text.split(',')[1].replace('[.]', ''))
+            + int(text.split(',')[2].replace('[.]', ''))
+            + int(text.split(',')[3].replace('[.]', ''))
+            + int(text.split(',')[4].replace('[.]', ''))
+            + int(text.split(',')[5].replace('[.]', '')) == 1000
+          && int(text.split(',')[6]) <= 100
+          && int(text.split(',')[7]) <= 100
+          && int(text.split(',')[8]) <= 100
+          && int(text.split(',')[9]) <= 100;
+      }
+
       function isOwner() {
         return request.auth != null && request.auth.uid == uid;
       }
@@ -69,10 +84,10 @@ service cloud.firestore {
             || (request.resource.data.timeoutSeconds is int
               && request.resource.data.timeoutSeconds >= 1
               && request.resource.data.timeoutSeconds <= 120))
-          // Score parameters: six weights (one decimal at most) and four whole caps (see ScoreSettings.encode).
+          // Score parameters: six weights with one decimal that add up to 100.0 and four whole caps
+          // of at most 100 (see ScoreSettings.encode).
           && (!('score' in request.resource.data)
-            || (request.resource.data.score is string
-              && request.resource.data.score.matches('^([0-9]{1,3}([.][0-9])?,){6}([0-9]{1,3},){3}[0-9]{1,3}$')));
+            || validScore(request.resource.data.score));
       }
     }
   }
