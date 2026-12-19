@@ -43,7 +43,6 @@
     <string name="score_cap_exposure">Known vulnerabilities (exposure)</string>
     <string name="score_cap_reputation">Flagged by several engines (reputation)</string>
     <string name="score_cap_redirect">Redirect to another domain</string>
-    <string name="score_cap_value">%1$d</string>
     <string name="score_cap_value_off">100 (off)</string>
     <string name="score_cap_slider_cd">%1$s limit</string>
     <string name="score_cap_slider_state">Maximum score %1$d</string>
@@ -51,4 +50,7 @@
     <string name="score_cap_above_recommended">Above the recommended limit (%1$d). A dangerous site with this issue could look safer than it is.</string>
     <string name="score_cap_confirm_title">Save raised limits?</string>
     <string name="score_cap_confirm_text">One or more critical limits are above Farol\'s recommendation. Raising them can make a dangerous site look safe. Save these settings anyway?</string>
+    <string name="score_leave_title">Leave without saving?</string>
+    <string name="score_leave_text">Your changes to the score settings are not saved and will be lost.</string>
+    <string name="score_leave_confirm">Discard</string>
 </resources>

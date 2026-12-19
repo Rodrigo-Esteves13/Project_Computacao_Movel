@@ -1,5 +1,8 @@
 package pt.ismai.farol.ui.screens.score
 
+import pt.ismai.farol.ui.components.rememberFeedback
+import pt.ismai.farol.ui.components.Cue
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -53,6 +56,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlin.math.roundToInt
 import pt.ismai.farol.AppContainer
 import pt.ismai.farol.R
+import pt.ismai.farol.ui.components.neonEdge
 import pt.ismai.farol.domain.Checks
 import pt.ismai.farol.domain.ScoreSettings
 import pt.ismai.farol.domain.model.CheckId
@@ -154,22 +158,33 @@ fun ScoreSettingsScreen(container: AppContainer, onBack: () -> Unit) {
     val snackbarHostState = remember { SnackbarHostState() }
     val savedMessage = stringResource(R.string.score_saved)
     var confirmingCaps by rememberSaveable { mutableStateOf(false) }
+    var confirmingLeave by rememberSaveable { mutableStateOf(false) }
+    // Leaving with changes that were not saved asks first (the system back gesture too).
+    val unsaved = saved != null && draft != saved
+    BackHandler(enabled = unsaved) { confirmingLeave = true }
 
+    val feedback = rememberFeedback()
     LaunchedEffect(savedTick) {
         if (savedTick > 0) {
+            feedback.play(Cue.SUCCESS)
             snackbarHostState.showSnackbar(savedMessage, duration = SnackbarDuration.Short)
         }
     }
 
     Scaffold(
-        topBar = { BackTopBar(stringResource(R.string.score_settings_title), onBack) },
+        topBar = {
+            BackTopBar(
+                stringResource(R.string.score_settings_title),
+                onBack = { if (unsaved) confirmingLeave = true else onBack() },
+            )
+        },
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
             if (saved != null) {
                 ScoreBottomBar(
                     draft = draft,
                     canSave = draft.isValid && draft != saved,
-                    onRebalance = vm::rebalance,
+                    onRebalance = { feedback.play(Cue.TAP); vm.rebalance() },
                     onSave = {
                         if (draft.hasRaisedCaps()) confirmingCaps = true else vm.save()
                     },
@@ -189,12 +204,25 @@ fun ScoreSettingsScreen(container: AppContainer, onBack: () -> Unit) {
                     .padding(SPACING),
                 verticalArrangement = Arrangement.spacedBy(SPACING),
             ) {
-                PresetsSection(draft, vm::applyPreset)
+                PresetsSection(draft) { feedback.play(Cue.TAP); vm.applyPreset(it) }
                 WhyRecommendedCard()
                 WeightsSection(draft, vm::setWeight)
                 CriticalLimitsSection(draft, vm::setCap)
             }
         }
+    }
+
+    if (confirmingLeave) {
+        ConfirmDialog(
+            title = R.string.score_leave_title,
+            target = stringResource(R.string.score_leave_text),
+            onConfirm = {
+                confirmingLeave = false
+                onBack()
+            },
+            onCancel = { confirmingLeave = false },
+            confirmLabel = R.string.score_leave_confirm,
+        )
     }
 
     if (confirmingCaps) {
@@ -233,7 +261,7 @@ private fun PresetsSection(draft: ScoreSettings, onApply: (ScoreSettings) -> Uni
 
 @Composable
 private fun WhyRecommendedCard() {
-    Card(Modifier.fillMaxWidth()) {
+    Card(Modifier.fillMaxWidth().neonEdge()) {
         Column(Modifier.padding(SPACING), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 stringResource(R.string.score_why_title),
@@ -461,10 +489,15 @@ private fun SteppedSlider(
     contentDescription: String,
     stateDescription: String,
 ) {
+    val feedback = rememberFeedback()
     Slider(
         value = value.toFloat(),
         // Snapped here rather than with `steps`, which would draw hundreds of tick marks.
-        onValueChange = { onValueChange((it / step).roundToInt() * step) },
+        onValueChange = {
+            val snapped = (it / step).roundToInt() * step
+            if (snapped != value) feedback.play(Cue.TICK)
+            onValueChange(snapped)
+        },
         valueRange = 0f..max.toFloat(),
         modifier = Modifier
             .fillMaxWidth()

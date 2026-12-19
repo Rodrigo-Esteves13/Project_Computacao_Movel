@@ -1,5 +1,7 @@
 package pt.ismai.farol.ui
 
+import androidx.compose.ui.test.onNodeWithContentDescription
+import org.junit.Assert.assertEquals
 import android.app.Application
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assert
@@ -52,5 +54,27 @@ class ScoreSettingsScreenTest {
         field.performScrollTo().performTextReplacement("33,3")
         field.performTextReplacement("33,33")
         field.assert(hasText("33,3"))
+    }
+
+    @Test
+    fun leavingWithUnsavedChangesAsksFirst() {
+        val container = AppContainer(ApplicationProvider.getApplicationContext<Application>())
+        var left = 0
+        compose.setContent { ScoreSettingsScreen(container, onBack = { left++ }) }
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Save")).fetchSemanticsNodes().isNotEmpty() }
+
+        // Nothing changed: back leaves at once.
+        compose.onNodeWithContentDescription("Back").performClick()
+        assertEquals(1, left)
+
+        compose.onNode(hasContentDescription("Certificate", substring = true, ignoreCase = true) and
+            hasContentDescription("weight", substring = true))
+            .performScrollTo()
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(300f) }
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithText("Leave without saving?").assertExists()
+        assertEquals(1, left)
+        compose.onNodeWithText("Discard").performClick()
+        assertEquals(2, left)
     }
 }
