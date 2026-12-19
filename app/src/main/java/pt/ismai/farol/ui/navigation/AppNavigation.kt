@@ -1,5 +1,12 @@
 package pt.ismai.farol.ui.navigation
 
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -94,10 +101,20 @@ fun MainProgram(
     }
 }
 
+private const val NAV_MS = 280
+
 /** One composable for each route. */
 @Composable
 fun AppNavigation(navController: NavHostController, container: AppContainer, startDestination: String) {
-    NavHost(navController, startDestination = startDestination) {
+    NavHost(
+        navController,
+        startDestination = startDestination,
+        // A short slide with a fade, a little scale on the way out: the screens glide, not jump.
+        enterTransition = { fadeIn(tween(NAV_MS)) + slideInHorizontally(tween(NAV_MS)) { it / 12 } + scaleIn(tween(NAV_MS), 0.97f) },
+        exitTransition = { fadeOut(tween(NAV_MS / 2)) + scaleOut(tween(NAV_MS), 0.97f) },
+        popEnterTransition = { fadeIn(tween(NAV_MS)) + scaleIn(tween(NAV_MS), 0.97f) },
+        popExitTransition = { fadeOut(tween(NAV_MS / 2)) + slideOutHorizontally(tween(NAV_MS)) { it / 12 } },
+    ) {
         composable(Routes.AUTH) {
             AuthScreen(viewModel(factory = AuthViewModel.factory(container)))
         }

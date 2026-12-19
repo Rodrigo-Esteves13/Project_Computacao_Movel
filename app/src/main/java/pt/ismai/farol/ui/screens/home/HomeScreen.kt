@@ -1,5 +1,7 @@
 package pt.ismai.farol.ui.screens.home
 
+import pt.ismai.farol.ui.components.rememberFeedback
+import pt.ismai.farol.ui.components.Cue
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -95,7 +97,12 @@ private fun HomeContent(
             SearchField(ui.text, onTextChange, onAnalyze, Modifier.fillMaxWidth(), ui.error?.let { stringResource(it) })
         }
         item {
-            Button(onClick = onAnalyze, enabled = ui.text.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
+            val feedback = rememberFeedback()
+            Button(
+                onClick = { feedback.play(Cue.TAP); onAnalyze() },
+                enabled = ui.text.isNotBlank(),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 Text(stringResource(R.string.home_analyze))
             }
         }
