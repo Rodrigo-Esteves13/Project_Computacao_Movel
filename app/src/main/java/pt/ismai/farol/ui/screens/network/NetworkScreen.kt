@@ -36,6 +36,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import pt.ismai.farol.AppContainer
 import pt.ismai.farol.R
+import pt.ismai.farol.ui.components.neonEdge
 import pt.ismai.farol.domain.model.NetworkResult
 import pt.ismai.farol.ui.components.CheckCard
 import pt.ismai.farol.ui.screens.common.BackTopBar
@@ -163,7 +164,7 @@ private fun VerdictBanner(check: Check) {
             return
         }
     }
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = state.color().copy(alpha = 0.14f))) {
+    Card(Modifier.fillMaxWidth().neonEdge(state.color()), colors = CardDefaults.cardColors(containerColor = state.color().copy(alpha = 0.14f))) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             StateIcon(state, Modifier.size(40.dp), withDescription = false)
             Column(Modifier.padding(start = 16.dp)) {

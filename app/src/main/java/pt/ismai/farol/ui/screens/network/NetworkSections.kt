@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import pt.ismai.farol.R
+import pt.ismai.farol.ui.components.neonEdge
 import pt.ismai.farol.domain.CveNames
 import pt.ismai.farol.domain.model.CveDetails
 
@@ -42,7 +43,7 @@ private const val CVE_PAGE = "https://nvd.nist.gov/vuln/detail/"
 /** A titled card of the network screen. */
 @Composable
 internal fun Section(title: String, content: @Composable () -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
+    Card(Modifier.fillMaxWidth().neonEdge()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
             content()

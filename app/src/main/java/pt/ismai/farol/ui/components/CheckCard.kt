@@ -48,9 +48,9 @@ fun CheckCard(v: Check, onClick: (() -> Unit)?, modifier: Modifier = Modifier) {
     val cardModifier = appear.fillMaxWidth().semantics(mergeDescendants = true) {}
     // The clickable Card keeps the touch ripple inside its rounded corners.
     if (onClick != null) {
-        Card(onClick = onClick, modifier = cardModifier) { CheckContent(v) }
+        Card(onClick = onClick, modifier = cardModifier.neonEdge()) { CheckContent(v) }
     } else {
-        Card(cardModifier) { CheckContent(v) }
+        Card(cardModifier.neonEdge()) { CheckContent(v) }
     }
 }
 

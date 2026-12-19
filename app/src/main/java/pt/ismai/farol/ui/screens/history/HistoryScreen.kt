@@ -40,6 +40,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import pt.ismai.farol.AppContainer
 import pt.ismai.farol.R
+import pt.ismai.farol.ui.components.neonEdge
 import pt.ismai.farol.domain.model.AnalysisSummary
 import pt.ismai.farol.ui.components.EmptyState
 import pt.ismai.farol.ui.screens.common.BackTopBar
@@ -145,7 +146,7 @@ private fun ArchiveHeader(count: Int, open: Boolean, onToggle: () -> Unit) {
 @Composable
 private fun HistoryItem(item: AnalysisSummary, onOpen: () -> Unit, onDelete: () -> Unit) {
     var confirming by rememberSaveable { mutableStateOf(false) }
-    Card(onClick = onOpen, modifier = Modifier.fillMaxWidth()) {
+    Card(onClick = onOpen, modifier = Modifier.fillMaxWidth().neonEdge()) {
         Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(item.target, style = MaterialTheme.typography.titleMedium)

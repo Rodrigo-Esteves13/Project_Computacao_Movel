@@ -1,5 +1,14 @@
 package pt.ismai.farol.ui.components
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -7,29 +16,28 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import android.content.Context
-import android.media.AudioManager
-import android.media.ToneGenerator
-import androidx.compose.animation.core.animateIntAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.text
-import androidx.compose.ui.text.AnnotatedString
-import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import pt.ismai.farol.R
@@ -39,8 +47,9 @@ import pt.ismai.farol.ui.theme.FarolTheme
 private const val COUNT_UP_MS = 800
 private const val MAX_SCORE = 100f
 private val RING_SIZE = 180.dp
-private const val TONE_VOLUME = 60
-private const val TONE_MS = 500L
+private const val TICKS = 60
+private const val SCAN_MS = 1400
+private const val START_ANGLE = -90f
 
 /** Critical 0-49, Warning 50-79, Good 80-100. */
 fun stateForScore(score: Int): CheckState = when {
@@ -69,12 +78,12 @@ fun ScoreGauge(score: Int?, modifier: Modifier = Modifier, analyzing: Boolean = 
     ) {
         Box(contentAlignment = Alignment.Center) {
             // Decoration only: the number and the label already say everything.
-            CircularProgressIndicator(
-                progress = { shown / MAX_SCORE },
+            Ring(
+                fraction = shown / MAX_SCORE,
+                color = if (analyzing && score == null) MaterialTheme.colorScheme.secondary else state.color(),
+                track = MaterialTheme.colorScheme.surfaceVariant,
+                scanning = analyzing && score == null,
                 modifier = Modifier.size(RING_SIZE).clearAndSetSemantics {},
-                color = state.color(),
-                strokeWidth = 10.dp,
-                trackColor = MaterialTheme.colorScheme.surfaceVariant,
             )
             val final = score?.toString() ?: "—"
             Text(
@@ -95,33 +104,72 @@ fun ScoreGauge(score: Int?, modifier: Modifier = Modifier, analyzing: Boolean = 
 
 @Composable
 private fun ResultTone(score: Int?, analyzing: Boolean) {
-    val context = LocalContext.current
+    val feedback = rememberFeedback()
     var waiting by remember { mutableStateOf(analyzing) }
     LaunchedEffect(analyzing) {
         if (analyzing) {
             waiting = true
         } else if (waiting) {
             waiting = false
-            if (score != null) playTone(context, stateForScore(score))
+            if (score != null) {
+                feedback.play(
+                    when (stateForScore(score)) {
+                        CheckState.OK -> Cue.SUCCESS
+                        CheckState.FAIL -> Cue.ERROR
+                        else -> Cue.WARNING
+                    },
+                )
+            }
         }
     }
 }
 
-/** A device that cannot play the tone just stays quiet. */
-private suspend fun playTone(context: Context, state: CheckState) {
-    val audio = context.getSystemService(AudioManager::class.java) ?: return
-    if (audio.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
-    val tone = when (state) {
-        CheckState.OK -> ToneGenerator.TONE_PROP_ACK
-        CheckState.FAIL -> ToneGenerator.TONE_PROP_NACK
-        else -> ToneGenerator.TONE_PROP_BEEP
-    }
-    val generator = runCatching { ToneGenerator(AudioManager.STREAM_NOTIFICATION, TONE_VOLUME) }.getOrNull() ?: return
-    try {
-        generator.startTone(tone)
-        delay(TONE_MS)
-    } finally {
-        generator.release()
+/**
+ * The gauge ring: tick marks, a glowing arc that fills with the score and, while the analysis is
+ * still running, a light that sweeps around it.
+ */
+@Composable
+private fun Ring(fraction: Float, color: Color, track: Color, scanning: Boolean, modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "scan")
+    val angle by transition.animateFloat(
+        0f, 360f, infiniteRepeatable(tween(SCAN_MS, easing = LinearEasing), RepeatMode.Restart), label = "angle",
+    )
+    Canvas(modifier) {
+        val stroke = 10.dp.toPx()
+        val inset = 16.dp.toPx()
+        val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
+        val topLeft = Offset(inset, inset)
+        // Tick marks around the ring; the ones the score has reached take its colour.
+        val reached = (fraction.coerceIn(0f, 1f) * TICKS).toInt()
+        val radius = size.minDimension / 2
+        repeat(TICKS) { i ->
+            val long = i % 5 == 0
+            val length = if (long) 7.dp.toPx() else 4.dp.toPx()
+            rotate(i * 360f / TICKS, center) {
+                drawLine(
+                    color = if (i < reached) color.copy(alpha = 0.9f) else track,
+                    start = Offset(center.x, center.y - radius + 1.dp.toPx()),
+                    end = Offset(center.x, center.y - radius + 1.dp.toPx() + length),
+                    strokeWidth = if (long) 2.dp.toPx() else 1.dp.toPx(),
+                    cap = StrokeCap.Round,
+                )
+            }
+        }
+        drawArc(track, 0f, 360f, false, topLeft, arcSize, style = Stroke(stroke))
+        if (scanning) {
+            rotate(angle, center) {
+                drawArc(
+                    brush = Brush.sweepGradient(0f to Color.Transparent, 0.28f to color, 0.281f to Color.Transparent, center = center),
+                    startAngle = 0f, sweepAngle = 100f, useCenter = false,
+                    topLeft = topLeft, size = arcSize, style = Stroke(stroke, cap = StrokeCap.Round),
+                )
+            }
+        } else {
+            val sweep = 360f * fraction.coerceIn(0f, 1f)
+            // The glow: the same arc, wider and faint, under the sharp one.
+            drawArc(color.copy(alpha = 0.18f), START_ANGLE, sweep, false, topLeft, arcSize, style = Stroke(stroke * 2.2f, cap = StrokeCap.Round))
+            drawArc(color, START_ANGLE, sweep, false, topLeft, arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
+        }
     }
 }
 
