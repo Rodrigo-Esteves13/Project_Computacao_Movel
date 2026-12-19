@@ -1,5 +1,12 @@
 package pt.ismai.farol.ui.theme
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.material3.Typography
+import androidx.compose.material3.Shapes
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -52,6 +59,21 @@ private val LightColorScheme = lightColorScheme(
     onSecondaryContainer = DarkTextOnLight,
 )
 
+/** Large figures (the score, the weights) use a monospace face: it reads like an instrument panel. */
+private val FarolTypography = Typography().let {
+    it.copy(
+        displayLarge = it.displayLarge.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold),
+        titleLarge = it.titleLarge.copy(letterSpacing = 0.4.sp),
+        labelLarge = it.labelLarge.copy(letterSpacing = 0.8.sp),
+    )
+}
+
+private val FarolShapes = Shapes(
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(24.dp),
+)
+
 /** State colors of the current theme (dark or light). */
 val LocalStateColors = staticCompositionLocalOf { DarkStateColors }
 
@@ -68,6 +90,11 @@ fun ThemePref.isDark(): Boolean = when (this) {
 fun FarolTheme(theme: ThemePref = ThemePref.SYSTEM, content: @Composable () -> Unit) {
     val dark = theme.isDark()
     CompositionLocalProvider(LocalStateColors provides if (dark) DarkStateColors else LightStateColors) {
-        MaterialTheme(colorScheme = if (dark) DarkColorScheme else LightColorScheme, content = content)
+        MaterialTheme(
+            colorScheme = if (dark) DarkColorScheme else LightColorScheme,
+            typography = FarolTypography,
+            shapes = FarolShapes,
+            content = content,
+        )
     }
 }
