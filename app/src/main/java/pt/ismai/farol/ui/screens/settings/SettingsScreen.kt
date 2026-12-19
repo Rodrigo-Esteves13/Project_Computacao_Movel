@@ -1,5 +1,12 @@
 package pt.ismai.farol.ui.screens.settings
 
+import pt.ismai.farol.ui.components.uiSoundsFlow
+import pt.ismai.farol.ui.components.setUiSounds
+import pt.ismai.farol.ui.components.rememberFeedback
+import pt.ismai.farol.ui.components.Cue
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.animation.animateContentSize
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -74,6 +81,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import pt.ismai.farol.AppContainer
 import pt.ismai.farol.R
+import pt.ismai.farol.ui.components.neonEdge
 import pt.ismai.farol.domain.AuthSession
 import pt.ismai.farol.domain.cleanApiKey
 import pt.ismai.farol.domain.model.ThemePref
@@ -117,6 +125,7 @@ fun SettingsScreen(
                 SettingsCard { ThemeSection(ready.theme, vm::chooseTheme) }
                 SettingsCard { TimeoutSection(ready.timeoutSeconds, vm::chooseTimeout) }
                 SettingsCard { ScoreSection(onScoreSettings) }
+                SettingsCard { SoundsSection() }
                 // Favorites only live in an account, so the background check needs one.
                 if (ready.session is AuthSession.SignedIn) {
                     SettingsCard { DailyCheckSection(ready.dailyCheck, vm::chooseDailyCheck) }
@@ -148,6 +157,30 @@ private fun TimeoutSection(current: Int, onChoose: (Int) -> Unit) {
         RadioOption(stringResource(R.string.settings_timeout_value, seconds), seconds == current) {
             onChoose(seconds)
         }
+    }
+}
+
+/** The small sounds that answer a touch; the vibration follows the system's own setting. */
+@Composable
+private fun SoundsSection() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val on by remember(context) { context.uiSoundsFlow() }.collectAsStateWithLifecycle(initialValue = true)
+    val feedback = rememberFeedback()
+    SectionTitle(R.string.settings_sounds_title, Icons.Filled.GraphicEq)
+    Row(
+        Modifier.fillMaxWidth().toggleable(on, role = Role.Switch) { enabled ->
+            scope.launch { context.setUiSounds(enabled) }
+            if (enabled) feedback.play(Cue.TAP)
+        },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            stringResource(R.string.settings_sounds_text),
+            modifier = Modifier.weight(1f).padding(end = 16.dp),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Switch(checked = on, onCheckedChange = null)
     }
 }
 
@@ -346,7 +379,7 @@ private fun AboutRow(section: AboutSection) {
 
 @Composable
 private fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
+    Card(Modifier.fillMaxWidth().neonEdge()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
     }
 }

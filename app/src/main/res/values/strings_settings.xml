@@ -30,4 +30,6 @@
 
     <string name="settings_about_limits_title">Limitations</string>
     <string name="settings_about_limits_text">A high score does not guarantee that a site is legitimate: a scam site can have a valid certificate. External databases may be out of date, and the absence of open ports or known vulnerabilities does not mean they do not exist. Use Farol as decision support, not as a verdict.</string>
+    <string name="settings_sounds_title">Sounds and feedback</string>
+    <string name="settings_sounds_text">Short sounds for taps and results. Vibration follows your phone\'s touch feedback setting, and nothing plays in silent mode.</string>
 </resources>
