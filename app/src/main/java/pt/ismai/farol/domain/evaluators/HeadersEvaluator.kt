@@ -14,7 +14,7 @@ import pt.ismai.farol.domain.Texts
  * Weight 20. HSTS 6 (3 if its max-age is shorter than 6 months, 0 if it is 0), CSP 5,
  * X-Content-Type-Options 3, X-Frame-Options (or frame-ancestors in the CSP) 3, Referrer-Policy 3.
  * A header only counts if its value really protects: a useless value earns nothing.
- * >=16 OK, >=8 WARNING, otherwise FAIL.
+ * >=16 OK, otherwise WARNING: missing headers make a site less protected, never dangerous.
  */
 class HeadersEvaluator(private val texts: Texts) {
     /** [earned] is how many of [points] the site gets: 0 when missing or useless, less than [points] when weak. */
@@ -50,11 +50,7 @@ class HeadersEvaluator(private val texts: Texts) {
         val normalized = headers.entries.associate { (k, v) -> k.lowercase(Locale.ROOT).trim() to v.lowercase(Locale.ROOT) }
         val earned = rules.map { it to it.earned(normalized) }
         val points = earned.sumOf { it.second }
-        val state = when {
-            points >= ScoreWeights.HEADERS_THRESHOLD_OK -> CheckState.OK
-            points >= ScoreWeights.HEADERS_THRESHOLD_WARNING -> CheckState.WARNING
-            else -> CheckState.FAIL
-        }
+        val state = if (points >= ScoreWeights.HEADERS_THRESHOLD_OK) CheckState.OK else CheckState.WARNING
         return Check(
             id = ID,
             title = Checks.title(texts, ID),

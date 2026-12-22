@@ -64,7 +64,6 @@ object ScoreWeights {
     const val HEADER_FRAME = 3
     const val HEADER_REFERRER = 3
     const val HEADERS_THRESHOLD_OK = 16
-    const val HEADERS_THRESHOLD_WARNING = 8
 
     // Email anti-spoofing (they add up to 20).
     const val EMAIL_SPF = 8
@@ -75,9 +74,14 @@ object ScoreWeights {
     /** A strong DMARC policy applied to only part of the mail (pct below 100): half the points. */
     const val EMAIL_DMARC_POLICY_PARTIAL = 3
     const val DMARC_FULL_PCT = 100
+    /** Least a domain without mail servers gets when SPF is missing: it has no email to protect, only its name. */
+    const val EMAIL_NO_MAIL_MIN = 10
 
     // Exposure: starts at the maximum and loses points for each port a website is not expected to
     // have open. SSH (22) is expected: servers are managed through it, and github.com also serves git on it.
+    // 8080 and 8443 are the alternative web ports, open on every site behind services such as Cloudflare.
     const val EXPOSURE_PORT_PENALTY = 3
-    val EXPECTED_PORTS: Set<Int> = setOf(22, 80, 443)
+    val EXPECTED_PORTS: Set<Int> = setOf(22, 80, 443, 8080, 8443)
+    /** At home nobody manages a server from outside: SSH or an alternative web port deserves a look. */
+    val EXPECTED_PORTS_HOME: Set<Int> = setOf(80, 443)
 }

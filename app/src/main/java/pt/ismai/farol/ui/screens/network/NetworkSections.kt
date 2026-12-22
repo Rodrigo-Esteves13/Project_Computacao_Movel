@@ -61,8 +61,8 @@ internal fun PortsSection(ports: List<Int>) {
 
 @Composable
 internal fun PortRow(port: Int) {
-    // Same rule as the score: the usual server ports are fine, any other deserves a look.
-    val state = if (port in ScoreWeights.EXPECTED_PORTS) CheckState.OK else CheckState.WARNING
+    // Same rule as the verdict above: at home only the web ports are usual.
+    val state = if (port in ScoreWeights.EXPECTED_PORTS_HOME) CheckState.OK else CheckState.WARNING
     Row(verticalAlignment = Alignment.CenterVertically) {
         StateIcon(state)
         Column(Modifier.padding(start = 12.dp)) {

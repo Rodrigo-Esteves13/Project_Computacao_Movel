@@ -56,4 +56,9 @@ class ExposureEvaluatorTest {
         verify(listOf(443), listOf("CVE-2021-44228"), 0, CheckState.FAIL)
         verify(emptyList(), listOf("CVE-2021-44228"), 0, CheckState.FAIL)
     }
+
+    @Test
+    fun alternativeWebPortsAreNormalForASite() {
+        verify(listOf(80, 443, 8080, 8443), emptyList(), 15, CheckState.OK)
+    }
 }

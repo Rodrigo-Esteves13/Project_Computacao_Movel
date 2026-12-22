@@ -216,7 +216,7 @@ internal class Checkers(
 
     /**
      * "www." counts as its parent, the same site, in every lookup. SPF of that name, DMARC of it or
-     * else of the registered domain, plus informational MX in the detail.
+     * else of the registered domain, plus the MX: without mail servers a missing SPF costs less.
      * If a TXT query fails, the result is UNAVAILABLE (no penalty).
      */
     suspend fun email(domain: String): Check = try {
@@ -252,6 +252,7 @@ internal class Checkers(
         val evaluated = emailEvaluator.evaluate(
             spf.records.singleOrNull(), dmarc.records.singleOrNull(), dmarcInherited,
             spfDuplicated = spf.records.size > 1, dmarcDuplicated = dmarc.records.size > 1,
+            noMail = mx?.isEmpty() == true,
         )
         val base = if (extras == null) evaluated else evaluated.copy(detail = evaluated.detail + "\n" + extras)
         val note = when {
@@ -293,7 +294,7 @@ internal class Checkers(
         return TxtResult(emptyList(), failed)
     }
 
-    /** MX is informational only: any failure -> null (no note). */
+    /** Any failure -> null (no note). */
     private suspend fun queryMx(domain: String): List<String>? = try {
         query(domain, DnsApi.TYPE_MX)?.let { mxServers(it) }
     } catch (e: IOException) {

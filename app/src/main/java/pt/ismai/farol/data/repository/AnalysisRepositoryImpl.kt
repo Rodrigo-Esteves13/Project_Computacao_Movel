@@ -30,6 +30,7 @@ import pt.ismai.farol.domain.Checks
 import pt.ismai.farol.domain.ScoreCalculator
 import pt.ismai.farol.domain.ScoreSettings
 import pt.ismai.farol.domain.TargetNormalizer
+import pt.ismai.farol.domain.ScoreWeights
 import pt.ismai.farol.domain.evaluators.ExposureEvaluator
 import pt.ismai.farol.domain.model.AnalysisProgress
 import pt.ismai.farol.domain.model.AnalysisResult
@@ -296,7 +297,7 @@ internal class AnalysisRepositoryImpl(
         val ports = record.ports.orEmpty().distinct().sorted()
         val cves = CveNames.newestFirst(record.vulns.orEmpty())
         return NetworkResult(
-            ip, connectionType, ports, cves, ExposureEvaluator(domainTexts).evaluate(ports, cves),
+            ip, connectionType, ports, cves, ExposureEvaluator(domainTexts, ScoreWeights.EXPECTED_PORTS_HOME).evaluate(ports, cves),
             hostnames = record.hostnames.orEmpty(),
             software = record.cpes.orEmpty().map(SoftwareNames::readable),
         )

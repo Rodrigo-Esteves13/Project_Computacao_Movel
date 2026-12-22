@@ -55,6 +55,7 @@
     <string name="email_explanation">SPF and DMARC are public records that say who may send email on behalf of this domain. Without them, it is easier for someone to send fake emails pretending to be this site.</string>
     <string name="email_summary_protected">Protected against fake emails</string>
     <string name="email_summary_partial">Partial protection against fake emails</string>
+    <string name="email_summary_no_mail">No email here, but its name could be faked</string>
     <string name="email_summary_none">No protection against fake emails</string>
     <string name="email_spf_duplicated">SPF: there is more than one SPF record, which makes it invalid.</string>
     <string name="email_spf_missing">SPF: missing.</string>
@@ -72,10 +73,10 @@
     <string name="email_tls_rpt_present">TLS-RPT: present (delivery failures are reported).</string>
     <string name="email_tls_rpt_not_set">TLS-RPT: not set.</string>
 
-    <string name="exposure_explanation">This data comes from a public database (Shodan InternetDB); the app does not run scans. Every open port is a possible entry point. Ports 22 (SSH), 80 and 443 are normal for a website.</string>
+    <string name="exposure_explanation">This data comes from a public database (Shodan InternetDB); the app does not run scans. Every open port is a possible entry point. Ports 22 (SSH), 80, 443, 8080 and 8443 are normal for a website.</string>
     <string name="exposure_summary_no_ports">No known open ports</string>
     <string name="exposure_summary_web_only">Only normal server ports</string>
-    <string name="exposure_flaws_detail">Known flaws (CVE) associated with this address: %1$s. Outdated software with public flaws is an easy target.</string>
+    <string name="exposure_flaws_detail">Possible flaws (CVE) for this address: %1$s. The database deduces them from the software version the server announces, so some may already be fixed.</string>
     <string name="exposure_no_port_record">There is no record of open ports.</string>
     <string name="exposure_open_ports">Open ports: %1$s.</string>
 
@@ -124,8 +125,8 @@
         <item quantity="other">%1$s open ports beyond the normal ones</item>
     </plurals>
     <plurals name="exposure_summary_flaws">
-        <item quantity="one">%1$s known security flaw</item>
-        <item quantity="other">%1$s known security flaws</item>
+        <item quantity="one">%1$s possible security flaw</item>
+        <item quantity="other">%1$s possible security flaws</item>
     </plurals>
     <plurals name="reputation_flagged">
         <item quantity="one">Flagged as malicious by %1$s engine</item>

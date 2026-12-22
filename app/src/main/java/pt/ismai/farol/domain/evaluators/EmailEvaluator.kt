@@ -13,11 +13,13 @@ import pt.ismai.farol.domain.Texts
  * Weight 20. spf/dmarc = already-cleaned TXT record text, or null if absent.
  * SPF (v=spf1) 8 (4 if it is neutral: it ends in ?all, or has no "all" and no "redirect="; 0 if it ends
  * in +all because anyone may send), DMARC (v=DMARC1) 6, DMARC with p=quarantine or p=reject 6 (3 if pct
- * is below 100). A domain with more than one SPF or DMARC record gets nothing for that record.
+ * is below 100). A domain without mail servers and without SPF gets at least 10. A domain with more
+ * than one SPF or DMARC record gets nothing for that record.
  */
 class EmailEvaluator(private val texts: Texts) {
     /**
      * [dmarcInherited]: the DMARC record belongs to a parent domain, so its "sp=" policy applies if present.
+     * [noMail]: the domain has no mail servers, so a missing SPF is less serious.
      * [spfDuplicated] and [dmarcDuplicated]: the domain publishes more than one such record.
      */
     fun evaluate(
@@ -26,6 +28,7 @@ class EmailEvaluator(private val texts: Texts) {
         dmarcInherited: Boolean = false,
         spfDuplicated: Boolean = false,
         dmarcDuplicated: Boolean = false,
+        noMail: Boolean = false,
     ): Check {
         val hasSpf = !spfDuplicated && beginsWith(spf, "v=spf1")
         val qualifier = allQualifier(spf.orEmpty())
@@ -41,7 +44,10 @@ class EmailEvaluator(private val texts: Texts) {
             partial -> ScoreWeights.EMAIL_DMARC_POLICY_PARTIAL
             else -> ScoreWeights.EMAIL_DMARC_POLICY
         }
-        val points = spfPoints + (if (hasDmarc) ScoreWeights.EMAIL_DMARC else 0) + policyPoints
+        val earned = spfPoints + (if (hasDmarc) ScoreWeights.EMAIL_DMARC else 0) + policyPoints
+        // A wrong SPF is a mistake of its own; only a missing one is excused.
+        val excused = noMail && !hasSpf && !spfDuplicated
+        val points = if (excused) earned.coerceAtLeast(ScoreWeights.EMAIL_NO_MAIL_MIN) else earned
         val spfText = if (spfDuplicated) {
             texts.get(R.string.email_spf_duplicated)
         } else {
@@ -56,7 +62,7 @@ class EmailEvaluator(private val texts: Texts) {
             id = ID,
             title = Checks.title(texts, ID),
             state = stateForPoints(points, WEIGHT),
-            summary = texts.get(summary(hasSpf, hasDmarc, strong)),
+            summary = texts.get(if (excused && !hasDmarc) R.string.email_summary_no_mail else summary(hasSpf, hasDmarc, strong)),
             detail = "$spfText\n$dmarcText\n\n" + texts.get(R.string.email_explanation),
             points = points,
             weight = WEIGHT,

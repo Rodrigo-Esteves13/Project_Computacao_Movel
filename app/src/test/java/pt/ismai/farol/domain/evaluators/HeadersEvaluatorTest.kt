@@ -56,10 +56,10 @@ class HeadersEvaluatorTest {
     }
 
     @Test
-    fun noneGives0Fail() {
+    fun noneGives0ButOnlyWarns() {
         val v = headersEvaluator.evaluate(emptyMap())
         assertEquals(0, v.points)
-        assertEquals(CheckState.FAIL, v.state)
+        assertEquals(CheckState.WARNING, v.state)
         assertTrue(v.detail.contains("Strict-Transport-Security"))
         assertTrue(v.detail.contains("Referrer-Policy"))
     }
@@ -82,13 +82,13 @@ class HeadersEvaluatorTest {
     }
 
     @Test
-    fun threshold8IsWarning() {
+    fun below16IsAWarning() {
         val eight = headersEvaluator.evaluate(mapOf(csp, xcto))
         assertEquals(8, eight.points)
         assertEquals(CheckState.WARNING, eight.state)
         val six = headersEvaluator.evaluate(mapOf(hsts))
         assertEquals(6, six.points)
-        assertEquals(CheckState.FAIL, six.state)
+        assertEquals(CheckState.WARNING, six.state)
     }
 
     @Test

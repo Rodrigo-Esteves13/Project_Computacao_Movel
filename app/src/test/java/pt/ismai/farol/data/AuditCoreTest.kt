@@ -304,4 +304,15 @@ class AuditCoreTest {
         assertEquals(-1L, daysRemaining(now.minusSeconds(7_200), now))
         assertEquals(30L, daysRemaining(now.plusSeconds(30 * 86_400L + 7_200), now))
     }
+
+    @Test fun aDomainWithoutMailServersLosesLessForAMissingSpf() = runTest {
+        val noMail = World().analyze("example.com").check(CheckId.EMAIL)
+        assertEquals(10, noMail.points)
+        assertEquals(CheckState.WARNING, noMail.state)
+        val withMail = World().apply { mx += "example.com" }.analyze("example.com").check(CheckId.EMAIL)
+        assertEquals(0, withMail.points)
+        // An SPF that lets anyone send is a mistake, with or without mail servers.
+        val open = World().apply { txt["example.com"] = listOf("v=spf1 +all") }
+        assertEquals(0, open.analyze("example.com").check(CheckId.EMAIL).points)
+    }
 }

@@ -106,6 +106,8 @@ class AnalysisRepositoryTest {
             ptRegistration
         }
         var mtaSts = false
+        /** The domain has a mail server, so a missing SPF costs all its points. */
+        var mail = false
         /** TXT records by DNS name. */
         var txt: Map<String, String> = emptyMap()
         var siteError: (() -> java.io.IOException)? = null
@@ -121,6 +123,7 @@ class AnalysisRepositoryTest {
                     type == DnsApi.TYPE_TXT && name in txt -> listOf(DnsRecord(name, 16, "\"${txt.getValue(name)}\""))
                     type == DnsApi.TYPE_TXT && mtaSts && name.startsWith("_mta-sts.") ->
                         listOf(DnsRecord(name, 16, "\"v=STSv1; id=1\""))
+                    type == DnsApi.TYPE_MX && mail -> listOf(DnsRecord(name, 15, "10 mail.example.com."))
                     type == DnsApi.TYPE_A && !noIpv4 -> listOf(DnsRecord(name, 1, "93.184.216.34"))
                     type == DnsApi.TYPE_AAAA && ipv6 -> listOf(DnsRecord(name, 28, "2606:2800::1"))
                     type == DnsApi.TYPE_CAA && caa -> listOf(DnsRecord(name, 257, "0 issue \"letsencrypt.org\""))
@@ -253,6 +256,7 @@ class AnalysisRepositoryTest {
     private suspend fun emailSummary(typed: String, txt: Map<String, String>): Pair<String, Int> {
         val s = setup()
         s.fakes.txt = txt
+        s.fakes.mail = true
         val email = s.repo.analyze(typed).last().completed.first { it.id == CheckId.EMAIL }
         return email.summary to email.points
     }

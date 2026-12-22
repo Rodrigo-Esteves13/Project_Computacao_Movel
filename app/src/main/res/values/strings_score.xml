@@ -31,8 +31,8 @@
     <string name="score_note_certificate">Full points if valid for more than 30 days; part if 8 to 30 days left; little if 7 days or less; zero if expired, invalid or without HTTPS.</string>
     <string name="score_note_age">Full points if older than 365 days; part from 90 to 365 days; little from 30 to 89 days; zero under 30 days.</string>
     <string name="score_note_headers">HSTS (6 of 20 points, half if shorter than 180 days), Content-Security-Policy (5), X-Content-Type-Options (3), X-Frame-Options (3), Referrer-Policy (3).</string>
-    <string name="score_note_email">SPF (8 of 20, half if neutral, zero if +all), a DMARC record (6), and a strong DMARC policy (6, half if applied to only part of the mail).</string>
-    <string name="score_note_exposure">Starts full and loses a fifth (3 of 15) for each open port other than 22, 80 and 443, or drops to zero if known vulnerabilities are found.</string>
+    <string name="score_note_email">SPF (8 of 20, half if neutral, zero if +all), a DMARC record (6), and a strong DMARC policy (6, half if applied to only part of the mail). A domain without mail servers and without SPF gets at least 10.</string>
+    <string name="score_note_exposure">Starts full and loses a fifth (3 of 15) for each open port other than 22, 80, 443, 8080 and 8443, or drops to zero if possible vulnerabilities (CVE) are listed.</string>
     <string name="score_note_reputation">Full points if no engine flags it; about half if only suspicious; low if 1 or 2 engines say malicious; zero if more than 2. Needs your own VirusTotal key.</string>
 
     <string name="score_caps_title">Critical limits (advanced)</string>
