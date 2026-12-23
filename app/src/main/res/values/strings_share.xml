@@ -1,7 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="share_confirm_title">Analyze this address?</string>
-    <string name="share_confirm_text">%1$s was shared with Farol. Analyzing it sends it to external services, contacts the site if it is a domain, and saves the result to your history.</string>
+    <string name="share_confirm_text">The text you sent to Farol has the address %1$s. Analyzing it sends it to external services, contacts the site if it is a domain, and saves the result to your history.</string>
     <string name="share_confirm_analyze">Analyze</string>
     <string name="share_confirm_cancel">Cancel</string>
+    <!-- Shown by Android in the share sheet and in the text selection menu of other apps. -->
+    <string name="share_open_with">Open with Farol</string>
+    <string name="share_nothing_copied">Nothing copied. In the message, touch and hold and choose Copy first.</string>
+    <string name="share_choose_title">Which address do you want to analyze?</string>
+    <string name="share_choose_text">The text has more than one address. Analyzing one sends it to external services, contacts the site and saves the result to your history.</string>
 </resources>

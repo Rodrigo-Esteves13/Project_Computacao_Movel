@@ -40,4 +40,15 @@ class SharedTextTest {
     @Test fun unsafeSchemes_areNotAccepted() {
         assertNull(SharedText.extractTarget("javascript:alert(1)"))
     }
+
+    @Test fun aMessageWithSeveralLinks_givesEachHostOnce() {
+        assertEquals(
+            listOf("a.com", "b.org"),
+            SharedText.extractTargets("Pay at https://a.com/x or https://b.org, then https://A.com/y"),
+        )
+        assertEquals(listOf("a.com", "b.org"), SharedText.extractTargets("a.com or b.org"))
+        assertEquals(emptyList<String>(), SharedText.extractTargets("see you at 5"))
+        // The second address must not hide behind the first because it has no "https://".
+        assertEquals(listOf("dhl.com", "parcel.example"), SharedText.extractTargets("https://dhl.com/pt pay at parcel.example"))
+    }
 }

@@ -91,7 +91,7 @@ class ResultRouteTest {
                     composable(Routes.HOME) { Text("home") }
                     result(nav, repository)
                 }
-                shared?.let { SharedTargetPrompt(nav, it, onHandled = { shared = null }) }
+                shared?.let { SharedTargetPrompt(nav, listOf(it), onHandled = { shared = null }) }
             }
         }
     }

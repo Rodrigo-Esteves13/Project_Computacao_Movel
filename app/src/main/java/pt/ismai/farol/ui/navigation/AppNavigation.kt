@@ -56,9 +56,11 @@ import pt.ismai.farol.ui.screens.result.ResultViewModel
 fun MainProgram(
     container: AppContainer,
     modifier: Modifier = Modifier,
-    /** A target received from the share sheet; offered as soon as the user is past the sign-in screen. */
-    sharedTarget: String? = null,
+    /** Targets received from the share sheet; offered as soon as the user is past the sign-in screen. */
+    sharedTargets: List<String> = emptyList(),
     onSharedHandled: () -> Unit = {},
+    /** The user wants the addresses in the text they copied, for example from a message. */
+    onCheckCopied: () -> Unit = {},
     /** The favorites notification was tapped; honoured once the user is past the sign-in screen. */
     openFavorites: Boolean = false,
     onFavoritesOpened: () -> Unit = {},
@@ -93,11 +95,11 @@ fun MainProgram(
         bottomBar = { if (showBar) BottomNavigationBar(navController, appItems = Destination.toList) },
     ) { padding ->
         Box(Modifier.padding(padding).consumeWindowInsets(padding)) {
-            AppNavigation(navController, container, start)
+            AppNavigation(navController, container, start, onCheckCopied)
         }
     }
-    if (sharedTarget != null && session !is AuthSession.SignedOut) {
-        SharedTargetPrompt(navController, sharedTarget, onSharedHandled)
+    if (sharedTargets.isNotEmpty() && session !is AuthSession.SignedOut) {
+        SharedTargetPrompt(navController, sharedTargets, onSharedHandled)
     }
 }
 
@@ -105,7 +107,12 @@ private const val NAV_MS = 280
 
 /** One composable for each route. */
 @Composable
-fun AppNavigation(navController: NavHostController, container: AppContainer, startDestination: String) {
+fun AppNavigation(
+    navController: NavHostController,
+    container: AppContainer,
+    startDestination: String,
+    onCheckCopied: () -> Unit = {},
+) {
     NavHost(
         navController,
         startDestination = startDestination,
@@ -118,14 +125,14 @@ fun AppNavigation(navController: NavHostController, container: AppContainer, sta
         composable(Routes.AUTH) {
             AuthScreen(viewModel(factory = AuthViewModel.factory(container)))
         }
-        home(navController, container)
+        home(navController, container, onCheckCopied)
         result(navController, container.analysisRepository, container.offlineChanges)
         detail(navController, container)
         secondary(navController, container)
     }
 }
 
-private fun NavGraphBuilder.home(nav: NavHostController, container: AppContainer) {
+private fun NavGraphBuilder.home(nav: NavHostController, container: AppContainer, onCheckCopied: () -> Unit) {
     composable(Routes.HOME) { entry ->
         val vm: HomeViewModel = viewModel(factory = HomeViewModel.factory(container))
         HomeScreen(
@@ -133,6 +140,7 @@ private fun NavGraphBuilder.home(nav: NavHostController, container: AppContainer
             onAnalyze = { nav.goTo(entry, Routes.result(it)) },
             onOpenAnalysis = { id, target -> nav.goTo(entry, Routes.result(target, id)) },
             onNetwork = { nav.goTo(entry, Routes.NETWORK) },
+            onCheckCopied = onCheckCopied,
         )
     }
 }

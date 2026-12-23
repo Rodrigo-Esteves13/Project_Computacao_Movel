@@ -1,9 +1,16 @@
 package pt.ismai.farol.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.text.SpannableString
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -18,6 +25,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowToast
 import pt.ismai.farol.EXTRA_OPEN_FAVORITES
 import pt.ismai.farol.FarolApp
 import pt.ismai.farol.MainActivity
@@ -57,6 +65,61 @@ class MainActivityIntentTest {
             // Answered once: another rotation does not ask again.
             scenario.recreate()
             waitFor("Home")
+            compose.onNodeWithText("Analyze this address?").assertDoesNotExist()
+        }
+    }
+
+    @Test fun aMessageWithTwoLinks_asksWhichOne_andKeepsTheChoiceAfterARotation() {
+        launch {
+            action = Intent.ACTION_SEND
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, "Pay at https://one.example/a or https://two.example/b")
+        }.use { scenario ->
+            waitFor("Which address do you want to analyze?")
+            val analyze = hasText("Analyze") and hasClickAction() and hasAnyAncestor(isDialog())
+            compose.onNode(analyze).assertIsNotEnabled()
+            compose.onNodeWithText("two.example").performClick()
+            scenario.recreate()
+            waitFor("two.example")
+            compose.onNodeWithText("two.example").assertIsSelected()
+            compose.onNodeWithText("one.example").assertIsNotSelected()
+            compose.onNode(analyze).assertIsEnabled()
+        }
+    }
+
+    private fun copy(text: String) {
+        val app = ApplicationProvider.getApplicationContext<FarolApp>()
+        app.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("message", text))
+    }
+
+    @Test fun aCopiedMessage_isReadOnlyWhenAsked_andThenConfirmed() {
+        copy("DHL: A sua encomenda esta sujeita a taxas alfandegarias; por favor regularize-as atraves de:\nparcel.example")
+        launch {}.use {
+            waitFor("Check a copied message")
+            compose.onNodeWithText("Analyze this address?").assertDoesNotExist()
+            compose.onNodeWithText("Check a copied message").performClick()
+            waitFor("Analyze this address?")
+            compose.onNodeWithText("parcel.example", substring = true).assertIsDisplayed()
+        }
+    }
+
+    @Test fun aCopiedMessageWithTwoLinks_asksWhichOne() {
+        copy("https://one.example/a https://two.example/b")
+        launch {}.use {
+            waitFor("Check a copied message")
+            compose.onNodeWithText("Check a copied message").performClick()
+            waitFor("Which address do you want to analyze?")
+            compose.onNodeWithText("one.example").assertIsDisplayed()
+            compose.onNodeWithText("two.example").assertIsDisplayed()
+        }
+    }
+
+    @Test fun withNothingCopied_saysHowToCopy() {
+        launch {}.use {
+            waitFor("Check a copied message")
+            compose.onNodeWithText("Check a copied message").performClick()
+            compose.waitForIdle()
+            assertTrue(ShadowToast.getTextOfLatestToast().startsWith("Nothing copied."))
             compose.onNodeWithText("Analyze this address?").assertDoesNotExist()
         }
     }

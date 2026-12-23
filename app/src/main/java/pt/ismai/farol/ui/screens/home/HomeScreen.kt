@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.Button
@@ -29,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.heading
@@ -53,6 +55,7 @@ fun HomeScreen(
     onAnalyze: (String) -> Unit,
     onOpenAnalysis: (analysisId: Long, target: String) -> Unit,
     onNetwork: () -> Unit,
+    onCheckCopied: () -> Unit,
 ) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val latest by viewModel.latest.collectAsStateWithLifecycle()
@@ -66,6 +69,7 @@ fun HomeScreen(
             latestLoaded = latestLoaded,
             onRetryLatest = viewModel::retryLatest,
             onNetwork = onNetwork,
+            onCheckCopied = onCheckCopied,
             onTextChange = viewModel::changeText,
             onAnalyze = { viewModel.validate()?.let(onAnalyze) },
             onOpenAnalysis = onOpenAnalysis,
@@ -82,6 +86,7 @@ private fun HomeContent(
     latestLoaded: Boolean,
     onRetryLatest: () -> Unit,
     onNetwork: () -> Unit,
+    onCheckCopied: () -> Unit,
     onTextChange: (String) -> Unit,
     onAnalyze: () -> Unit,
     onOpenAnalysis: (Long, String) -> Unit,
@@ -106,7 +111,14 @@ private fun HomeContent(
                 Text(stringResource(R.string.home_analyze))
             }
         }
-        item { NetworkCard(onNetwork) }
+        item {
+            val feedback = rememberFeedback()
+            ShortcutCard(Icons.Filled.ContentPaste, R.string.home_shortcut_copied, R.string.home_shortcut_copied_how) {
+                feedback.play(Cue.TAP)
+                onCheckCopied()
+            }
+        }
+        item { ShortcutCard(Icons.Filled.Wifi, R.string.home_shortcut_network, onClick = onNetwork) }
         item { Text(stringResource(R.string.home_latest), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium) }
         if (latestError != null) {
             item { ErrorWithRetry(latestError, onRetryLatest) }
@@ -130,17 +142,16 @@ private fun Header() {
     }
 }
 
-/** The only shortcut left here: the other screens are in the bottom bar. */
+/** For what is not in the bottom bar. [how] explains it when the name is not enough. */
 @Composable
-private fun NetworkCard(onClick: () -> Unit) {
+private fun ShortcutCard(icon: ImageVector, @StringRes name: Int, @StringRes how: Int? = null, onClick: () -> Unit) {
     OutlinedCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(SPACING), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.Wifi, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            Text(
-                stringResource(R.string.home_shortcut_network),
-                Modifier.padding(start = 12.dp),
-                style = MaterialTheme.typography.titleSmall,
-            )
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Column(Modifier.padding(start = 12.dp), Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(name), style = MaterialTheme.typography.titleSmall)
+                how?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall) }
+            }
         }
     }
 }

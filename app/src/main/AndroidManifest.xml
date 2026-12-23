@@ -24,14 +24,14 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- "Share" a link from the browser or a chat app: Farol shows up in the share sheet. -->
-            <intent-filter>
+            <!-- "Share" a link or a message from the browser, SMS or chat app: Farol shows up in the share sheet. -->
+            <intent-filter android:label="@string/share_open_with">
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
             <!-- Selecting text in another app: Farol shows up in the selection menu. -->
-            <intent-filter>
+            <intent-filter android:label="@string/share_open_with">
                 <action android:name="android.intent.action.PROCESS_TEXT" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />

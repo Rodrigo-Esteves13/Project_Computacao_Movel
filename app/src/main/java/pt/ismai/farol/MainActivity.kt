@@ -1,5 +1,6 @@
 package pt.ismai.farol
 
+import android.content.ClipboardManager
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
@@ -26,8 +27,8 @@ private const val KEY_FAVORITES = "open_favorites"
 const val EXTRA_OPEN_FAVORITES = "pt.ismai.farol.OPEN_FAVORITES"
 
 class MainActivity : ComponentActivity() {
-    /** A domain or IP received from another app, waiting for the user to accept or cancel it. */
-    private var sharedTarget by mutableStateOf<String?>(null)
+    /** The domains or IP received from another app, waiting for the user to pick one or cancel. */
+    private var sharedTargets by mutableStateOf<List<String>>(emptyList())
 
     /** The favorites notification was tapped, waiting for the navigation to open the screen. */
     private var openFavorites by mutableStateOf(false)
@@ -40,7 +41,7 @@ class MainActivity : ComponentActivity() {
             if (!fromHistory) readIntent(intent)
         } else {
             // Still waiting, for example for a sign-in, when the screen was rotated.
-            sharedTarget = savedInstanceState.getString(KEY_SHARED)
+            sharedTargets = savedInstanceState.getStringArrayList(KEY_SHARED).orEmpty()
             openFavorites = savedInstanceState.getBoolean(KEY_FAVORITES)
         }
         val container = (applicationContext as FarolApp).container
@@ -57,8 +58,9 @@ class MainActivity : ComponentActivity() {
                 FarolTheme(preferred) {
                     MainProgram(
                         container,
-                        sharedTarget = sharedTarget,
-                        onSharedHandled = { sharedTarget = null },
+                        sharedTargets = sharedTargets,
+                        onSharedHandled = { sharedTargets = emptyList() },
+                        onCheckCopied = ::readCopied,
                         openFavorites = openFavorites,
                         onFavoritesOpened = { openFavorites = false },
                     )
@@ -69,7 +71,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        outState.putString(KEY_SHARED, sharedTarget)
+        outState.putStringArrayList(KEY_SHARED, ArrayList(sharedTargets))
         outState.putBoolean(KEY_FAVORITES, openFavorites)
     }
 
@@ -92,11 +94,32 @@ class MainActivity : ComponentActivity() {
             Intent.ACTION_PROCESS_TEXT -> intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
             else -> return
         }
-        val target = SharedText.extractTarget(text)
-        if (target == null) {
+        offer(text)
+    }
+
+    /**
+     * Some messaging apps can copy a message but not share it. The clipboard is read only when the
+     * user asks for it, because it may hold something private.
+     */
+    private fun readCopied() {
+        val clip = getSystemService(ClipboardManager::class.java)?.primaryClip
+        // Not coerceToText: it would open a copied file.
+        val text = clip?.let { data ->
+            (0 until data.itemCount).mapNotNull { i -> data.getItemAt(i).run { text ?: uri?.toString() } }
+        }?.joinToString("\n")
+        if (text.isNullOrBlank()) {
+            Toast.makeText(this, R.string.share_nothing_copied, Toast.LENGTH_LONG).show()
+        } else {
+            offer(text)
+        }
+    }
+
+    private fun offer(text: String?) {
+        val targets = SharedText.extractTargets(text)
+        if (targets.isEmpty()) {
             Toast.makeText(this, R.string.share_no_target, Toast.LENGTH_LONG).show()
         } else {
-            sharedTarget = target
+            sharedTargets = targets
         }
     }
 }
