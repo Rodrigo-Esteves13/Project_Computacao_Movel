@@ -31,5 +31,10 @@
     <string name="settings_about_limits_title">Limitations</string>
     <string name="settings_about_limits_text">A high score does not guarantee that a site is legitimate: a scam site can have a valid certificate. External databases may be out of date, and the absence of open ports or known vulnerabilities does not mean they do not exist. Use Farol as decision support, not as a verdict.</string>
     <string name="settings_sounds_title">Sounds and feedback</string>
-    <string name="settings_sounds_text">Short sounds for taps and results. Vibration follows your phone\'s touch feedback setting, and nothing plays in silent mode.</string>
+    <string name="settings_sounds_text">Short sounds for taps and results, at the media volume.</string>
+    <string name="settings_vibration_text">Short vibrations for taps, sliders and results.</string>
+    <string name="settings_feedback_test">Try them</string>
+    <string name="settings_vibration_touch_off">Touch vibration is off in your phone\'s settings, so only results vibrate.</string>
+    <string name="settings_sounds_silent">Your phone is in silent or vibrate mode, so sounds are off.</string>
+    <string name="settings_sounds_no_volume">The media volume is at zero, so sounds cannot be heard.</string>
 </resources>

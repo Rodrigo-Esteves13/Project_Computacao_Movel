@@ -1,5 +1,12 @@
 package pt.ismai.farol.ui.screens.settings
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import pt.ismai.farol.ui.components.setUiVibration
+import pt.ismai.farol.ui.components.uiVibrationFlow
+import pt.ismai.farol.ui.components.soundBlockedReason
+import pt.ismai.farol.ui.components.touchVibrationOff
+import pt.ismai.farol.ui.components.color
 import pt.ismai.farol.ui.components.uiSoundsFlow
 import pt.ismai.farol.ui.components.setUiSounds
 import pt.ismai.farol.ui.components.rememberFeedback
@@ -160,23 +167,57 @@ private fun TimeoutSection(current: Int, onChoose: (Int) -> Unit) {
     }
 }
 
-/** The small sounds that answer a touch; the vibration follows the system's own setting. */
+/** The small sounds and vibrations that answer a touch, and why the sounds may not be heard. */
 @Composable
 private fun SoundsSection() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val on by remember(context) { context.uiSoundsFlow() }.collectAsStateWithLifecycle(initialValue = true)
+    val sounds by remember(context) { context.uiSoundsFlow() }.collectAsStateWithLifecycle(initialValue = true)
+    val vibration by remember(context) { context.uiVibrationFlow() }.collectAsStateWithLifecycle(initialValue = true)
     val feedback = rememberFeedback()
+    var blocked by remember { mutableStateOf(context.soundBlockedReason()) }
+    var touchOff by remember { mutableStateOf(context.touchVibrationOff()) }
+    // The user may leave to change the volume or the vibration and come back.
+    LifecycleResumeEffect(context) {
+        blocked = context.soundBlockedReason()
+        touchOff = context.touchVibrationOff()
+        onPauseOrDispose {}
+    }
     SectionTitle(R.string.settings_sounds_title, Icons.Filled.GraphicEq)
-    Row(
-        Modifier.fillMaxWidth().toggleable(on, role = Role.Switch) { enabled ->
-            scope.launch { context.setUiSounds(enabled) }
-            if (enabled) feedback.play(Cue.TAP)
+    SwitchRow(R.string.settings_sounds_text, sounds) { scope.launch { context.setUiSounds(it) } }
+    blocked?.takeIf { sounds }?.let { PhoneSettingNote(it) }
+    SwitchRow(R.string.settings_vibration_text, vibration) { scope.launch { context.setUiVibration(it) } }
+    if (vibration && touchOff) PhoneSettingNote(R.string.settings_vibration_touch_off)
+    OutlinedButton(
+        onClick = {
+            blocked = context.soundBlockedReason()
+            feedback.play(Cue.SUCCESS)
         },
+        enabled = sounds || vibration,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(stringResource(R.string.settings_feedback_test))
+    }
+}
+
+/** Says which setting of the phone keeps Farol quiet. */
+@Composable
+private fun PhoneSettingNote(@StringRes text: Int) {
+    Text(
+        stringResource(text),
+        color = CheckState.WARNING.color(),
+        style = MaterialTheme.typography.bodyMedium,
+    )
+}
+
+@Composable
+private fun SwitchRow(@StringRes text: Int, on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(on, role = Role.Switch, onValueChange = onChange),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            stringResource(R.string.settings_sounds_text),
+            stringResource(text),
             modifier = Modifier.weight(1f).padding(end = 16.dp),
             style = MaterialTheme.typography.bodyMedium,
         )
