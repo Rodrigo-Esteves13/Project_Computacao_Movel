@@ -5,8 +5,9 @@ import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
+import pt.ismai.farol.BuildConfig
 
-private const val USER_AGENT = "Farol/1.0 (ISMAI academic project)"
+private const val USER_AGENT = "Farol/${BuildConfig.VERSION_NAME} (ISMAI academic project)"
 internal const val TIMEOUT_DEFAULT_S = 10
 private const val CALL_LIMIT_S = 60L
 

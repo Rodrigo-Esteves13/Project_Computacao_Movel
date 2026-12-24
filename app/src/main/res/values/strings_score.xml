@@ -40,7 +40,7 @@
     <string name="score_caps_warning_title">Careful when raising limits</string>
     <string name="score_caps_warning_body">Raising these can make a dangerous site look safe.</string>
     <string name="score_cap_certificate">Certificate (expired or invalid)</string>
-    <string name="score_cap_exposure">Known vulnerabilities (exposure)</string>
+    <string name="score_cap_exposure">Possible vulnerabilities (exposure)</string>
     <string name="score_cap_reputation">Flagged by several engines (reputation)</string>
     <string name="score_cap_redirect">Redirect to another domain</string>
     <string name="score_cap_value_off">100 (off)</string>
