@@ -1,12 +1,5 @@
 package pt.ismai.farol.ui.screens.favorites
 
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import pt.ismai.farol.ui.screens.common.ConfirmDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.StarBorder
@@ -30,8 +25,12 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -41,20 +40,36 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import pt.ismai.farol.AppContainer
 import pt.ismai.farol.R
-import pt.ismai.farol.ui.components.neonEdge
+import pt.ismai.farol.domain.model.CheckState
 import pt.ismai.farol.domain.model.FavoriteInfo
-import pt.ismai.farol.ui.components.SearchField
 import pt.ismai.farol.ui.components.EmptyState
+import pt.ismai.farol.ui.components.SearchField
+import pt.ismai.farol.ui.components.color
+import pt.ismai.farol.ui.components.neonEdge
+import pt.ismai.farol.ui.screens.common.AccountNote
 import pt.ismai.farol.ui.screens.common.BackTopBar
 import pt.ismai.farol.ui.screens.common.CompactScore
+import pt.ismai.farol.ui.screens.common.ConfirmDialog
 import pt.ismai.farol.ui.screens.common.ErrorWithRetry
-import pt.ismai.farol.domain.model.CheckState
-import pt.ismai.farol.ui.components.color
 
 private const val SHORT_SCREEN_DP = 450
 
 @Composable
-fun FavoritesScreen(container: AppContainer, onBack: () -> Unit, onOpen: (target: String) -> Unit) {
+fun FavoritesScreen(
+    container: AppContainer,
+    onBack: () -> Unit,
+    onOpen: (target: String) -> Unit,
+    /** Set when nobody is signed in: favorites need an account. */
+    onSignIn: (() -> Unit)? = null,
+) {
+    if (onSignIn != null) {
+        Scaffold(topBar = { BackTopBar(stringResource(R.string.favorites_title), onBack) }) { padding ->
+            Column(Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(16.dp)) {
+                AccountNote(R.string.favorites_account_text, onSignIn)
+            }
+        }
+        return
+    }
     val vm: FavoritesViewModel = viewModel(factory = FavoritesViewModel.factory(container))
     val state by vm.state.collectAsStateWithLifecycle()
     val addField by vm.addField.collectAsStateWithLifecycle()

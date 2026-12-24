@@ -23,6 +23,4 @@
     <string name="link_browser_package">%1$s (%2$s)</string>
     <!-- %1$d: how many links of a shared or copied text are not offered. -->
     <string name="link_ignored">Links left out: %1$d. Farol could not read them, or there are too many. A good result for one address says nothing about the others.</string>
-    <string name="link_pending_sign_in">Sign in to analyze %1$s.</string>
-    <string name="link_pending_expired">The link waited too long to be analyzed. Open it again.</string>
 </resources>

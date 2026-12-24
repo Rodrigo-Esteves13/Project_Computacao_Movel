@@ -1,9 +1,5 @@
 package pt.ismai.farol.data.repository
 
-import pt.ismai.farol.domain.model.CveDetails
-import pt.ismai.farol.domain.model.ConnectionType
-import pt.ismai.farol.domain.SoftwareNames
-import pt.ismai.farol.domain.CveNames
 import java.io.IOException
 import java.net.SocketTimeoutException
 import kotlinx.coroutines.CancellationException
@@ -26,20 +22,26 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import pt.ismai.farol.data.remote.AddressGuard
+import pt.ismai.farol.domain.ANALYSES_PER_TARGET
 import pt.ismai.farol.domain.AnalysisRepository
 import pt.ismai.farol.domain.Checks
+import pt.ismai.farol.domain.CveNames
 import pt.ismai.farol.domain.FavoriteAlerts
 import pt.ismai.farol.domain.KnownHosts
 import pt.ismai.farol.domain.ScoreCalculator
 import pt.ismai.farol.domain.ScoreSettings
-import pt.ismai.farol.domain.TargetNormalizer
 import pt.ismai.farol.domain.ScoreWeights
+import pt.ismai.farol.domain.SoftwareNames
+import pt.ismai.farol.domain.TargetNormalizer
+import pt.ismai.farol.domain.Texts
 import pt.ismai.farol.domain.evaluators.ExposureEvaluator
 import pt.ismai.farol.domain.model.AnalysisProgress
 import pt.ismai.farol.domain.model.AnalysisResult
 import pt.ismai.farol.domain.model.AnalysisSummary
 import pt.ismai.farol.domain.model.Check
 import pt.ismai.farol.domain.model.CheckId
+import pt.ismai.farol.domain.model.ConnectionType
+import pt.ismai.farol.domain.model.CveDetails
 import pt.ismai.farol.domain.model.ErrorType
 import pt.ismai.farol.domain.model.FarolException
 import pt.ismai.farol.domain.model.FavoriteInfo
@@ -47,7 +49,6 @@ import pt.ismai.farol.domain.model.NetworkResult
 import pt.ismai.farol.domain.model.Target
 import pt.ismai.farol.domain.model.TargetType
 import pt.ismai.farol.util.NetworkStatus
-import pt.ismai.farol.domain.Texts
 
 internal const val CACHE_MS = 10 * 60 * 1000L
 
@@ -193,6 +194,18 @@ internal class AnalysisRepositoryImpl(
         )
         val id = if (allUnavailable(ordered)) null else store.save(result, owner)
         send(partial(score = score, finished = true, id = id))
+        if (id != null) forgetOldest(target.value)
+    }
+
+    /** Keeps the history from growing forever. Failing only means that the next analysis tries again. */
+    private suspend fun forgetOldest(target: String) {
+        try {
+            surplusOf(store.analyses.first(), target).forEach { store.delete(it) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return
+        }
     }
 
     /** FarolException propagates (aborts the analysis); any other failure becomes UNAVAILABLE. */
@@ -350,6 +363,10 @@ internal class AnalysisRepositoryImpl(
 
     override suspend fun cveDetails(id: String): CveDetails? = withContext(Dispatchers.IO) { checkers.cve(id) }
 }
+
+/** The ids of the analyses of [target] older than its [ANALYSES_PER_TARGET] most recent. */
+internal fun surplusOf(all: List<AnalysisResult>, target: String): List<Long> =
+    all.filter { it.target == target }.sortedByDescending { it.date }.drop(ANALYSES_PER_TARGET).map { it.id }
 
 /**
  * Newest saved analysis of [target] if it is at most 10 minutes old and had real data. A date in the

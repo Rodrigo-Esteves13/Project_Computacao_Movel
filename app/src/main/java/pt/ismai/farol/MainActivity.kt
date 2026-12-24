@@ -48,7 +48,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) {
             if (!fromHistory) readIntent(intent)
         } else {
-            // Still waiting, for example for a sign-in, when the screen was rotated.
+            // Still waiting for an answer when the screen was rotated.
             sharedTargets = savedInstanceState.getStringArrayList(KEY_SHARED).orEmpty()
             openFavorites = savedInstanceState.getBoolean(KEY_FAVORITES)
             ignoredLinks = savedInstanceState.getInt(KEY_IGNORED)
@@ -76,8 +76,7 @@ class MainActivity : ComponentActivity() {
                             onSharedHandled = { sharedTargets = emptyList() },
                             onCheckCopied = ::readCopied,
                             acceptedTarget = accepted,
-                            onAcceptedOpened = app::clearAccepted,
-                            acceptedExpired = app::acceptedExpired,
+                            onAcceptedOpened = { app.acceptedTarget.value = null },
                             openFavorites = openFavorites,
                             onFavoritesOpened = { openFavorites = false },
                         )

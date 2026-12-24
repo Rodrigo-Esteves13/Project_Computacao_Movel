@@ -5,7 +5,6 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ActivityInfo
 import android.net.Uri
-import android.os.SystemClock
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -112,13 +111,6 @@ class LinkActivityTest {
             waitFor("my_host.evil.example")
             compose.onNodeWithText("The text before the @ sign is not the site.", substring = true).assertIsDisplayed()
         }
-    }
-
-    @Test fun anAcceptedSiteExpiresAfterAWhile() {
-        app.accept("a.example")
-        assertFalse(app.acceptedExpired())
-        assertTrue(app.acceptedExpired(SystemClock.elapsedRealtime() + 6 * 60 * 1000L))
-        app.clearAccepted()
     }
 
     @Test fun anythingButAWebLink_isIgnored() {

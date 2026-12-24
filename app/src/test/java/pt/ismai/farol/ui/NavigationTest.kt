@@ -13,6 +13,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -21,7 +22,7 @@ import org.robolectric.annotation.Config
 import pt.ismai.farol.ui.navigation.BottomNavigationBar
 import pt.ismai.farol.ui.navigation.Destination
 import pt.ismai.farol.ui.navigation.Routes
-import pt.ismai.farol.ui.navigation.leaveAccount
+import pt.ismai.farol.ui.navigation.changeAccount
 import pt.ismai.farol.ui.navigation.switchTab
 import pt.ismai.farol.ui.theme.FarolTheme
 
@@ -88,15 +89,15 @@ class NavigationTest {
         assertEquals(Routes.HOME, route())
     }
 
-    @Test fun afterLeavingTheAccount_noSavedScreenComesBack() {
+    @Test fun afterChangingAccount_noSavedScreenComesBack() {
         start()
         tab("History").performClick()
         run { nav.navigate("inside") }
         tab("Home").performClick()
-        run { nav.leaveAccount() }
-        assertEquals(Routes.AUTH, route())
-        // The next account signs in and opens History: it must not land on the previous one's screen.
-        run { nav.navigate(Routes.HOME) { popUpTo(0) } }
+        run { nav.changeAccount() }
+        assertEquals(Routes.HOME, route())
+        assertNull(nav.previousBackStackEntry)
+        // Whoever opens History now must not land on the previous account's screen.
         tab("History").performClick()
         compose.waitForIdle()
         assertEquals(Routes.HISTORY, route())

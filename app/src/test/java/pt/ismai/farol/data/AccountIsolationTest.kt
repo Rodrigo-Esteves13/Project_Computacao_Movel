@@ -59,6 +59,19 @@ class AccountIsolationTest {
         assertEquals(0 to "A", cleanUps(null, AuthSession.SignedOut, signedIn("A")))
     }
 
+    @Test fun whatAGuestLeftGoesWhenSomebodySignsIn_butNotAtEveryStart() = runBlocking {
+        suspend fun arrivals(saved: String?, vararg states: AuthSession): Int {
+            var last = saved
+            var arrived = 0
+            flowOf(*states).uidsAfterCleanup({ last }, { }, { last = it }, { arrived++ }).toList()
+            return arrived
+        }
+        assertEquals(1, arrivals(null, AuthSession.SignedOut, signedIn("A")))
+        assertEquals("out, used by a guest, in again", 1, arrivals("A", signedIn("A"), AuthSession.SignedOut, signedIn("A")))
+        assertEquals(0, arrivals("A", AuthSession.Loading, signedIn("A")))
+        assertEquals(0, arrivals(null, AuthSession.SignedOut))
+    }
+
     @Test fun theWorkerOnlyNotifiesTheAccountThatRanIt() {
         assertTrue(mayNotify(startUid = "A", currentUid = "A"))
         assertFalse(mayNotify(startUid = "A", currentUid = "B"))

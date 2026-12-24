@@ -43,9 +43,8 @@ fun BottomNavigationBar(navController: NavController, appItems: List<Destination
 }
 
 /**
- * Opens a bottom bar screen without stacking copies, keeping what each tab was showing. The course
- * example pops to the start destination; here it is the home screen, because the app may start on
- * the sign-in screen, which is no longer in the stack after signing in.
+ * Opens a bottom bar screen without stacking copies, keeping what each tab was showing. Pops to
+ * the home screen, the start destination.
  */
 fun NavController.switchTab(route: String) {
     navigate(route) {
@@ -56,10 +55,10 @@ fun NavController.switchTab(route: String) {
 }
 
 /**
- * Goes to the sign-in screen and forgets everything: the back stack and also what each tab saved,
- * so the next account can never get a screen of the previous one back.
+ * Somebody signed in or out: goes to the home screen and forgets everything, the back stack and also
+ * what each tab saved, so nobody can get a screen of the previous account back.
  */
-fun NavController.leaveAccount() {
-    navigate(Routes.AUTH) { popUpTo(0) }
+fun NavController.changeAccount() {
+    navigate(Routes.HOME) { popUpTo(0) }
     Destination.toList.forEach { clearBackStack(it.route) }
 }

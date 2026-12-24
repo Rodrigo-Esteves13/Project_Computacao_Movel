@@ -1,28 +1,31 @@
 package pt.ismai.farol.ui.screens.settings
 
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.ui.autofill.ContentType
-import androidx.compose.ui.semantics.contentType
-import pt.ismai.farol.work.favoriteAlertsAllowed
-import androidx.compose.foundation.layout.heightIn
-import androidx.lifecycle.compose.LifecycleResumeEffect
-import pt.ismai.farol.ui.components.setUiVibration
-import pt.ismai.farol.ui.components.uiVibrationFlow
-import pt.ismai.farol.ui.components.soundBlockedReason
-import pt.ismai.farol.ui.components.touchVibrationOff
-import pt.ismai.farol.ui.components.color
-import pt.ismai.farol.ui.components.uiSoundsFlow
-import pt.ismai.farol.ui.components.setUiSounds
-import pt.ismai.farol.ui.components.rememberFeedback
-import pt.ismai.farol.ui.components.Cue
-import kotlinx.coroutines.launch
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.material.icons.filled.GraphicEq
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Notifications
@@ -30,73 +33,71 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.ui.graphics.vector.ImageVector
-import pt.ismai.farol.domain.model.CheckState
-import pt.ismai.farol.ui.components.StateIcon
-import android.Manifest
-import android.content.Context
-import android.content.Intent
-import android.provider.Settings
-import android.content.pm.PackageManager
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.launch
 import pt.ismai.farol.AppContainer
 import pt.ismai.farol.R
-import pt.ismai.farol.ui.components.neonEdge
 import pt.ismai.farol.domain.AuthSession
 import pt.ismai.farol.domain.cleanApiKey
+import pt.ismai.farol.domain.model.CheckState
 import pt.ismai.farol.domain.model.ThemePref
+import pt.ismai.farol.ui.components.Cue
+import pt.ismai.farol.ui.components.StateIcon
+import pt.ismai.farol.ui.components.color
+import pt.ismai.farol.ui.components.neonEdge
+import pt.ismai.farol.ui.components.rememberFeedback
+import pt.ismai.farol.ui.components.setUiSounds
+import pt.ismai.farol.ui.components.setUiVibration
+import pt.ismai.farol.ui.components.soundBlockedReason
+import pt.ismai.farol.ui.components.touchVibrationOff
+import pt.ismai.farol.ui.components.uiSoundsFlow
+import pt.ismai.farol.ui.components.uiVibrationFlow
 import pt.ismai.farol.ui.screens.auth.messageRes
+import pt.ismai.farol.ui.screens.common.AccountNote
 import pt.ismai.farol.ui.screens.common.BackTopBar
+import pt.ismai.farol.work.favoriteAlertsAllowed
 
 /** VirusTotal shows the signed-in user their key here, after the sign-in page if needed. */
 private const val VT_KEY_PAGE = "https://www.virustotal.com/gui/my-apikey"
@@ -122,6 +123,7 @@ fun SettingsScreen(
     container: AppContainer,
     onBack: () -> Unit,
     onScoreSettings: () -> Unit = {},
+    onSignIn: () -> Unit = {},
 ) {
     val vm: SettingsViewModel = viewModel(factory = SettingsViewModel.factory(container))
     val state by vm.state.collectAsStateWithLifecycle()
@@ -134,6 +136,7 @@ fun SettingsScreen(
                 val ready = state as SettingsUiState.Ready
                 SettingsCard { LinksSection() }
                 SettingsCard { ThemeSection(ready.theme, vm::chooseTheme) }
+                if (ready.session is AuthSession.SignedOut) AccountNote(R.string.settings_account_none, onSignIn)
                 // Before the advanced cards: most people who change anything here are after the key.
                 if (ready.session is AuthSession.SignedIn) {
                     SettingsCard { VirusTotalSection(ready.hasVirusTotalKey, vm::saveVirusTotalKey) }

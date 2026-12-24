@@ -56,7 +56,7 @@ class LinkActivity : ComponentActivity() {
     }
 
     private fun analyze(app: FarolApp, target: String) {
-        app.accept(target)
+        app.acceptedTarget.value = target
         startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         finish()
     }

@@ -1,12 +1,5 @@
 package pt.ismai.farol.ui.screens.result
 
-import pt.ismai.farol.domain.ScoreCapText
-import pt.ismai.farol.domain.Verdict
-import pt.ismai.farol.domain.model.CheckState
-import pt.ismai.farol.domain.model.ThemePref
-import pt.ismai.farol.ui.theme.FarolTheme
-import androidx.compose.material3.Surface
-import androidx.compose.ui.tooling.preview.Preview
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -32,19 +25,24 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pt.ismai.farol.MainActivity
@@ -54,17 +52,23 @@ import pt.ismai.farol.domain.Lookalike
 import pt.ismai.farol.domain.LookalikeKind
 import pt.ismai.farol.domain.LookalikeWarning
 import pt.ismai.farol.domain.ScoreCalculator
+import pt.ismai.farol.domain.ScoreCapText
 import pt.ismai.farol.domain.ScoreSettings
-import pt.ismai.farol.domain.model.TargetType
+import pt.ismai.farol.domain.Verdict
 import pt.ismai.farol.domain.model.AnalysisProgress
 import pt.ismai.farol.domain.model.Check
 import pt.ismai.farol.domain.model.CheckId
-import pt.ismai.farol.ui.components.LoadingCard
+import pt.ismai.farol.domain.model.CheckState
+import pt.ismai.farol.domain.model.TargetType
+import pt.ismai.farol.domain.model.ThemePref
 import pt.ismai.farol.ui.components.CheckCard
+import pt.ismai.farol.ui.components.LoadingCard
 import pt.ismai.farol.ui.components.ReanalyzeButton
 import pt.ismai.farol.ui.components.ScoreGauge
 import pt.ismai.farol.ui.screens.common.BackTopBar
+import pt.ismai.farol.ui.screens.common.ConfirmDialog
 import pt.ismai.farol.ui.screens.common.formatDate
+import pt.ismai.farol.ui.theme.FarolTheme
 import pt.ismai.farol.util.AndroidTexts
 
 private val SPACING = 16.dp
@@ -81,7 +85,10 @@ fun ResultScreen(
     target: String,
     onBack: () -> Unit,
     onDetail: (analysisId: Long, check: String) -> Unit,
+    /** Set when nobody is signed in: favorites need an account. */
+    onSignIn: (() -> Unit)? = null,
 ) {
+    var askingToSignIn by rememberSaveable { mutableStateOf(false) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val favorite by viewModel.isFavorite.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -94,7 +101,7 @@ fun ResultScreen(
                 if ((state as? ResultUiState.Success)?.progress?.finished == true) {
                     ResultActions(
                         favorite = favorite,
-                        onToggle = viewModel::toggleFavorite,
+                        onToggle = { if (onSignIn != null) askingToSignIn = true else viewModel.toggleFavorite() },
                         onShare = { viewModel.report(AndroidTexts(context))?.let { share(context, it, title) } },
                     )
                 }
@@ -102,6 +109,18 @@ fun ResultScreen(
         },
     ) { padding ->
         ResultContent(state, offline, viewModel::reanalyze, viewModel::retry, onDetail, Modifier.padding(padding))
+    }
+    if (askingToSignIn && onSignIn != null) {
+        ConfirmDialog(
+            title = R.string.favorites_account_title,
+            target = stringResource(R.string.favorites_account_text),
+            onConfirm = {
+                askingToSignIn = false
+                onSignIn()
+            },
+            onCancel = { askingToSignIn = false },
+            confirmLabel = R.string.account_sign_in,
+        )
     }
 }
 

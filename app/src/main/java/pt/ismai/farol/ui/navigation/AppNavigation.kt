@@ -1,13 +1,13 @@
 package pt.ismai.farol.ui.navigation
 
 import android.widget.Toast
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.fadeIn
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -16,10 +16,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -38,30 +39,30 @@ import pt.ismai.farol.AppContainer
 import pt.ismai.farol.R
 import pt.ismai.farol.domain.AnalysisRepository
 import pt.ismai.farol.domain.AuthSession
-import pt.ismai.farol.ui.screens.link.LinkIntro
 import pt.ismai.farol.ui.screens.auth.AuthScreen
 import pt.ismai.farol.ui.screens.auth.AuthViewModel
-import pt.ismai.farol.ui.screens.score.ScoreSettingsScreen
-import pt.ismai.farol.ui.screens.settings.SettingsScreen
 import pt.ismai.farol.ui.screens.detail.DetailScreen
 import pt.ismai.farol.ui.screens.detail.DetailViewModel
 import pt.ismai.farol.ui.screens.favorites.FavoritesScreen
 import pt.ismai.farol.ui.screens.history.HistoryScreen
 import pt.ismai.farol.ui.screens.home.HomeScreen
 import pt.ismai.farol.ui.screens.home.HomeViewModel
+import pt.ismai.farol.ui.screens.link.LinkIntro
 import pt.ismai.farol.ui.screens.network.NetworkScreen
 import pt.ismai.farol.ui.screens.result.ResultScreen
 import pt.ismai.farol.ui.screens.result.ResultViewModel
+import pt.ismai.farol.ui.screens.score.ScoreSettingsScreen
+import pt.ismai.farol.ui.screens.settings.SettingsScreen
 
 /**
- * The scaffold of the app: the bottom bar and, above it, the current screen. It also decides between
- * the sign-in screen and the app from the account session; draws nothing until it is known.
+ * The scaffold of the app: the bottom bar and, above it, the current screen. An account is optional,
+ * so the app always starts on the home screen; it draws nothing until it knows whether there is one.
  */
 @Composable
 fun MainProgram(
     container: AppContainer,
     modifier: Modifier = Modifier,
-    /** Targets received from the share sheet; offered as soon as the user is past the sign-in screen. */
+    /** Targets received from the share sheet, offered as soon as the app is drawn. */
     sharedTargets: List<String> = emptyList(),
     onSharedHandled: () -> Unit = {},
     /** The user wants the addresses in the text they copied, for example from a message. */
@@ -69,29 +70,26 @@ fun MainProgram(
     /** Already confirmed over the app where the link was tapped: opened without asking again. */
     acceptedTarget: String? = null,
     onAcceptedOpened: () -> Unit = {},
-    /** The favorites notification was tapped; honoured once the user is past the sign-in screen. */
+    /** The favorites notification was tapped. */
     openFavorites: Boolean = false,
     onFavoritesOpened: () -> Unit = {},
     /** Links of the shared text that are not in [sharedTargets]. */
     ignoredLinks: Int = 0,
-    /** [acceptedTarget] waited too long to be opened without asking. */
-    acceptedExpired: () -> Boolean = { false },
 ) {
     val session by container.auth.session.collectAsStateWithLifecycle(AuthSession.Loading)
     if (session is AuthSession.Loading) return
     val navController = rememberNavController()
-    val start = remember { if (session is AuthSession.SignedOut) Routes.AUTH else Routes.HOME }
-    // Signing out (or in) replaces the whole back stack, so back never reaches the previous account's screens.
-    LaunchedEffect(session) {
-        val onAuth = navController.currentDestination?.route == Routes.AUTH
-        when {
-            session is AuthSession.SignedOut && !onAuth -> navController.leaveAccount()
-            session !is AuthSession.SignedOut && onAuth -> navController.navigate(Routes.HOME) { popUpTo(0) }
+    val uid = (session as? AuthSession.SignedIn)?.user?.uid
+    var shownFor by rememberSaveable { mutableStateOf(uid) }
+    // Signing in or out replaces the whole back stack, so back never reaches the previous account's screens.
+    LaunchedEffect(uid) {
+        if (uid != shownFor) {
+            shownFor = uid
+            navController.changeAccount()
         }
     }
-    // Declared after the gate above, so after a sign-in the home screen is under the favorites.
-    LaunchedEffect(openFavorites, session) {
-        if (openFavorites && session !is AuthSession.SignedOut) {
+    LaunchedEffect(openFavorites) {
+        if (openFavorites) {
             navController.switchTab(Routes.FAVORITES)
             // The tab may bring back a result that was left open in it: show the list itself.
             navController.popBackStack(Routes.FAVORITES, inclusive = false)
@@ -99,17 +97,9 @@ fun MainProgram(
         }
     }
     val context = LocalContext.current
-    val resources = LocalResources.current
-    LaunchedEffect(acceptedTarget, session) {
-        if (acceptedTarget == null) return@LaunchedEffect
-        if (session is AuthSession.SignedOut) {
-            Toast.makeText(context, resources.getString(R.string.link_pending_sign_in, acceptedTarget), Toast.LENGTH_LONG).show()
-        } else {
-            if (acceptedExpired()) {
-                Toast.makeText(context, R.string.link_pending_expired, Toast.LENGTH_LONG).show()
-            } else {
-                navController.openShared(acceptedTarget)
-            }
+    LaunchedEffect(acceptedTarget) {
+        if (acceptedTarget != null) {
+            navController.openShared(acceptedTarget)
             onAcceptedOpened()
         }
     }
@@ -127,13 +117,13 @@ fun MainProgram(
         bottomBar = { if (showBar) BottomNavigationBar(navController, appItems = Destination.toList) },
     ) { padding ->
         Box(Modifier.padding(padding).consumeWindowInsets(padding)) {
-            AppNavigation(navController, container, start, onCheckCopied)
+            AppNavigation(navController, container, onCheckCopied, signedOut = { session is AuthSession.SignedOut })
         }
     }
-    if (sharedTargets.isNotEmpty() && session !is AuthSession.SignedOut) {
+    if (sharedTargets.isNotEmpty()) {
         SharedTargetPrompt(navController, sharedTargets, onSharedHandled, ignoredLinks)
     }
-    // On the home screen, so after the sign-in, and never over something the user came to do.
+    // On the home screen, and never over something the user came to do.
     LinkIntro(
         visible = entry?.destination?.route == Routes.HOME &&
             sharedTargets.isEmpty() && acceptedTarget == null && !openFavorites,
@@ -147,25 +137,26 @@ private const val NAV_MS = 280
 fun AppNavigation(
     navController: NavHostController,
     container: AppContainer,
-    startDestination: String,
     onCheckCopied: () -> Unit = {},
+    /** Nobody is signed in, although this build has accounts. */
+    signedOut: () -> Boolean = { false },
 ) {
     NavHost(
         navController,
-        startDestination = startDestination,
+        startDestination = Routes.HOME,
         // A short slide with a fade, a little scale on the way out: the screens glide, not jump.
         enterTransition = { fadeIn(tween(NAV_MS)) + slideInHorizontally(tween(NAV_MS)) { it / 12 } + scaleIn(tween(NAV_MS), 0.97f) },
         exitTransition = { fadeOut(tween(NAV_MS / 2)) + scaleOut(tween(NAV_MS), 0.97f) },
         popEnterTransition = { fadeIn(tween(NAV_MS)) + scaleIn(tween(NAV_MS), 0.97f) },
         popExitTransition = { fadeOut(tween(NAV_MS / 2)) + slideOutHorizontally(tween(NAV_MS)) { it / 12 } },
     ) {
-        composable(Routes.AUTH) {
-            AuthScreen(viewModel(factory = AuthViewModel.factory(container)))
+        composable(Routes.AUTH) { entry ->
+            AuthScreen(viewModel(factory = AuthViewModel.factory(container)), onBack = { navController.goBack(entry) })
         }
         home(navController, container, onCheckCopied)
-        result(navController, container.analysisRepository, container.offlineChanges)
+        result(navController, container.analysisRepository, container.offlineChanges, signedOut)
         detail(navController, container)
-        secondary(navController, container)
+        secondary(navController, container, signedOut)
     }
 }
 
@@ -186,6 +177,7 @@ internal fun NavGraphBuilder.result(
     nav: NavHostController,
     repository: AnalysisRepository,
     offlineChanges: Flow<Boolean> = flowOf(false),
+    signedOut: () -> Boolean = { false },
 ) {
     composable(
         Routes.RESULT,
@@ -206,6 +198,7 @@ internal fun NavGraphBuilder.result(
             target = target,
             onBack = { nav.goBack(entry) },
             onDetail = { id, check -> nav.goTo(entry, Routes.detail(id, check)) },
+            onSignIn = if (signedOut()) ({ nav.goTo(entry, Routes.AUTH) }) else null,
         )
     }
 }
@@ -225,13 +218,15 @@ private fun NavGraphBuilder.detail(nav: NavHostController, container: AppContain
     }
 }
 
-private fun NavGraphBuilder.secondary(nav: NavHostController, container: AppContainer) {
+private fun NavGraphBuilder.secondary(nav: NavHostController, container: AppContainer, signedOut: () -> Boolean) {
+    fun signIn(entry: NavBackStackEntry): (() -> Unit)? = if (signedOut()) ({ nav.goTo(entry, Routes.AUTH) }) else null
     composable(Routes.NETWORK) { entry -> NetworkScreen(container, onBack = { nav.goBack(entry) }) }
     composable(Routes.FAVORITES) { entry ->
         FavoritesScreen(
             container,
             onBack = { nav.goBack(entry) },
             onOpen = { nav.goTo(entry, Routes.result(it)) },
+            onSignIn = signIn(entry),
         )
     }
     composable(Routes.HISTORY) { entry ->
@@ -239,6 +234,7 @@ private fun NavGraphBuilder.secondary(nav: NavHostController, container: AppCont
             container,
             onBack = { nav.goBack(entry) },
             onOpenAnalysis = { id, target -> nav.goTo(entry, Routes.result(target, id)) },
+            onSignIn = signIn(entry),
         )
     }
     composable(Routes.SETTINGS) { entry ->
@@ -246,6 +242,7 @@ private fun NavGraphBuilder.secondary(nav: NavHostController, container: AppCont
             container,
             onBack = { nav.goBack(entry) },
             onScoreSettings = { nav.goTo(entry, Routes.SCORE_SETTINGS) },
+            onSignIn = { nav.goTo(entry, Routes.AUTH) },
         )
     }
     composable(Routes.SCORE_SETTINGS) { entry ->

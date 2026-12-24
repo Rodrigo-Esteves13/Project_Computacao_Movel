@@ -11,4 +11,6 @@
     <string name="favorites_remove">Remove from favorites</string>
     <string name="favorites_empty">You have no favorites yet. Add a domain or IP above, or use the star on the result screen.</string>
     <string name="favorites_changed_checks">Changed: %1$s</string>
+    <string name="favorites_account_title">Favorites need an account</string>
+    <string name="favorites_account_text">With an account, Farol keeps your favorites, re-checks them and tells you when something changes.</string>
 </resources>

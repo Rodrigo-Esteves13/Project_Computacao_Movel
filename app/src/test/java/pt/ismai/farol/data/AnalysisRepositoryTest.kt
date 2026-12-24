@@ -45,6 +45,7 @@ import pt.ismai.farol.data.repository.AnalysisStore
 import pt.ismai.farol.data.repository.FAVORITE_GAP_MS
 import pt.ismai.farol.domain.ScoreSettings
 import pt.ismai.farol.data.repository.InMemoryAnalysisStore
+import pt.ismai.farol.domain.ANALYSES_PER_TARGET
 import pt.ismai.farol.domain.model.AnalysisResult
 import pt.ismai.farol.domain.model.CheckId
 import pt.ismai.farol.domain.model.CheckState
@@ -517,6 +518,26 @@ class AnalysisRepositoryTest {
         s.repo.setFavorite("8.8.8.8", false)
         s.repo.setFavorite("8.8.8.8", false)
         assertFalse(s.repo.isFavorite("8.8.8.8").first())
+    }
+
+    @Test fun theHistoryKeepsOnlyTheLastAnalysesOfEachAddress() = runTest {
+        val s = setup()
+        s.repo.analyze("9.9.9.9", force = true).last()
+        repeat(ANALYSES_PER_TARGET + 3) {
+            s.clock[0] += 1_000L
+            s.repo.analyze("8.8.8.8", force = true).last()
+        }
+        val kept = s.store.analyses.first().filter { it.target == "8.8.8.8" }.map { it.date }
+        assertEquals(ANALYSES_PER_TARGET, kept.size)
+        assertEquals("the newest stays", s.clock[0], kept.max())
+        assertEquals("another address is left alone", 1, s.store.analyses.first().count { it.target == "9.9.9.9" })
+    }
+
+    @Test fun aHistoryThatCannotBeTrimmed_doesNotSpoilTheAnalysis() = runTest {
+        val store = object : AnalysisStore by InMemoryAnalysisStore() {
+            override val analyses: Flow<List<AnalysisResult>> = flow { throw FarolException(ErrorType.DATA_UNAVAILABLE) }
+        }
+        assertTrue(setup(store = store).repo.analyze("8.8.8.8", force = true).last().finished)
     }
 
     /** Behaves like the Firestore store: it only writes for the account given as owner. */

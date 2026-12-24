@@ -11,6 +11,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -194,5 +195,31 @@ class ResultRouteTest {
         compose.onNodeWithText("home").assertIsDisplayed()
         assertEquals(emptyList<String>(), repository.analyzed)
         assertEquals(null, shared)
+    }
+
+    @Test fun aGuestWhoTapsTheStar_isOfferedAnAccount() {
+        val asked = mutableListOf<Boolean>()
+        val repository = object : NamingRepository() {
+            override suspend fun setFavorite(target: String, favorite: Boolean) {
+                asked += favorite
+            }
+        }
+        compose.setContent {
+            FarolTheme {
+                nav = rememberNavController()
+                NavHost(nav, startDestination = Routes.HOME) {
+                    composable(Routes.HOME) { Text("home") }
+                    composable(Routes.AUTH) { Text("sign-in screen") }
+                    result(nav, repository, signedOut = { true })
+                }
+            }
+        }
+        share("first.example")
+        compose.onNodeWithContentDescription("Add to favorites").performClick()
+        compose.onNodeWithText("Favorites need an account").assertIsDisplayed()
+        button("Sign in or create account").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("sign-in screen").assertIsDisplayed()
+        assertEquals(emptyList<Boolean>(), asked)
     }
 }

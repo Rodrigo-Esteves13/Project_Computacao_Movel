@@ -10,6 +10,9 @@ import pt.ismai.farol.domain.model.AnalysisResult
 import pt.ismai.farol.domain.model.NetworkResult
 import pt.ismai.farol.domain.model.ThemePref
 
+/** How many analyses of the same address the history keeps; older ones are deleted. */
+const val ANALYSES_PER_TARGET = 20
+
 /** Contract between UI and data. Implementation: data/repository/AnalysisRepositoryImpl. */
 interface AnalysisRepository {
     /**

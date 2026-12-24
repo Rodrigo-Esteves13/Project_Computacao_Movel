@@ -2,7 +2,7 @@
 <resources>
     <string name="auth_title_sign_in">Sign in</string>
     <string name="auth_title_register">Create account</string>
-    <string name="auth_subtitle">Farol checks a link before you open it. Your account keeps your history and favorites.</string>
+    <string name="auth_subtitle">Farol checks a link before you open it. You only need an account to keep your history, your favorites and a VirusTotal key.</string>
     <string name="auth_email">Email</string>
     <string name="auth_password">Password</string>
     <string name="auth_show_password">Show password</string>
@@ -36,4 +36,5 @@
     <string name="auth_forgot_password">Forgot your password?</string>
     <string name="auth_reset_sent">If an account exists for this email, a link to choose a new password was sent to it.</string>
     <string name="auth_about_close">Close</string>
+    <string name="account_sign_in">Sign in or create account</string>
 </resources>

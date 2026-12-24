@@ -1,49 +1,50 @@
 package pt.ismai.farol
 
-import pt.ismai.farol.data.remote.CveDbApi
 import android.content.Context
 import android.util.Log
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.google.firebase.FirebaseApp
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.merge
-import kotlinx.coroutines.flow.shareIn
-import pt.ismai.farol.data.auth.uidsAfterCleanup
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import com.google.firebase.FirebaseApp
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.firestore.FirebaseFirestore
 import pt.ismai.farol.data.auth.FirebaseAuthRepository
 import pt.ismai.farol.data.auth.UnavailableAuthRepository
+import pt.ismai.farol.data.auth.uidsAfterCleanup
 import pt.ismai.farol.data.firestore.FirestoreAnalysisStore
 import pt.ismai.farol.data.firestore.FirestoreApiKeyStore
 import pt.ismai.farol.data.firestore.FirestoreRemoteSettings
 import pt.ismai.farol.data.remote.ConfigurableTimeout
+import pt.ismai.farol.data.remote.CveDbApi
 import pt.ismai.farol.data.remote.DnsApi
 import pt.ismai.farol.data.remote.HttpChecker
 import pt.ismai.farol.data.remote.InternetDbApi
-import pt.ismai.farol.data.remote.PtWhoisClient
 import pt.ismai.farol.data.remote.IpifyApi
+import pt.ismai.farol.data.remote.PtWhoisClient
 import pt.ismai.farol.data.remote.RdapApi
 import pt.ismai.farol.data.remote.VirusTotalApi
 import pt.ismai.farol.data.remote.createApi
 import pt.ismai.farol.data.remote.createOkHttp
 import pt.ismai.farol.data.repository.AnalysisRepositoryImpl
-import pt.ismai.farol.data.repository.Checkers
-import pt.ismai.farol.data.repository.AndroidDataTexts
 import pt.ismai.farol.data.repository.AnalysisStore
+import pt.ismai.farol.data.repository.AndroidDataTexts
+import pt.ismai.farol.data.repository.Checkers
+import pt.ismai.farol.data.repository.GuestStore
 import pt.ismai.farol.data.repository.InMemoryAnalysisStore
 import pt.ismai.farol.data.repository.SettingsRepositoryImpl
 import pt.ismai.farol.data.repository.farolDataStore
@@ -53,10 +54,10 @@ import pt.ismai.farol.domain.AuthRepository
 import pt.ismai.farol.domain.AuthSession
 import pt.ismai.farol.domain.ScoreSettingsRepository
 import pt.ismai.farol.domain.SettingsRepository
+import pt.ismai.farol.util.AndroidTexts
 import pt.ismai.farol.util.Connectivity
 import pt.ismai.farol.work.DailyCheckJob
 import pt.ismai.farol.work.DailyCheckScheduler
-import pt.ismai.farol.util.AndroidTexts
 
 private const val TAG = "Farol"
 private const val KEY_WAIT_MS = 3_000L
@@ -98,7 +99,7 @@ class AppContainer(context: Context) {
 
     private val firebaseConfigured: Boolean get() = FirebaseApp.getApps(appContext).isNotEmpty()
 
-    /** Accounts need app/google-services.json; without it the app runs with no sign-in gate. */
+    /** Accounts need app/google-services.json; without it the app has none. */
     val auth: AuthRepository by lazy {
         if (firebaseConfigured) {
             FirebaseAuthRepository(
@@ -123,6 +124,10 @@ class AppContainer(context: Context) {
                 scoreSettings.forgetScoreSettings()
                 dailyCheck.disable()
                 settings.setDailyCheck(false)
+            },
+            arrive = {
+                scoreSettings.forgetScoreSettings()
+                guestStore.clear()
             },
             remember = { uid ->
                 appContext.farolDataStore.edit { if (uid == null) it.remove(LAST_UID_KEY) else it[LAST_UID_KEY] = uid }
@@ -161,12 +166,14 @@ class AppContainer(context: Context) {
         FirestoreAnalysisStore(FirebaseFirestore.getInstance(), signedInUid)
     }
 
-    /** History and favorites: in the signed-in account's Firestore branch, or in memory without Firebase. */
+    private val guestStore = InMemoryAnalysisStore()
+
+    /** In the signed-in account's Firestore branch; in memory for a guest, or without Firebase. */
     private val store: AnalysisStore by lazy {
         if (firebaseConfigured) {
-            firestoreStore
+            GuestStore(signedInUid, guestStore, firestoreStore)
         } else {
-            InMemoryAnalysisStore()
+            guestStore
         }
     }
 

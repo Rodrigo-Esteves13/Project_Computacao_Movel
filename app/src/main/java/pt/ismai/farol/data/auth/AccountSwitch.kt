@@ -19,6 +19,8 @@ internal fun Flow<AuthSession>.uidsAfterCleanup(
     lastUid: suspend () -> String?,
     clean: suspend () -> Unit,
     remember: suspend (String?) -> Unit,
+    /** Somebody signs in after the app was used without an account: what the guest left goes too. */
+    arrive: suspend () -> Unit = {},
 ): Flow<String?> = filter { it !is AuthSession.Loading }
     .map { (it as? AuthSession.SignedIn)?.user?.uid }
     .distinctUntilChanged()
@@ -26,6 +28,7 @@ internal fun Flow<AuthSession>.uidsAfterCleanup(
         try {
             val last = lastUid()
             if (last != null && last != uid) clean()
+            if (last == null && uid != null) arrive()
             remember(uid)
         } catch (e: CancellationException) {
             throw e
