@@ -24,7 +24,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,6 +55,7 @@ import pt.ismai.farol.domain.model.Check
 import pt.ismai.farol.domain.model.CheckId
 import pt.ismai.farol.ui.components.LoadingCard
 import pt.ismai.farol.ui.components.CheckCard
+import pt.ismai.farol.ui.components.ReanalyzeButton
 import pt.ismai.farol.ui.components.ScoreGauge
 import pt.ismai.farol.ui.screens.common.BackTopBar
 import pt.ismai.farol.ui.screens.common.formatDate
@@ -158,9 +158,7 @@ private fun ResultList(
         }
         item { Text(stringResource(R.string.result_notice), style = MaterialTheme.typography.bodySmall) }
         item {
-            OutlinedButton(onClick = onReanalyze, enabled = progress.finished && !offline, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.result_reanalyze))
-            }
+            ReanalyzeButton(analyzing = !progress.finished, offline = offline, onClick = onReanalyze)
         }
     }
 }
