@@ -12,11 +12,16 @@ object Verdict {
     const val GOOD_FROM = 80
     const val WARNING_FROM = 50
 
+    fun isGood(score: Int?, imitation: Boolean): Boolean = score != null && score >= GOOD_FROM && !imitation
+
+    /** Farol says not to open the address. */
+    fun isCritical(score: Int?): Boolean = score != null && score < WARNING_FROM
+
     /** [imitation]: the name looks like a known one, so the text for a good score is never used. */
     @StringRes
     fun text(score: Int?, imitation: Boolean): Int = when {
         score == null -> R.string.verdict_unknown
-        score < WARNING_FROM -> R.string.verdict_critical
+        isCritical(score) -> R.string.verdict_critical
         imitation -> R.string.verdict_imitation
         score < GOOD_FROM -> R.string.verdict_warning
         else -> R.string.verdict_good

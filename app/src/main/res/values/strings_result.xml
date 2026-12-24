@@ -21,4 +21,9 @@
     <string name="result_notice">A high score does not guarantee that a site is legitimate.</string>
     <string name="result_try_again">Try again</string>
     <string name="result_not_found">Analysis not found.</string>
+    <string name="result_link_title">The link you came from</string>
+    <string name="result_link_text">Farol analyzed the site, not the page this link opens. If you did not expect the message, do not open it.</string>
+    <string name="result_link_leave">Go back without opening</string>
+    <string name="result_link_confirm_title">Open the link anyway?</string>
+    <string name="result_link_confirm">Open</string>
 </resources>

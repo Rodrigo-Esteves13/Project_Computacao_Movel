@@ -48,12 +48,19 @@ object SharedText {
      */
     fun extractTargets(text: String?): List<String> = find(text).targets
 
+    /**
+     * The link of [text] that leads to [target], so it can be opened after the analysis. Null if there
+     * is none or if there are several: Farol cannot tell which one the user meant.
+     */
+    fun linkTo(text: String?, target: String): String? =
+        links(text.orEmpty()).filter { TargetNormalizer.parse(it)?.value == target }.singleOrNull()
+
     /** How many links of [text] are not in [extractTargets]: unreadable ones and those past the limit. */
     fun ignoredLinks(text: String?): Int = find(text).ignored
 
     private fun find(text: String?): Found {
         if (text.isNullOrBlank()) return Found(emptyList(), 0)
-        val links = LINK.findAll(text).map { unglued(it.value.trimEnd(*EDGE_PUNCTUATION)) }.distinct().toList()
+        val links = links(text)
         val parsed = links.map { it to TargetNormalizer.parse(it)?.value }
         val linked = parsed.mapNotNull { it.second }
         val unreadable = parsed.count { it.second == null }
@@ -63,6 +70,9 @@ object SharedText {
         val kept = all.take(MAX_TARGETS)
         return Found(kept, unreadable + linked.distinct().count { it !in kept })
     }
+
+    private fun links(text: String): List<String> =
+        LINK.findAll(text).map { unglued(it.value.trimEnd(*EDGE_PUNCTUATION)) }.distinct().toList()
 
     private fun unglued(link: String): String {
         val glued = GLUED_SENTENCE.matchEntire(link) ?: return link

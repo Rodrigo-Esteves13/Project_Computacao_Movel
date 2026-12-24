@@ -23,6 +23,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import pt.ismai.farol.AcceptedLink
 import pt.ismai.farol.FarolApp
 import pt.ismai.farol.LinkActivity
 import pt.ismai.farol.MainActivity
@@ -63,10 +64,10 @@ class LinkActivityTest {
     @Test fun showsTheRealSite_andAnalyzesOnlyAfterTheAnswer() {
         tap("https://google.com@parcel.example/pay?id=1").use {
             waitFor("parcel.example")
-            assertNull(app.acceptedTarget.value)
+            assertNull(app.acceptedLink.value)
             compose.onNodeWithText("Analyze with Farol").performClick()
             compose.waitForIdle()
-            assertEquals("parcel.example", app.acceptedTarget.value)
+            assertEquals(AcceptedLink("parcel.example", "https://google.com@parcel.example/pay?id=1"), app.acceptedLink.value)
             assertEquals(MainActivity::class.java.name, shadowOf(app).nextStartedActivity.component?.className)
         }
     }
@@ -81,7 +82,7 @@ class LinkActivityTest {
             val sent = shadowOf(app).nextStartedActivity
             assertEquals("com.other.browser", sent.`package`)
             assertEquals("https://site.example/a?token=1#b", sent.dataString)
-            assertNull(app.acceptedTarget.value)
+            assertNull(app.acceptedLink.value)
         }
     }
 

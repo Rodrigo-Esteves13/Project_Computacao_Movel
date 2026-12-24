@@ -197,6 +197,17 @@ class ResultRouteTest {
         assertEquals(null, shared)
     }
 
+    @Test fun theLinkComesBackUnderTheResult_butNotWhenTheAddressWasTyped() {
+        val link = "https://first.example/a b?x=1&y=2#z%20"
+        start(NamingRepository())
+        compose.runOnIdle { nav.openShared("first.example", link) }
+        compose.waitForIdle()
+        shows("Go back without opening")
+        compose.onNodeWithText(link).assertExists()
+        share("second.example")
+        compose.onNodeWithText("Go back without opening").assertDoesNotExist()
+    }
+
     @Test fun aGuestWhoTapsTheStar_isOfferedAnAccount() {
         val asked = mutableListOf<Boolean>()
         val repository = object : NamingRepository() {

@@ -15,13 +15,16 @@ object Routes {
     const val ARG_TARGET = "target"
     const val ARG_ANALYSIS_ID = "analysisId"
     const val ARG_CHECK = "check"
+    const val ARG_LINK = "link"
     const val NO_ANALYSIS = -1L
 
-    const val RESULT = "result/{$ARG_TARGET}?$ARG_ANALYSIS_ID={$ARG_ANALYSIS_ID}"
+    const val RESULT = "result/{$ARG_TARGET}?$ARG_ANALYSIS_ID={$ARG_ANALYSIS_ID}&$ARG_LINK={$ARG_LINK}"
     const val DETAIL = "detail/{$ARG_ANALYSIS_ID}/{$ARG_CHECK}"
 
-    fun result(target: String, analysisId: Long = NO_ANALYSIS) =
-        "result/${Uri.encode(target)}?$ARG_ANALYSIS_ID=$analysisId"
+    /** [link]: where [target] came from, offered again under the result. */
+    fun result(target: String, analysisId: Long = NO_ANALYSIS, link: String? = null) =
+        "result/${Uri.encode(target)}?$ARG_ANALYSIS_ID=$analysisId" +
+            link?.let { "&$ARG_LINK=${Uri.encode(it)}" }.orEmpty()
 
     fun detail(analysisId: Long, check: String) = "detail/$analysisId/${Uri.encode(check)}"
 }

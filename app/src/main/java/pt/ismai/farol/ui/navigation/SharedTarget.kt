@@ -31,8 +31,8 @@ import pt.ismai.farol.R
  * Opens the result of a shared target. A result already open is removed from the back stack, so its
  * ViewModel is cleared and stops analyzing and saving.
  */
-internal fun NavController.openShared(target: String) {
-    navigate(Routes.result(target)) {
+internal fun NavController.openShared(target: String, link: String? = null) {
+    navigate(Routes.result(target, link = link)) {
         popUpTo(Routes.RESULT) { inclusive = true }
         launchSingleTop = true
     }
@@ -49,6 +49,8 @@ internal fun SharedTargetPrompt(
     targets: List<String>,
     onHandled: () -> Unit,
     ignoredLinks: Int = 0,
+    /** The link of the text that leads to a target, if there is one. */
+    linkTo: (String) -> String? = { null },
 ) {
     var picked by rememberSaveable(targets) { mutableStateOf(targets.singleOrNull()) }
     val several = targets.size > 1
@@ -76,7 +78,7 @@ internal fun SharedTargetPrompt(
         confirmButton = {
             TextButton(
                 enabled = picked != null,
-                onClick = { picked?.let { nav.openShared(it) }; onHandled() },
+                onClick = { picked?.let { nav.openShared(it, linkTo(it)) }; onHandled() },
             ) {
                 Text(stringResource(R.string.share_confirm_analyze))
             }

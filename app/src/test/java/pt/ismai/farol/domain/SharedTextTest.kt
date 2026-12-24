@@ -69,4 +69,26 @@ class SharedTextTest {
         assertEquals(1, SharedText.ignoredLinks("https://real.pt e http://3232235777x/x"))
         assertEquals(0, SharedText.ignoredLinks("https://real.pt"))
     }
+
+    @Test
+    fun theLinkOfTheChosenTargetIsKeptWhole() {
+        val text = "Pay at https://one.example/a?b=1#c, or see two.example and https://three.example/x"
+        assertEquals("https://one.example/a?b=1#c", SharedText.linkTo(text, "one.example"))
+        assertEquals("https://three.example/x", SharedText.linkTo(text, "three.example"))
+        assertNull("written without a link", SharedText.linkTo(text, "two.example"))
+        assertNull(SharedText.linkTo(null, "one.example"))
+    }
+
+    @Test
+    fun twoLinksToTheSameSite_offerNone() {
+        assertNull(SharedText.linkTo("https://a.example/1 https://a.example/2", "a.example"))
+        assertEquals("https://a.example/1", SharedText.linkTo("https://a.example/1 https://a.example/1", "a.example"))
+    }
+
+    @Test
+    fun theLinkBelongsToTheSiteItReallyOpens() {
+        val trap = "https://paypal.com@evil.example/login"
+        assertEquals(trap, SharedText.linkTo(trap, "evil.example"))
+        assertNull(SharedText.linkTo(trap, "paypal.com"))
+    }
 }

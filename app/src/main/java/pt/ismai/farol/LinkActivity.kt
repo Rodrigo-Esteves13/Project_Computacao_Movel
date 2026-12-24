@@ -7,9 +7,12 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pt.ismai.farol.domain.TargetNormalizer
+import pt.ismai.farol.domain.Verdict
+import pt.ismai.farol.domain.lastScore
 import pt.ismai.farol.domain.model.ThemePref
 import pt.ismai.farol.ui.screens.link.LinkDialog
 import pt.ismai.farol.ui.theme.FarolTheme
@@ -34,15 +37,21 @@ class LinkActivity : ComponentActivity() {
         setContent {
             val theme by app.container.settings.theme.collectAsStateWithLifecycle<ThemePref?>(initialValue = null)
             val browsers = remember { browsers() }
+            // null until the history was read: a site known to be bad must not offer a browser meanwhile.
+            val critical by produceState<Boolean?>(initialValue = null) {
+                val score = target?.let { app.container.analysisRepository.lastScore(it, HISTORY_WAIT_MS) }
+                value = Verdict.isCritical(score)
+            }
             theme?.let {
                 FarolTheme(it) {
                     LinkDialog(
                         target = target,
                         link = link.toString(),
-                        browsers = browsers,
-                        onAnalyze = { target?.let { host -> analyze(app, host) } },
+                        browsers = if (critical == null) emptyList() else browsers,
+                        onAnalyze = { target?.let { host -> analyze(app, AcceptedLink(host, link.toString())) } },
                         onBrowser = { browser -> open(browser, link) },
                         onCancel = ::finish,
+                        critical = critical == true,
                     )
                 }
             }
@@ -55,8 +64,8 @@ class LinkActivity : ComponentActivity() {
         if (!isChangingConfigurations) finish()
     }
 
-    private fun analyze(app: FarolApp, target: String) {
-        app.acceptedTarget.value = target
+    private fun analyze(app: FarolApp, accepted: AcceptedLink) {
+        app.acceptedLink.value = accepted
         startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         finish()
     }
@@ -66,6 +75,8 @@ class LinkActivity : ComponentActivity() {
     }
 
     private companion object {
+        /** The history is on the phone; without an answer by then, the browsers are offered as usual. */
+        const val HISTORY_WAIT_MS = 1_500L
         val WEB_SCHEMES = setOf("http", "https")
     }
 }

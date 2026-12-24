@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import pt.ismai.farol.ui.theme.isDark
 
 private const val KEY_SHARED = "shared_target"
+private const val KEY_SHARED_LINKS = "shared_links"
 private const val KEY_FAVORITES = "open_favorites"
 private const val KEY_IGNORED = "ignored_links"
 
@@ -34,6 +35,9 @@ const val EXTRA_OPEN_FAVORITES = "pt.ismai.farol.OPEN_FAVORITES"
 class MainActivity : ComponentActivity() {
     /** The domains or IP received from another app, waiting for the user to pick one or cancel. */
     private var sharedTargets by mutableStateOf<List<String>>(emptyList())
+
+    /** The link of each of [sharedTargets], in the same order; empty where there is none. */
+    private var sharedLinks: List<String> = emptyList()
 
     /** Links of that text that are not among [sharedTargets]. */
     private var ignoredLinks by mutableStateOf(0)
@@ -50,6 +54,7 @@ class MainActivity : ComponentActivity() {
         } else {
             // Still waiting for an answer when the screen was rotated.
             sharedTargets = savedInstanceState.getStringArrayList(KEY_SHARED).orEmpty()
+            sharedLinks = savedInstanceState.getStringArrayList(KEY_SHARED_LINKS).orEmpty()
             openFavorites = savedInstanceState.getBoolean(KEY_FAVORITES)
             ignoredLinks = savedInstanceState.getInt(KEY_IGNORED)
         }
@@ -58,7 +63,7 @@ class MainActivity : ComponentActivity() {
         val container = app.container
         setContent {
             // Draws nothing until the saved preference arrives: avoids a flash of the wrong theme.
-            val accepted by app.acceptedTarget.collectAsStateWithLifecycle()
+            val accepted by app.acceptedLink.collectAsStateWithLifecycle()
             val theme by container.settings.theme.collectAsStateWithLifecycle<ThemePref?>(initialValue = null)
             theme?.let { preferred ->
                 val dark = preferred.isDark()
@@ -72,11 +77,12 @@ class MainActivity : ComponentActivity() {
                         MainProgram(
                             container,
                             sharedTargets = sharedTargets,
+                            linkTo = ::sharedLinkTo,
                             ignoredLinks = ignoredLinks,
                             onSharedHandled = { sharedTargets = emptyList() },
                             onCheckCopied = ::readCopied,
-                            acceptedTarget = accepted,
-                            onAcceptedOpened = { app.acceptedTarget.value = null },
+                            acceptedLink = accepted,
+                            onAcceptedOpened = { app.acceptedLink.value = null },
                             openFavorites = openFavorites,
                             onFavoritesOpened = { openFavorites = false },
                         )
@@ -89,6 +95,7 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putStringArrayList(KEY_SHARED, ArrayList(sharedTargets))
+        outState.putStringArrayList(KEY_SHARED_LINKS, ArrayList(sharedLinks))
         outState.putBoolean(KEY_FAVORITES, openFavorites)
         outState.putInt(KEY_IGNORED, ignoredLinks)
     }
@@ -146,11 +153,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun sharedLinkTo(target: String): String? =
+        sharedLinks.getOrNull(sharedTargets.indexOf(target))?.ifEmpty { null }
+
     private fun offer(text: String?) {
         val targets = SharedText.extractTargets(text)
         if (targets.isEmpty()) {
             Toast.makeText(this, R.string.share_no_target, Toast.LENGTH_LONG).show()
         } else {
+            sharedLinks = targets.map { SharedText.linkTo(text, it).orEmpty() }
             sharedTargets = targets
             ignoredLinks = SharedText.ignoredLinks(text.orEmpty())
         }

@@ -85,6 +85,10 @@ fun ResultScreen(
     target: String,
     onBack: () -> Unit,
     onDetail: (analysisId: Long, check: String) -> Unit,
+    /** The link the user came from, or null if the address was typed. */
+    link: String? = null,
+    /** Back to the app the link was in. */
+    onLeave: () -> Unit = {},
     /** Set when nobody is signed in: favorites need an account. */
     onSignIn: (() -> Unit)? = null,
 ) {
@@ -108,7 +112,11 @@ fun ResultScreen(
             }
         },
     ) { padding ->
-        ResultContent(state, offline, viewModel::reanalyze, viewModel::retry, onDetail, Modifier.padding(padding))
+        ResultContent(
+            state, offline, viewModel::reanalyze, viewModel::retry, onDetail,
+            Modifier.padding(padding),
+            next = link?.let { { score, imitation -> LinkCard(it, score, imitation, onLeave) } },
+        )
     }
     if (askingToSignIn && onSignIn != null) {
         ConfirmDialog(
@@ -147,11 +155,13 @@ private fun ResultContent(
     onRetry: () -> Unit,
     onDetail: (Long, String) -> Unit,
     modifier: Modifier = Modifier,
+    /** What to do next, under the conclusion of a finished analysis. */
+    next: (@Composable (score: Int?, imitation: Boolean) -> Unit)? = null,
 ) {
     when (state) {
         ResultUiState.Loading -> Box(modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
         is ResultUiState.Error -> ErrorContent(state.message, onRetry, modifier)
-        is ResultUiState.Success -> ResultList(state.progress, offline, onReanalyze, onDetail, modifier)
+        is ResultUiState.Success -> ResultList(state.progress, offline, onReanalyze, onDetail, modifier, next)
     }
 }
 
@@ -162,6 +172,7 @@ private fun ResultList(
     onReanalyze: () -> Unit,
     onDetail: (Long, String) -> Unit,
     modifier: Modifier = Modifier,
+    next: (@Composable (score: Int?, imitation: Boolean) -> Unit)? = null,
 ) {
     val lookalike = remember(progress.target, progress.type) {
         if (progress.type == TargetType.DOMAIN) Lookalike.detect(progress.target) else null
@@ -178,6 +189,7 @@ private fun ResultList(
         }
         lookalike?.let { warning -> item { LookalikeCard(warning) } }
         if (progress.finished) {
+            next?.let { item { it(progress.score, lookalike != null) } }
             item { ScoreBasis(progress.completed, progress.score, progress.scoreSettings, imitation = lookalike != null) }
         }
         progress.date?.let { date -> item { SavedDataNote(date, offline) } }

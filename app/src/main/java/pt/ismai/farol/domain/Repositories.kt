@@ -2,7 +2,10 @@ package pt.ismai.farol.domain
 
 import pt.ismai.farol.domain.model.CveDetails
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import pt.ismai.farol.domain.model.AnalysisSummary
 import pt.ismai.farol.domain.model.FavoriteInfo
 import pt.ismai.farol.domain.model.AnalysisProgress
@@ -54,6 +57,11 @@ interface AnalysisRepository {
 
     /** Details of one CVE (CVEDB); null if the database does not know it. */
     suspend fun cveDetails(id: String): CveDetails?
+}
+
+/** The score of the latest saved analysis of [target]; null if there is none or it cannot be read in time. */
+suspend fun AnalysisRepository.lastScore(target: String, waitMs: Long): Int? = withTimeoutOrNull(waitMs) {
+    history().catch { emit(emptyList()) }.first().filter { it.target == target }.maxByOrNull { it.date }?.score
 }
 
 /** The user's own VirusTotal API key, kept with the account. */

@@ -23,4 +23,10 @@
     <string name="link_browser_package">%1$s (%2$s)</string>
     <!-- %1$d: how many links of a shared or copied text are not offered. -->
     <string name="link_ignored">Links left out: %1$d. Farol could not read them, or there are too many. A good result for one address says nothing about the others.</string>
+    <!-- After a critical result: opening the link takes more than one tap. -->
+    <string name="link_known_critical">Farol analyzed this site before and found serious problems. Do not open it.</string>
+    <string name="link_critical_open">I want to open it anyway</string>
+    <string name="link_critical_title">Are you sure?</string>
+    <string name="link_critical_text">Farol found serious problems with this site. It may try to steal passwords, card details or money. Continue only if you know who runs it.</string>
+    <string name="link_critical_confirm">I am sure</string>
 </resources>

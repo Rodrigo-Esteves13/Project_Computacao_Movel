@@ -1,6 +1,7 @@
 package pt.ismai.farol.ui.navigation
 
 import android.widget.Toast
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -35,6 +36,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
+import pt.ismai.farol.AcceptedLink
 import pt.ismai.farol.AppContainer
 import pt.ismai.farol.R
 import pt.ismai.farol.domain.AnalysisRepository
@@ -65,10 +67,12 @@ fun MainProgram(
     /** Targets received from the share sheet, offered as soon as the app is drawn. */
     sharedTargets: List<String> = emptyList(),
     onSharedHandled: () -> Unit = {},
+    /** The link that leads to one of [sharedTargets], if the text had one. */
+    linkTo: (String) -> String? = { null },
     /** The user wants the addresses in the text they copied, for example from a message. */
     onCheckCopied: () -> Unit = {},
     /** Already confirmed over the app where the link was tapped: opened without asking again. */
-    acceptedTarget: String? = null,
+    acceptedLink: AcceptedLink? = null,
     onAcceptedOpened: () -> Unit = {},
     /** The favorites notification was tapped. */
     openFavorites: Boolean = false,
@@ -97,9 +101,9 @@ fun MainProgram(
         }
     }
     val context = LocalContext.current
-    LaunchedEffect(acceptedTarget) {
-        if (acceptedTarget != null) {
-            navController.openShared(acceptedTarget)
+    LaunchedEffect(acceptedLink) {
+        if (acceptedLink != null) {
+            navController.openShared(acceptedLink.target, acceptedLink.link)
             onAcceptedOpened()
         }
     }
@@ -121,12 +125,12 @@ fun MainProgram(
         }
     }
     if (sharedTargets.isNotEmpty()) {
-        SharedTargetPrompt(navController, sharedTargets, onSharedHandled, ignoredLinks)
+        SharedTargetPrompt(navController, sharedTargets, onSharedHandled, ignoredLinks, linkTo)
     }
     // On the home screen, and never over something the user came to do.
     LinkIntro(
         visible = entry?.destination?.route == Routes.HOME &&
-            sharedTargets.isEmpty() && acceptedTarget == null && !openFavorites,
+            sharedTargets.isEmpty() && acceptedLink == null && !openFavorites,
     )
 }
 
@@ -187,17 +191,25 @@ internal fun NavGraphBuilder.result(
                 type = NavType.LongType
                 defaultValue = Routes.NO_ANALYSIS
             },
+            navArgument(Routes.ARG_LINK) {
+                type = NavType.StringType
+                nullable = true
+                defaultValue = null
+            },
         ),
     ) { entry ->
         val target = entry.arguments?.getString(Routes.ARG_TARGET).orEmpty()
         val vm: ResultViewModel = viewModel(
             factory = ResultViewModel.factory(repository, target, entry.analysisId(), offlineChanges),
         )
+        val activity = LocalActivity.current
         ResultScreen(
             viewModel = vm,
             target = target,
             onBack = { nav.goBack(entry) },
             onDetail = { id, check -> nav.goTo(entry, Routes.detail(id, check)) },
+            link = entry.arguments?.getString(Routes.ARG_LINK),
+            onLeave = { activity?.moveTaskToBack(true) },
             onSignIn = if (signedOut()) ({ nav.goTo(entry, Routes.AUTH) }) else null,
         )
     }

@@ -29,6 +29,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowToast
 import pt.ismai.farol.EXTRA_OPEN_FAVORITES
+import pt.ismai.farol.AcceptedLink
 import pt.ismai.farol.FarolApp
 import pt.ismai.farol.MainActivity
 import pt.ismai.farol.ui.navigation.Routes
@@ -120,11 +121,11 @@ class MainActivityIntentTest {
     /** A private address is refused before anything is sent, so the test stays offline. */
     @Test fun aSiteAcceptedOverAnotherApp_opensWithoutASecondQuestion() {
         val app = ApplicationProvider.getApplicationContext<FarolApp>()
-        app.acceptedTarget.value = "192.168.1.1"
+        app.acceptedLink.value = AcceptedLink("192.168.1.1", "http://192.168.1.1/")
         launch {}.use {
             waitFor("192.168.1.1")
             compose.onNodeWithText("Analyze this address?").assertDoesNotExist()
-            assertNull(app.acceptedTarget.value)
+            assertNull(app.acceptedLink.value)
         }
     }
 
