@@ -92,4 +92,21 @@ class LookalikeTest {
         assertFalse(Lookalike.oneEditApart("paypal", "paypal"))
         assertFalse(Lookalike.oneEditApart("paypal", "pyapal"))
     }
+
+    @Test fun pagesOnFreeHostsAreJudgedByTheirOwnName() {
+        assertEquals("paypal", brandOf("paypal-login.github.io"))
+        assertEquals("santander", brandOf("santander-login.github.io"))
+        assertNull(Lookalike.detect("google.github.io"))
+    }
+
+    @Test fun portugueseBaitAndAccentsAreSeen() {
+        assertEquals("mbway", brandOf("mbway-confirmar.com"))
+        assertEquals("santander", brandOf("santander-pagamento.com"))
+        assertEquals("paypal", brandOf(IDN.toASCII("p\u00e1ypal.com")))
+        assertEquals("netflix", brandOf(IDN.toASCII("netfl\u0131x.com")))
+    }
+
+    @Test fun realNamesNextToABrandAreNotAccused() {
+        listOf("paypay.pt", "www.finance.gov.au", "finance.pt", "amazone.de").forEach { assertNull(it, Lookalike.detect(it)) }
+    }
 }

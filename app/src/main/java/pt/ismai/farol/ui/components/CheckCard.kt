@@ -1,5 +1,6 @@
 package pt.ismai.farol.ui.components
 
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,7 +37,9 @@ fun CheckCard(v: Check, onClick: (() -> Unit)?, modifier: Modifier = Modifier) {
     // One TalkBack stop per card: state, title and summary are read together.
     // Each card fades and slides in once; scrolling back to it does not replay the animation.
     var entered by rememberSaveable(v.id) { mutableStateOf(false) }
-    val progress = remember(v.id) { Animatable(if (entered) 1f else 0f) }
+    // Previews draw one frame: without this the card would still be invisible there.
+    val still = entered || LocalInspectionMode.current
+    val progress = remember(v.id) { Animatable(if (still) 1f else 0f) }
     LaunchedEffect(v.id) {
         entered = true
         progress.animateTo(1f, tween(ENTER_MS))

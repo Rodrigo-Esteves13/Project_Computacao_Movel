@@ -6,9 +6,12 @@ import java.net.Socket
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** The two dates Farol needs from the .PT registry. Nothing else of the answer is kept. */
 data class PtRegistration(val created: LocalDate, val expires: LocalDate?)
@@ -52,13 +55,16 @@ class PtWhoisClient(
         if (!HOST_NAME.matches(domain)) return null
         // A blocking socket read ignores cancellation: closing the socket is what ends it.
         val socket = Socket()
-        return coroutineScope {
-            val answer = async(Dispatchers.IO) { ask(socket, domain) }
-            try {
-                parsePtWhois(answer.await())
-            } finally {
-                socket.close()
-            }
+        // The name resolution inside connect() cannot be interrupted, so the answer is not a child of
+        // this call: the limit on the whole lookup holds even while it is still blocked.
+        val answer = CoroutineScope(SupervisorJob() + Dispatchers.IO).async { ask(socket, domain) }
+        return try {
+            withContext(Dispatchers.IO) {
+                withTimeoutOrNull(timeoutSeconds() * MILLIS.toLong()) { answer.await() }
+            }?.let(::parsePtWhois)
+        } finally {
+            answer.cancel()
+            socket.close()
         }
     }
 

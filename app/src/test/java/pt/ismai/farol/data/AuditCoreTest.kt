@@ -40,6 +40,7 @@ import pt.ismai.farol.data.repository.DataTexts
 import pt.ismai.farol.data.repository.InMemoryAnalysisStore
 import pt.ismai.farol.data.repository.daysRemaining
 import pt.ismai.farol.data.repository.freshResult
+import pt.ismai.farol.domain.Cloudflare
 import pt.ismai.farol.domain.model.AnalysisProgress
 import pt.ismai.farol.domain.model.AnalysisResult
 import pt.ismai.farol.domain.model.Check
@@ -71,6 +72,11 @@ class AuditCoreTest {
         override val virusTotalQuota = "vt quota"
         override val virusTotalKeyRejected = "vt key rejected"
         override val rateLimited = "rate limited"
+        override val registryDown = "registry down"
+        override val siteRefused = "site refused"
+        override val localDnsBlocked = "local dns"
+        override val noAddress = "no address"
+        override val oldTls = "old tls"
         override val noExposureData = "no exposure data"
     }
 
@@ -314,5 +320,33 @@ class AuditCoreTest {
         // An SPF that lets anyone send is a mistake, with or without mail servers.
         val open = World().apply { txt["example.com"] = listOf("v=spf1 +all") }
         assertEquals(0, open.analyze("example.com").check(CheckId.EMAIL).points)
+    }
+
+    @Test fun aRefusedRequestSaysNothingAboutTheHeaders() = runTest {
+        val world = World().apply { site = { 403 to null } }
+        val headers = world.analyze("example.com").check(CheckId.HEADERS)
+        assertEquals(CheckState.UNAVAILABLE, headers.state)
+        assertEquals("site refused", headers.detail)
+    }
+
+    @Test fun aFailedLaterHopLeavesTheHeadersUnknown() = runTest {
+        val world = World().apply {
+            site = { 301 to "https://www.example.com/" }
+            siteError = { url -> if (url.contains("www.")) SocketTimeoutException("timeout") else null }
+        }
+        val result = world.analyze("example.com")
+        assertEquals(CheckState.UNAVAILABLE, result.check(CheckId.HEADERS).state)
+        assertEquals(CheckState.OK, result.check(CheckId.CERTIFICATE).state)
+    }
+
+    @Test fun anOldTlsSiteSaysWhy() = runTest {
+        val world = World().apply { siteError = { SSLHandshakeException("Received fatal alert: protocol_version") } }
+        assertEquals("old tls", world.analyze("example.com").check(CheckId.CERTIFICATE).detail)
+    }
+
+    @Test fun cloudflarePortsCostNothingOnCloudflareAddresses() {
+        assertTrue(Cloudflare.owns("104.16.1.1"))
+        assertTrue(Cloudflare.owns("172.67.200.1"))
+        assertFalse(Cloudflare.owns("93.184.216.34"))
     }
 }

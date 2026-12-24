@@ -32,7 +32,17 @@ data class Check(
     val detail: String,
     val points: Int = 0,
     val weight: Int = 0,
-)
+    /** Something the score rules and the favorite alerts need that the state does not say. */
+    val flag: String? = null,
+    /** Set when a result saved under older rules is read back: the newer score limits do not apply. */
+    val beforeLimits: Boolean = false,
+) {
+    companion object {
+        const val FLAG_HTTP_DOWNGRADE = "http_downgrade"
+        const val FLAG_SHARED_HOST = "shared_host"
+        const val FLAG_SHORTENER = "shortener"
+    }
+}
 
 /** Target already validated and normalized (see TargetNormalizer). */
 data class Target(val value: String, val type: TargetType)
@@ -47,6 +57,8 @@ data class AnalysisResult(
     val id: Long = 0,
     /** The user's score parameters when this was computed (see ScoreSettings); null = recommended. */
     val scoreSettings: String? = null,
+    /** [pt.ismai.farol.domain.ScoreWeights.RULES_VERSION] when this was computed; 0 before 1.2. */
+    val rulesVersion: Int = 0,
 )
 
 /** Emitted several times during an analysis (progressive UI). */

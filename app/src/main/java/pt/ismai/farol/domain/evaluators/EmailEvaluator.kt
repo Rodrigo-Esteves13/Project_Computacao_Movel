@@ -37,16 +37,18 @@ class EmailEvaluator(private val texts: Texts) {
         val policy = tags(dmarc.orEmpty())
         val hasDmarc = !dmarcDuplicated && policy["v"] == "dmarc1"
         val inherited = if (dmarcInherited) policy["sp"] else null
-        val strong = hasDmarc && (inherited ?: policy["p"]) in STRONG_POLICIES
-        val partial = strong && (policy["pct"]?.toIntOrNull() ?: ScoreWeights.DMARC_FULL_PCT) < ScoreWeights.DMARC_FULL_PCT
+        val pct = policy["pct"]?.toIntOrNull() ?: ScoreWeights.DMARC_FULL_PCT
+        // "t=y" (test mode) and "pct=0" ask receivers not to apply the policy.
+        val strong = hasDmarc && (inherited ?: policy["p"]) in STRONG_POLICIES && policy["t"] != "y" && pct > 0
+        val partial = strong && pct < ScoreWeights.DMARC_FULL_PCT
         val policyPoints = when {
             !strong -> 0
             partial -> ScoreWeights.EMAIL_DMARC_POLICY_PARTIAL
             else -> ScoreWeights.EMAIL_DMARC_POLICY
         }
         val earned = spfPoints + (if (hasDmarc) ScoreWeights.EMAIL_DMARC else 0) + policyPoints
-        // A wrong SPF is a mistake of its own; only a missing one is excused.
-        val excused = noMail && !hasSpf && !spfDuplicated
+        // A wrong SPF is a mistake of its own. A missing one is excused, and "-all" is the right one here.
+        val excused = noMail && !spfDuplicated && (!hasSpf || qualifier == '-')
         val points = if (excused) earned.coerceAtLeast(ScoreWeights.EMAIL_NO_MAIL_MIN) else earned
         val spfText = if (spfDuplicated) {
             texts.get(R.string.email_spf_duplicated)
@@ -62,7 +64,7 @@ class EmailEvaluator(private val texts: Texts) {
             id = ID,
             title = Checks.title(texts, ID),
             state = stateForPoints(points, WEIGHT),
-            summary = texts.get(if (excused && !hasDmarc) R.string.email_summary_no_mail else summary(hasSpf, hasDmarc, strong)),
+            summary = texts.get(if (excused && !hasDmarc) R.string.email_summary_no_mail else summary(points, spfPoints, strong)),
             detail = "$spfText\n$dmarcText\n\n" + texts.get(R.string.email_explanation),
             points = points,
             weight = WEIGHT,
@@ -88,9 +90,9 @@ class EmailEvaluator(private val texts: Texts) {
     }
 
     @StringRes
-    private fun summary(spf: Boolean, dmarc: Boolean, strong: Boolean): Int = when {
-        spf && strong -> R.string.email_summary_protected
-        spf || dmarc -> R.string.email_summary_partial
+    private fun summary(points: Int, spfPoints: Int, strong: Boolean): Int = when {
+        spfPoints > 0 && strong -> R.string.email_summary_protected
+        points > 0 -> R.string.email_summary_partial
         else -> R.string.email_summary_none
     }
 

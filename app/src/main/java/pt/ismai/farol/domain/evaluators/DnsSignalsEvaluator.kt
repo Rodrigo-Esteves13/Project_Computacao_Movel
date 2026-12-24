@@ -34,7 +34,7 @@ class DnsSignalsEvaluator(private val texts: Texts) {
             id = ID,
             title = Checks.title(texts, ID),
             state = if (hardened) CheckState.OK else CheckState.WARNING,
-            summary = summary,
+            summary = texts.get(R.string.dns_summary_expert, summary),
             detail = lines.joinToString("\n") + "\n\n" + texts.get(R.string.dns_explanation),
             points = 0,
             weight = ScoreWeights.DNS_SIGNALS,

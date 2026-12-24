@@ -2,6 +2,7 @@ package pt.ismai.farol.domain
 
 import pt.ismai.farol.domain.model.CveDetails
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import pt.ismai.farol.domain.model.AnalysisSummary
 import pt.ismai.farol.domain.model.FavoriteInfo
 import pt.ismai.farol.domain.model.AnalysisProgress
@@ -30,8 +31,17 @@ interface AnalysisRepository {
     fun isFavorite(target: String): Flow<Boolean>
     suspend fun setFavorite(target: String, favorite: Boolean)
 
-    /** Rechecks SEQUENTIALLY. Emits the target that was just rechecked. */
-    fun recheckFavorites(): Flow<String>
+    /**
+     * Rechecks SEQUENTIALLY. Emits the target that was just rechecked. Targets analyzed at or after
+     * [skipAnalyzedSince] are left alone: a repeated round does not check them twice.
+     */
+    fun recheckFavorites(skipAnalyzedSince: Long? = null): Flow<String>
+
+    /** Favorites whose latest analysis differs from the last one made before [sinceMs]. */
+    suspend fun changesSince(sinceMs: Long): List<FavoriteInfo> = emptyList()
+
+    /** One value each time the server refuses to save something in the account. */
+    val saveFailures: Flow<Unit> get() = emptyFlow()
 
     /** Public IP (ipify) + exposure (InternetDB). */
     suspend fun myNetwork(): NetworkResult

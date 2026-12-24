@@ -16,7 +16,7 @@ class CertificateEvaluatorTest {
 
     private fun verify(v: Check, state: CheckState, points: Int) {
         assertEquals(CheckId.CERTIFICATE, v.id)
-        assertEquals("SSL certificate", v.title)
+        assertEquals("Secure connection", v.title)
         assertEquals(ScoreWeights.CERTIFICATE, v.weight)
         assertEquals(state, v.state)
         assertEquals(points, v.points)
@@ -96,5 +96,18 @@ class CertificateEvaluatorTest {
     fun httpsWithoutDateIsValid() {
         verify(days(null), CheckState.OK, 25)
         assertTrue(days(null).detail.contains("Let's Encrypt"))
+    }
+
+    @Test
+    fun aShortLivedCertificateIsJudgedByWhatIsLeftOfItsLife() {
+        val evaluator = CertificateEvaluator(TestTexts)
+        assertEquals(CheckState.OK, evaluator.evaluate(true, 5, null, null, lifetimeDays = 6).state)
+        assertEquals(CheckState.WARNING, evaluator.evaluate(true, 5, null, null, lifetimeDays = 90).state)
+    }
+
+    @Test
+    fun aHostNameWithExpirInItIsStillAWrongName() {
+        val v = CertificateEvaluator(TestTexts).evaluate(false, null, null, "Hostname expired-shop.com not verified")
+        assertEquals("The certificate does not match the site", v.summary)
     }
 }

@@ -30,6 +30,17 @@ object ScoreWeights {
     /** A redirect that leaves the registered domain is not followed, and holds the score down. */
     const val CAP_REDIRECT_ELSEWHERE = 60
 
+    // Limits the user cannot change: each page they cover gets its other signals for free.
+    const val CAP_AGE_RECENT = 60
+    const val CAP_SHARED_HOST = 60
+    const val CAP_FEW_MALICIOUS = 60
+    const val CAP_HTTP_DOWNGRADE = 60
+    /** An imitated name never reads as "Good". */
+    const val CAP_IMITATION = Verdict.GOOD_FROM - 1
+
+    /** Version of the rules that produced a result; results of different versions are not compared. */
+    const val RULES_VERSION = 12
+
     /** A domain needs its certificate and at least this many scored checks to get a number. */
     const val MIN_ANSWERED_CHECKS = 3
 

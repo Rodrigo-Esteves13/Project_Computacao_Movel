@@ -11,6 +11,8 @@ import java.net.UnknownHostException
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
+import javax.net.ssl.SSLException
+import com.google.gson.JsonParseException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import pt.ismai.farol.data.remote.AddressGuard
@@ -22,6 +24,10 @@ import pt.ismai.farol.data.remote.PtWhois
 import pt.ismai.farol.data.remote.IpifyApi
 import pt.ismai.farol.data.remote.RdapApi
 import pt.ismai.farol.data.remote.VirusTotalApi
+import pt.ismai.farol.data.remote.describeError
+import pt.ismai.farol.domain.Cloudflare
+import pt.ismai.farol.domain.KnownHosts
+import pt.ismai.farol.domain.ScoreWeights
 import pt.ismai.farol.data.remote.dto.DnsResponse
 import pt.ismai.farol.domain.Checks
 import pt.ismai.farol.domain.evaluators.AgeEvaluator
@@ -58,6 +64,9 @@ private const val TLS_RPT_PREFIX = "v=TLSRPTv1"
 private const val MAX_MX_SHOWN = 5
 private const val MAX_CAUSE_DEPTH = 10
 private const val PT_SUFFIX = ".pt"
+private const val HTTP_ERRORS_FROM = 400
+/** How OkHttp, Java and Android name a handshake refused because the TLS version is too old. */
+private val OLD_TLS_SIGNS = listOf("protocol_version", "protocol version", "unsupported_protocol")
 
 /** Response body; 429 -> FarolException; other HTTP errors -> null. */
 internal fun <T> Response<T>.bodyOrNull(): T? {
@@ -88,6 +97,8 @@ internal class Checkers(
     private val emailEvaluator = EmailEvaluator(domainTexts)
     private val emailExtras = EmailExtras(domainTexts)
     private val exposureEvaluator = ExposureEvaluator(domainTexts)
+    private val cloudflareEvaluator =
+        ExposureEvaluator(domainTexts, ScoreWeights.EXPECTED_PORTS + Cloudflare.WEB_PORTS)
     private val headersEvaluator = HeadersEvaluator(domainTexts)
     private val ipOwnerEvaluator = IpOwnerEvaluator(domainTexts)
     private val redirectEvaluator = RedirectEvaluator(domainTexts)
@@ -101,8 +112,16 @@ internal class Checkers(
 
     /** The one A query of an analysis. NXDOMAIN -> DOMAIN_NOT_FOUND. */
     suspend fun resolve(domain: String): Resolution {
-        val response = mapNetworkErrors { dns.resolve(domain, DnsApi.TYPE_A, dnssecOk = true).bodyOrNull() }
-            ?: throw FarolException(ErrorType.UNKNOWN)
+        // A portal page, a proxy or an interception answers for dns.google with something else.
+        val response = try {
+            mapNetworkErrors { dns.resolve(domain, DnsApi.TYPE_A, dnssecOk = true).bodyOrNull() }
+        } catch (e: SSLException) {
+            throw FarolException(ErrorType.DNS_FAILED, e)
+        } catch (e: IOException) {
+            throw FarolException(ErrorType.DNS_FAILED, e)
+        } catch (e: JsonParseException) {
+            throw FarolException(ErrorType.DNS_FAILED, e)
+        } ?: throw FarolException(ErrorType.DNS_FAILED)
         if (response.status == DNS_NXDOMAIN) throw FarolException(ErrorType.DOMAIN_NOT_FOUND)
         val answered = response.status == DNS_OK
         return Resolution(firstIpv4(response), response.takeIf { answered }?.authenticated, answered)
@@ -115,14 +134,20 @@ internal class Checkers(
     }
 
     /** The HTTPS request(s) -> [Certificate, Headers], plus Redirect when the site sends visitors elsewhere. */
-    suspend fun certificateAndHeaders(domain: String): List<Check> {
+    suspend fun certificateAndHeaders(domain: String, resolved: Resolution? = null): List<Check> {
         val r = try {
             http.check(domain)
         } catch (e: BlockedAddressException) {
-            return listOf(
-                Checks.unavailable(domainTexts, CheckId.CERTIFICATE, texts.blockedAddress),
-                Checks.unavailable(domainTexts, CheckId.HEADERS, texts.blockedAddress),
-            )
+            // A public address for dns.google and a private one here: the network's own DNS did it.
+            val public = resolved?.ipv4?.let { !AddressGuard.isBlockedLiteral(it) } == true
+            return bothUnavailable(if (public) texts.localDnsBlocked else texts.blockedAddress)
+        } catch (e: UnknownHostException) {
+            if (resolved == null || resolved.ipv4 != null) throw e
+            return bothUnavailable(if (resolved.answered) texts.noAddress else texts.noDns)
+        } catch (e: SSLException) {
+            val error = describeError(e).lowercase()
+            if (OLD_TLS_SIGNS.none { it in error }) throw e
+            return bothUnavailable(texts.oldTls)
         } catch (e: ConnectException) {
             // Only a refusal says something about the site. A DNS or network failure propagates
             // and leaves the two checks unavailable.
@@ -130,17 +155,33 @@ internal class Checkers(
             return noHttps()
         }
         val days = daysRemaining(r.expiresAt, now())
+        val lifetime = r.issuedAt?.let { daysRemaining(r.expiresAt, it) }
         val cert = certificateEvaluator.evaluate(
-            r.certValid, days, issuerName(r.issuer), r.sslError, r.downgradedToHttp, r.tlsVersion,
+            r.certValid, days, issuerName(r.issuer), r.sslError, r.downgradedToHttp, r.tlsVersion, lifetime,
         )
-        val headers = if (r.certValid) {
+        val unreadable = when {
+            !r.certValid -> texts.noHeaders
+            // The headers of a block or error page are not the site's.
+            r.status >= HTTP_ERRORS_FROM -> texts.siteRefused
+            r.hopFailed -> texts.error
+            else -> null
+        }
+        val headers = if (unreadable == null) {
             headersEvaluator.evaluate(r.headers)
         } else {
-            Checks.unavailable(domainTexts, CheckId.HEADERS, texts.noHeaders)
+            Checks.unavailable(domainTexts, CheckId.HEADERS, unreadable)
         }
         val redirect = r.redirectedElsewhere?.let { redirectEvaluator.evaluate(it) }
         return listOfNotNull(cert, withRedirectNote(headers, domain, r.finalHost), redirect)
     }
+
+    private fun bothUnavailable(reason: String) = listOf(
+        Checks.unavailable(domainTexts, CheckId.CERTIFICATE, reason),
+        Checks.unavailable(domainTexts, CheckId.HEADERS, reason),
+    )
+
+    /** The Redirect card of a link shortener. */
+    fun shortener(): Check = redirectEvaluator.shortener()
 
     private fun isRefusal(error: Throwable): Boolean = generateSequence(error) { it.cause }
         .take(MAX_CAUSE_DEPTH)
@@ -162,35 +203,45 @@ internal class Checkers(
     /**
      * A registry only knows the registered domain, so that is the one asked (see [registrationHost]).
      * .pt has no RDAP service, so those domains are then asked to the .PT registry.
-     * Final 404, 429 or no date -> UNAVAILABLE.
+     * A page on a free host is not asked about: the date would be the provider's.
+     * No date -> UNAVAILABLE, saying whether the registry publishes none or did not answer.
      */
     suspend fun age(domain: String): Check {
+        if (KnownHosts.isFreeHost(domain)) return ageEvaluator.sharedHost()
+        var down = false
         val found = try {
-            ageFromRdap(domain) ?: if (domain.endsWith(PT_SUFFIX)) ageFromPtRegistry(domain) else null
+            val answer = ageFromRdap(domain)
+            down = answer.down
+            answer.days ?: if (domain.endsWith(PT_SUFFIX)) ageFromPtRegistry(domain) else null
         } catch (e: FarolException) {
             return Checks.unavailable(domainTexts, CheckId.AGE, texts.rateLimited)
         }
         return if (found == null) {
-            Checks.unavailable(domainTexts, CheckId.AGE, texts.noRdap)
+            Checks.unavailable(domainTexts, CheckId.AGE, if (down) texts.registryDown else texts.noRdap)
         } else {
             ageEvaluator.evaluate(found.first, found.second)
         }
     }
 
-    /** Days since registration and days to expiry (when published), or null. */
-    private suspend fun ageFromRdap(domain: String): Pair<Long, Long?>? =
+    /** [days]: since registration and to expiry (when published). [down]: an error other than "not found". */
+    private class RdapAge(val days: Pair<Long, Long?>?, val down: Boolean = false)
+
+    private suspend fun ageFromRdap(domain: String): RdapAge =
         try {
-            rdap.domain(registrationHost(domain)).bodyOrNull()?.let { body ->
-                daysSinceRegistration(body.events, now())?.let { it to daysUntilExpiry(body.events, now()) }
+            val response = rdap.domain(registrationHost(domain))
+            val body = response.bodyOrNull()
+            val days = body?.let {
+                daysSinceRegistration(it.events, now())?.let { age -> age to daysUntilExpiry(it.events, now()) }
             }
+            RdapAge(days, !response.isSuccessful && response.code() != HTTP_NOT_FOUND)
         } catch (e: FarolException) {
             // Rate limit. As below, .pt still has its own registry to ask.
             if (!domain.endsWith(PT_SUFFIX)) throw e
-            null
+            RdapAge(null)
         } catch (e: IOException) {
             // For .pt the registry is still to be asked; for the others the failure is reported.
             if (!domain.endsWith(PT_SUFFIX)) throw e
-            null
+            RdapAge(null)
         }
 
     private suspend fun ageFromPtRegistry(domain: String): Pair<Long, Long?>? = try {
@@ -205,11 +256,14 @@ internal class Checkers(
 
     /** Owner = RDAP registrant (vcard fn/org); if none, the network name. */
     suspend fun ipOwner(ip: String): Check {
-        val rdapData = try {
-            rdap.ip(ip).bodyOrNull()
-        } catch (e: FarolException) {
-            null
+        val response = rdap.ip(ip)
+        if (response.code() == HTTP_TOO_MANY_REQUESTS) {
+            return Checks.unavailable(domainTexts, CheckId.IP_OWNER, texts.rateLimited)
         }
+        if (!response.isSuccessful && response.code() != HTTP_NOT_FOUND) {
+            return Checks.unavailable(domainTexts, CheckId.IP_OWNER, texts.error)
+        }
+        val rdapData = response.body()
         val name = registrantName(rdapData?.entities) ?: rdapData?.name
         return ipOwnerEvaluator.evaluate(name, rdapData?.country)
     }
@@ -324,13 +378,17 @@ internal class Checkers(
      * No record of the address and InternetDB errors (5xx, 403, 429) make only this check
      * UNAVAILABLE: an unknown address is not a safe one.
      */
-    suspend fun exposure(ip: String?): Check {
-        if (ip == null) return Checks.unavailable(domainTexts, CheckId.EXPOSURE, texts.noIp)
+    suspend fun exposure(ip: String?, dnsAnswered: Boolean = true): Check {
+        if (ip == null) {
+            val reason = if (dnsAnswered) texts.noIp else texts.noDns
+            return Checks.unavailable(domainTexts, CheckId.EXPOSURE, reason)
+        }
         if (AddressGuard.isBlockedLiteral(ip)) return Checks.unavailable(domainTexts, CheckId.EXPOSURE, texts.blockedAddress)
         return try {
             val record = knownRecord(ip)
                 ?: return Checks.unavailable(domainTexts, CheckId.EXPOSURE, texts.noExposureData)
-            exposureEvaluator.evaluate(record.ports.orEmpty(), record.vulns.orEmpty())
+            val evaluator = if (Cloudflare.owns(ip)) cloudflareEvaluator else exposureEvaluator
+            evaluator.evaluate(record.ports.orEmpty(), record.vulns.orEmpty())
         } catch (e: FarolException) {
             val reason = if (e.type == ErrorType.RATE_LIMITED) texts.rateLimited else texts.error
             Checks.unavailable(domainTexts, CheckId.EXPOSURE, reason)
@@ -349,11 +407,11 @@ internal class Checkers(
             if (response.code() == HTTP_UNAUTHORIZED) {
                 return Checks.unavailable(domainTexts, CheckId.REPUTATION, texts.virusTotalKeyRejected)
             }
-            if (response.code() == HTTP_NOT_FOUND) {
-                return Checks.unavailable(domainTexts, CheckId.REPUTATION, texts.unknownToVirusTotal)
-            }
             if (response.code() == HTTP_TOO_MANY_REQUESTS) {
                 return Checks.unavailable(domainTexts, CheckId.REPUTATION, texts.virusTotalQuota)
+            }
+            if (response.code() == HTTP_NOT_FOUND) {
+                return Checks.unavailable(domainTexts, CheckId.REPUTATION, texts.unknownToVirusTotal)
             }
             val stats = response.bodyOrNull()?.data?.attributes?.stats
                 ?: return Checks.unavailable(domainTexts, CheckId.REPUTATION, texts.error)

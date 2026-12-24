@@ -13,6 +13,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import pt.ismai.farol.data.remote.BlockedAddressException
+import pt.ismai.farol.data.remote.GuardedDns
 import pt.ismai.farol.data.remote.HttpChecker
 
 /** Redirect handling, with an interceptor that plays the site: no network. */
@@ -83,5 +84,13 @@ class HttpCheckerTest {
     @Test fun relativeRedirect_isResolvedAgainstTheCurrentUrl() = runTest {
         checker { url -> if (url.endsWith("a.com/")) 301 to "/login" else 200 to null }.check("a.com")
         assertEquals(listOf("https://a.com/", "https://a.com/login"), requested)
+    }
+
+    /** The interceptor above answers before DNS and before OkHttp's own redirects, so check the setup. */
+    @Test fun theClientGuardsDnsAndNeverFollowsRedirectsByItself() {
+        val client = HttpChecker(OkHttpClient()).client
+        assertTrue(client.dns === GuardedDns)
+        assertFalse(client.followRedirects)
+        assertFalse(client.followSslRedirects)
     }
 }

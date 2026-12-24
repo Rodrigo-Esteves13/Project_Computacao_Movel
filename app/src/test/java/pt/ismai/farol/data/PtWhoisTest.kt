@@ -53,4 +53,11 @@ Owner Name: Somebody
         // Port 1 has no server: reaching the network would throw.
         assertNull(PtWhoisClient({ 1 }, "127.0.0.1", 1).lookup("a.pt\r\nsecond"))
     }
+
+    @Test fun aServerThatNeverAnswersIsGivenUpOn() = runTest {
+        // The connection is accepted by the system, but nothing is ever sent back.
+        ServerSocket(0).use { server ->
+            assertNull(runCatching { PtWhoisClient({ 1 }, "127.0.0.1", server.localPort).lookup("a.pt") }.getOrNull())
+        }
+    }
 }

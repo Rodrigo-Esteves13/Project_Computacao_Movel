@@ -42,6 +42,8 @@ import pt.ismai.farol.data.repository.AnalysisRepositoryImpl
 import pt.ismai.farol.data.repository.Checkers
 import pt.ismai.farol.data.repository.DataTexts
 import pt.ismai.farol.data.repository.AnalysisStore
+import pt.ismai.farol.data.repository.FAVORITE_GAP_MS
+import pt.ismai.farol.domain.ScoreSettings
 import pt.ismai.farol.data.repository.InMemoryAnalysisStore
 import pt.ismai.farol.domain.model.AnalysisResult
 import pt.ismai.farol.domain.model.CheckId
@@ -75,6 +77,11 @@ class AnalysisRepositoryTest {
         override val virusTotalQuota = "vt quota"
         override val virusTotalKeyRejected = "vt key rejected"
         override val rateLimited = "rate limited"
+        override val registryDown = "registry down"
+        override val siteRefused = "site refused"
+        override val localDnsBlocked = "local dns"
+        override val noAddress = "no address"
+        override val oldTls = "old tls"
     }
 
     private class FakeNetwork(var online: Boolean = true) : NetworkStatus {
@@ -171,7 +178,11 @@ class AnalysisRepositoryTest {
         val clock: LongArray,
     )
 
-    private fun setup(virusTotalKey: String = "", store: AnalysisStore = InMemoryAnalysisStore()): Setup {
+    private fun setup(
+        virusTotalKey: String = "",
+        store: AnalysisStore = InMemoryAnalysisStore(),
+        scoreSettings: suspend () -> ScoreSettings = { ScoreSettings.RECOMMENDED },
+    ): Setup {
         val fakes = Fakes()
         val network = FakeNetwork()
         val clock = longArrayOf(1_000_000L)
@@ -185,7 +196,7 @@ class AnalysisRepositoryTest {
             fakes.dns, fakes.internetDbApi, fakes.ipify, fakes.rdap, HttpChecker(okHttp),
             fakes.virusTotalApi, { virusTotalKey }, Texts, fakes.ptWhois, TestTexts, fakes.cveDb,
         ) { java.time.Instant.parse("2026-01-11T12:00:00Z") }
-        val repo = AnalysisRepositoryImpl(checkers, network, Texts, store, TestTexts) { clock[0] }
+        val repo = AnalysisRepositoryImpl(checkers, network, Texts, store, TestTexts, scoreSettings) { clock[0] }
         return Setup(repo, store, fakes, network, clock)
     }
 
@@ -320,7 +331,7 @@ class AnalysisRepositoryTest {
         s.fakes.caa = true
         val last = s.repo.analyze("example.com").last()
         val signals = last.completed.first { it.id == CheckId.DNS_SIGNALS }
-        assertEquals("DNSSEC on, CAA set, IPv6 yes", signals.summary)
+        assertEquals("For experts: DNSSEC on, CAA set, IPv6 yes", signals.summary)
         assertEquals(CheckState.OK, signals.state)
         assertEquals(withoutSignals.score, last.score)
     }
@@ -328,7 +339,7 @@ class AnalysisRepositoryTest {
     @Test fun dnsSignalsOff_areAWarningButStillNoScoreChange() = runTest {
         val last = setup().repo.analyze("example.com").last()
         val signals = last.completed.first { it.id == CheckId.DNS_SIGNALS }
-        assertEquals("DNSSEC off, CAA not set, IPv6 no", signals.summary)
+        assertEquals("For experts: DNSSEC off, CAA not set, IPv6 no", signals.summary)
         assertEquals(CheckState.WARNING, signals.state)
         assertEquals(0, signals.weight)
     }
@@ -348,13 +359,16 @@ class AnalysisRepositoryTest {
     @Test fun ageIsAskedForTheRegisteredDomain_neverForTheHostingProvider() = runTest {
         for ((typed, asked) in listOf(
             "www.shop.example.com" to "example.com",
-            "someone.github.io" to "someone.github.io",
-            "a.b.someone.github.io" to "someone.github.io",
+            "someone.appspot.com" to "someone.appspot.com",
+            "a.b.someone.appspot.com" to "someone.appspot.com",
+            "someone.github.io" to null,
+            "a.b.someone.github.io" to null,
             "github.io" to "github.io",
         )) {
             val s = setup()
             s.repo.analyze(typed).last()
-            assertEquals(typed, listOf(asked), s.fakes.rdapDomains)
+            // A page on a known free host is not asked about at all.
+            assertEquals(typed, listOfNotNull(asked), s.fakes.rdapDomains)
         }
     }
 
@@ -562,7 +576,7 @@ class AnalysisRepositoryTest {
         assertEquals(30_000L, testScheduler.currentTime - start)
     }
 
-    @Test fun recheckFavorites_doesNotWait_withoutAKeyOrForAddresses() = runTest {
+    @Test fun recheckFavorites_pausesBrieflyWithoutAKey_andNotForAddresses() = runTest {
         val noKey = setup()
         listOf("a.example", "b.example").forEach { noKey.repo.setFavorite(it, true) }
         val start = testScheduler.currentTime
@@ -570,7 +584,7 @@ class AnalysisRepositoryTest {
         val withKey = setup(virusTotalKey = "k")
         listOf("8.8.8.8", "a.example", "1.1.1.1").forEach { withKey.repo.setFavorite(it, true) }
         withKey.repo.recheckFavorites().toList()
-        assertEquals(0L, testScheduler.currentTime - start)
+        assertEquals(FAVORITE_GAP_MS, testScheduler.currentTime - start)
     }
 
     @Test fun anUnreadableHistory_doesNotStopAnAnalysis() = runTest {
@@ -675,4 +689,55 @@ class AnalysisRepositoryTest {
     }
 
     private fun assertNotEquals(unexpected: Any?, actual: Any?) = assertFalse(unexpected == actual)
+
+    @Test fun aCachedResultIsNotUsedAfterTheScoreSettingsChange() = runTest {
+        var settings = ScoreSettings.RECOMMENDED
+        val s = setup(scoreSettings = { settings })
+        s.repo.analyze("8.8.8.8").last()
+        settings = ScoreSettings.TECHNICAL
+        assertFalse(s.repo.analyze("8.8.8.8").last().fromCache)
+    }
+
+    @Test fun recheckFavorites_skipsWhatWasJustAnalyzed() = runTest {
+        val s = setup()
+        listOf("8.8.8.8", "1.1.1.1").forEach { s.repo.setFavorite(it, true) }
+        s.repo.analyze("8.8.8.8").last()
+        assertEquals(listOf("1.1.1.1"), s.repo.recheckFavorites(skipAnalyzedSince = s.clock[0]).toList())
+    }
+
+    @Test fun changesSince_comparesWithTheLastAnalysisBeforeThatInstant() = runTest {
+        val s = setup()
+        s.repo.setFavorite("8.8.8.8", true)
+        s.repo.analyze("8.8.8.8", force = true).last()
+        s.clock[0] += 60_000
+        val since = s.clock[0]
+        s.fakes.internetDb = { Response.success(InternetDbResponse(ports = listOf(443), vulns = listOf("CVE-2020-0001"))) }
+        s.repo.analyze("8.8.8.8", force = true).last()
+        s.clock[0] += 60_000
+        s.repo.analyze("8.8.8.8", force = true).last() // a later run that sees the same
+        assertEquals(listOf("8.8.8.8"), s.repo.changesSince(since).map { it.target })
+    }
+
+    @Test fun aLinkShortenerHasNoScore_alsoWhenReadBack() = runTest {
+        val s = setup()
+        val last = s.repo.analyze("bit.ly").last()
+        assertNull(last.score)
+        assertEquals("Short link: destination unknown", last.completed.first { it.id == CheckId.REDIRECT }.summary)
+        val saved = s.repo.getAnalysis(last.analysisId!!)!!
+        assertNull(saved.score)
+        assertNull(pt.ismai.farol.domain.ScoreCalculator.calculate(saved.checks))
+    }
+
+    @Test fun aPageOnAFreeHostNeverAsksForTheProvidersAge() = runTest {
+        val s = setup()
+        val age = s.repo.analyze("someone.weebly.com").last().completed.first { it.id == CheckId.AGE }
+        assertEquals("Anyone can publish a page here", age.summary)
+        assertTrue(s.fakes.rdapDomains.isEmpty())
+    }
+
+    @Test fun aDnsErrorPageIsADnsFailure() = runTest {
+        val s = setup()
+        s.fakes.dnsHttpCode = 503
+        assertEquals(ErrorType.DNS_FAILED, failure { s.repo.analyze("example.com").toList() }.type)
+    }
 }

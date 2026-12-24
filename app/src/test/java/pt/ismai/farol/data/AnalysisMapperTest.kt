@@ -62,4 +62,9 @@ class AnalysisMapperTest {
         val noScore = result.copy(score = null)
         assertEquals(noScore.copy(id = 7L), AnalysisMapper.fromMap(7L, AnalysisMapper.toMap(noScore)))
     }
+
+    @Test fun theRulesVersionAndCheckFlagsSurviveTheRoundTrip() {
+        val flagged = result.copy(checks = result.checks.map { it.copy(flag = Check.FLAG_SHORTENER) }, rulesVersion = 13)
+        assertEquals(flagged.copy(id = 3L), AnalysisMapper.fromMap(3L, AnalysisMapper.toMap(flagged)))
+    }
 }

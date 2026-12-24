@@ -37,6 +37,12 @@ data class HttpResult(
     val downgradedToHttp: Boolean = false,
     /** where the site redirected to, if that was outside the typed domain and so was not followed */
     val redirectedElsewhere: String? = null,
+    /** status of the answer the headers came from */
+    val status: Int = 200,
+    /** true if a redirect inside the site could not be followed, so the headers are only the redirect's */
+    val hopFailed: Boolean = false,
+    /** start of the certificate's validity */
+    val issuedAt: Instant? = null,
 )
 
 /**
@@ -70,7 +76,7 @@ fun describeError(error: Throwable): String {
  * request.
  */
 class HttpChecker(client: OkHttpClient) {
-    private val client = client.newBuilder()
+    internal val client = client.newBuilder()
         .dns(GuardedDns)
         .followRedirects(false)
         .followSslRedirects(false)
@@ -106,7 +112,8 @@ class HttpChecker(client: OkHttpClient) {
             } catch (e: BlockedAddressException) {
                 return toResult(first, response, false, next.host)
             } catch (e: IOException) {
-                break // a later hop that fails says nothing about the certificate already seen
+                // A later hop that fails says nothing about the certificate already seen.
+                return toResult(first, response, false, null).copy(hopFailed = true)
             }
             hops++
         }
@@ -152,6 +159,8 @@ class HttpChecker(client: OkHttpClient) {
             tlsVersion = first.handshake?.tlsVersion?.javaName,
             downgradedToHttp = downgraded,
             redirectedElsewhere = elsewhere,
+            status = last.code,
+            issuedAt = cert?.notBefore?.toInstant(),
         )
     }
 

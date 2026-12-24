@@ -95,4 +95,12 @@ class HeadersEvaluatorTest {
     fun emptyValueDoesNotCount() {
         assertEquals(0, headersEvaluator.evaluate(mapOf("strict-transport-security" to " ")).points)
     }
+
+    @Test
+    fun aCspThatLetsInjectedScriptsRunEarnsNothing() {
+        fun points(csp: String) = HeadersEvaluator(TestTexts).evaluate(mapOf("content-security-policy" to csp)).points
+        assertEquals(0, points("script-src 'self' 'unsafe-inline'"))
+        assertEquals(0, points("default-src https://*"))
+        assertEquals(5, points("script-src 'nonce-abc' 'unsafe-inline'"))
+    }
 }

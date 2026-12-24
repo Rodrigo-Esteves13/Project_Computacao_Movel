@@ -13,13 +13,11 @@
     <string name="lookalike_other">The name uses another alphabet and appears as %1$s. Make sure it is the address you expect.</string>
     <string name="lookalike_brand">The name looks like %1$s. Make sure it is the address you expect.</string>
     <string name="result_basis">Based on %1$d of %2$d checks.</string>
-    <string name="result_cap_certificate">Score limited to %1$d because the certificate has a serious problem.</string>
-    <string name="result_cap_reputation">Score limited to %1$d because several security engines at VirusTotal flag this site.</string>
-    <string name="result_cap_exposure">Score limited to %1$d because possible vulnerabilities (CVE) were found.</string>
-    <string name="result_cap_redirect">Score limited to %1$d because the site redirects to another address.</string>
+    <string name="result_no_threat_lists">This address was not checked against known-threat lists (VirusTotal).</string>
     <string name="result_custom_weights">Calculated with your own score settings.</string>
-    <string name="result_no_score">Not enough data for a score. A domain needs its certificate and at least %1$d checks; an IP address needs port data.</string>
-    <string name="result_no_score_custom">Not enough data for a score. A domain needs its certificate and at least %1$d checks, an IP address needs port data, and at least one check that answered must weigh more than 0%% in your score settings.</string>
+    <string name="result_no_score">No score: too few checks could be completed. Try again later.</string>
+    <string name="result_no_score_custom">No score: too few checks that count in your score settings could be completed. Try again later.</string>
+    <string name="result_no_score_shortener">No score: a short link hides the address it leads to.</string>
     <string name="result_notice">A high score does not guarantee that a site is legitimate.</string>
     <string name="result_try_again">Try again</string>
     <string name="result_not_found">Analysis not found.</string>

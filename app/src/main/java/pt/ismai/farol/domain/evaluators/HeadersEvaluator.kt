@@ -100,7 +100,7 @@ class HeadersEvaluator(private val texts: Texts) {
     private fun restrictsScripts(csp: String?): Boolean = policies(csp).any { policy ->
         val sources = policy["script-src"] ?: policy["default-src"]
         // With 'strict-dynamic' the browser ignores the open sources.
-        sources != null && ("'strict-dynamic'" in sources || isRestricted(sources))
+        sources != null && ("'strict-dynamic'" in sources || restrictsInjection(sources))
     }
 
     /** frame-ancestors in the CSP replaces X-Frame-Options, so when it exists only it is judged. */
@@ -122,6 +122,11 @@ class HeadersEvaluator(private val texts: Texts) {
             .distinctBy { it.first() }
             .associate { it.first() to it.drop(1) }
     }
+
+    /** Inline scripts and "any HTTPS host" let injected code run. Browsers ignore inline next to a nonce or hash. */
+    private fun restrictsInjection(sources: List<String>): Boolean = isRestricted(sources) &&
+        sources.none { it == "https://*" || it == "http://*" } &&
+        ("'unsafe-inline'" !in sources || sources.any { it.startsWith("'nonce-") || it.startsWith("'sha") })
 
     private fun isRestricted(sources: List<String>): Boolean = sources.none { it in OPEN_SOURCES }
 

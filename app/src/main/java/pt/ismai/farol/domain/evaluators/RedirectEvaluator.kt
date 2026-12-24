@@ -22,6 +22,16 @@ class RedirectEvaluator(private val texts: Texts) {
         detail = texts.get(R.string.redirect_detail, host) + "\n\n" + texts.get(R.string.redirect_advice, host),
     )
 
+    /** A link shortener: only its front page was asked, so the destination of the link is unknown. */
+    fun shortener(): Check = Check(
+        id = ID,
+        title = Checks.title(texts, ID),
+        state = CheckState.WARNING,
+        summary = texts.get(R.string.redirect_shortener_summary),
+        detail = texts.get(R.string.redirect_shortener_detail),
+        flag = Check.FLAG_SHORTENER,
+    )
+
     private companion object {
         const val ID = CheckId.REDIRECT
     }

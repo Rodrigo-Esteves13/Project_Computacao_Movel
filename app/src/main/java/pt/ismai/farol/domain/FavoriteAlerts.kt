@@ -7,7 +7,10 @@ import pt.ismai.farol.R
 object FavoriteAlerts {
     private const val MAX_NAMES = 3
 
-    /** Favorites whose latest analysis was made at or after [sinceMs] and differs from the previous one. */
+    /**
+     * Favorites whose latest analysis was made at or after [sinceMs] and differs. What it differs
+     * from is what [favorites] were built against (see AnalysisRepository.changesSince).
+     */
     fun changedSince(favorites: List<FavoriteInfo>, sinceMs: Long): List<FavoriteInfo> =
         favorites.filter { it.changed && (it.date ?: 0L) >= sinceMs }
 

@@ -1,5 +1,10 @@
 package pt.ismai.farol.ui.theme
 
+import android.app.UiModeManager
+import android.os.Build
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
@@ -39,7 +44,7 @@ private val DarkColorScheme = darkColorScheme(
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = Color(0xFF9A6700),
+    primary = Color(0xFF7A5200),
     onPrimary = Color.White,
     secondary = Color(0xFF0369A1),
     background = LightBackground,
@@ -85,10 +90,29 @@ fun ThemePref.isDark(): Boolean = when (this) {
     ThemePref.LIGHT -> false
 }
 
+/**
+ * Android 12 and later paint the splash and window background before Compose draws: telling the
+ * system the app's theme avoids a flash of the other color on the next launch.
+ */
+@Composable
+private fun SystemNightMode(theme: ThemePref) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || LocalInspectionMode.current) return
+    val context = LocalContext.current
+    LaunchedEffect(theme) {
+        val mode = when (theme) {
+            ThemePref.SYSTEM -> UiModeManager.MODE_NIGHT_AUTO
+            ThemePref.DARK -> UiModeManager.MODE_NIGHT_YES
+            ThemePref.LIGHT -> UiModeManager.MODE_NIGHT_NO
+        }
+        runCatching { context.getSystemService(UiModeManager::class.java)?.setApplicationNightMode(mode) }
+    }
+}
+
 /** dynamicColor is turned off on purpose: keeps the Farol identity. */
 @Composable
 fun FarolTheme(theme: ThemePref = ThemePref.SYSTEM, content: @Composable () -> Unit) {
     val dark = theme.isDark()
+    SystemNightMode(theme)
     CompositionLocalProvider(LocalStateColors provides if (dark) DarkStateColors else LightStateColors) {
         MaterialTheme(
             colorScheme = if (dark) DarkColorScheme else LightColorScheme,

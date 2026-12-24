@@ -1,5 +1,12 @@
 package pt.ismai.farol.ui.screens.score
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.selected
+import kotlinx.coroutines.launch
 import pt.ismai.farol.ui.components.rememberFeedback
 import pt.ismai.farol.ui.components.Cue
 import androidx.activity.compose.BackHandler
@@ -67,6 +74,7 @@ private val SPACING = 16.dp
 /** A finger moves a weight 0.5% at a time (5 tenths) and a cap one point at a time. */
 private const val WEIGHT_DRAG_STEP = 5
 private const val CAP_DRAG_STEP = 1
+private const val SHORT_SCREEN_DP = 450
 
 private data class PresetOption(
     @StringRes val label: Int,
@@ -164,11 +172,33 @@ fun ScoreSettingsScreen(container: AppContainer, onBack: () -> Unit) {
     BackHandler(enabled = unsaved) { confirmingLeave = true }
 
     val feedback = rememberFeedback()
+    // Its own scope: consuming the event restarts the effect, which would cancel the snackbar.
+    val scope = rememberCoroutineScope()
     LaunchedEffect(savedTick) {
         if (savedTick > 0) {
             feedback.play(Cue.SUCCESS)
-            snackbarHostState.showSnackbar(savedMessage, duration = SnackbarDuration.Short)
+            scope.launch { snackbarHostState.showSnackbar(savedMessage, duration = SnackbarDuration.Short) }
+            vm.onSavedShown()
         }
+    }
+    val saveFailed by vm.saveFailed.collectAsStateWithLifecycle()
+    val failedMessage = stringResource(R.string.score_save_failed)
+    LaunchedEffect(saveFailed) {
+        if (saveFailed) {
+            scope.launch { snackbarHostState.showSnackbar(failedMessage) }
+            vm.onSaveFailedShown()
+        }
+    }
+
+    // On a short screen (landscape) a fixed bar would cover the sliders: it then scrolls with them.
+    val short = LocalConfiguration.current.screenHeightDp < SHORT_SCREEN_DP
+    val bottomBar: @Composable () -> Unit = {
+        ScoreBottomBar(
+            draft = draft,
+            canSave = draft.isValid && draft != saved,
+            onRebalance = { feedback.play(Cue.TAP); vm.rebalance() },
+            onSave = { if (draft.hasRaisedCaps()) confirmingCaps = true else vm.save() },
+        )
     }
 
     Scaffold(
@@ -179,18 +209,7 @@ fun ScoreSettingsScreen(container: AppContainer, onBack: () -> Unit) {
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        bottomBar = {
-            if (saved != null) {
-                ScoreBottomBar(
-                    draft = draft,
-                    canSave = draft.isValid && draft != saved,
-                    onRebalance = { feedback.play(Cue.TAP); vm.rebalance() },
-                    onSave = {
-                        if (draft.hasRaisedCaps()) confirmingCaps = true else vm.save()
-                    },
-                )
-            }
-        },
+        bottomBar = { if (saved != null && !short) bottomBar() },
     ) { padding ->
         if (saved == null) {
             Box(Modifier.padding(padding).fillMaxSize(), Alignment.Center) {
@@ -208,6 +227,7 @@ fun ScoreSettingsScreen(container: AppContainer, onBack: () -> Unit) {
                 WhyRecommendedCard()
                 WeightsSection(draft, vm::setWeight)
                 CriticalLimitsSection(draft, vm::setCap)
+                if (short) bottomBar()
             }
         }
     }
@@ -244,13 +264,16 @@ private fun PresetsSection(draft: ScoreSettings, onApply: (ScoreSettings) -> Uni
     SectionTitle(R.string.score_presets_title)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         PRESET_OPTIONS.forEach { preset ->
-            val selected = draft == preset.settings
-            if (selected) {
-                FilledTonalButton(onClick = { onApply(preset.settings) }, modifier = Modifier.fillMaxWidth()) {
+            val isSelected = draft == preset.settings
+            // The check mark and the semantics say which one is on: the fill alone is too faint.
+            val modifier = Modifier.fillMaxWidth().semantics { selected = isSelected }
+            if (isSelected) {
+                FilledTonalButton(onClick = { onApply(preset.settings) }, modifier = modifier) {
+                    Icon(Icons.Filled.Check, contentDescription = null, Modifier.padding(end = 8.dp))
                     Text(stringResource(preset.label))
                 }
             } else {
-                OutlinedButton(onClick = { onApply(preset.settings) }, modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = { onApply(preset.settings) }, modifier = modifier) {
                     Text(stringResource(preset.label))
                 }
             }
@@ -469,7 +492,10 @@ private fun NumberField(
                 onValueChange(number)
             }
         },
-        modifier = Modifier.width(112.dp).semantics { this.contentDescription = contentDescription },
+        // Not contentDescription: on an editable field it replaces the value TalkBack reads.
+        modifier = Modifier.width(112.dp).semantics {
+            stateDescription = "$contentDescription: ${format(value)}$suffix"
+        },
         singleLine = true,
         suffix = { Text(suffix) },
         textStyle = MaterialTheme.typography.titleSmall.copy(textAlign = TextAlign.End),

@@ -1,5 +1,8 @@
 package pt.ismai.farol.ui.screens.score
 
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.createSavedStateHandle
+import kotlin.coroutines.cancellation.CancellationException
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -20,6 +23,7 @@ import pt.ismai.farol.domain.ScoreSettingsRepository
 /** Holds the editable draft and saved score settings for [ScoreSettingsScreen]. */
 class ScoreSettingsViewModel(
     private val repository: ScoreSettingsRepository,
+    private val savedState: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
     private val _draft = MutableStateFlow(ScoreSettings.RECOMMENDED)
     val draft: StateFlow<ScoreSettings> = _draft.asStateFlow()
@@ -29,6 +33,9 @@ class ScoreSettingsViewModel(
 
     private val _savedTick = MutableStateFlow(0)
     val savedTick: StateFlow<Int> = _savedTick.asStateFlow()
+
+    private val _saveFailed = MutableStateFlow(false)
+    val saveFailed: StateFlow<Boolean> = _saveFailed.asStateFlow()
 
     private var lastMovedWeightId: String? = null
     private var saving = false
@@ -41,26 +48,47 @@ class ScoreSettingsViewModel(
         viewModelScope.launch(errorHandler) {
             val initial = repository.scoreSettings.first()
             _saved.value = initial
-            _draft.value = initial
+            _draft.value = restoredDraft() ?: initial
         }
     }
 
     fun setWeight(id: String, value: Int) {
         lastMovedWeightId = id
-        _draft.update { it.withWeight(id, value) }
+        edit { it.withWeight(id, value) }
     }
 
     fun setCap(id: String, value: Int) {
-        _draft.update { it.withCap(id, value) }
+        edit { it.withCap(id, value) }
     }
 
     fun applyPreset(preset: ScoreSettings) {
         lastMovedWeightId = null
-        _draft.value = preset
+        edit { preset }
     }
 
     fun rebalance() {
-        _draft.update { it.rebalanced(keep = lastMovedWeightId) }
+        edit { it.rebalanced(keep = lastMovedWeightId) }
+    }
+
+    /** The message was shown: without this a rotation would announce the same save again. */
+    fun onSavedShown() {
+        _savedTick.value = 0
+    }
+
+    fun onSaveFailedShown() {
+        _saveFailed.value = false
+    }
+
+    /** Unsaved changes survive process death. Not [ScoreSettings.encode]: a total other than 100 counts. */
+    private fun edit(change: (ScoreSettings) -> ScoreSettings) {
+        _draft.update(change)
+        val draft = _draft.value
+        savedState[KEY_DRAFT] = if (draft == _saved.value) null else (draft.weights + draft.caps).toIntArray()
+    }
+
+    private fun restoredDraft(): ScoreSettings? {
+        val v = savedState.get<IntArray>(KEY_DRAFT) ?: return null
+        return ScoreSettings(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9])
     }
 
     fun save() {
@@ -73,6 +101,12 @@ class ScoreSettingsViewModel(
                 repository.setScoreSettings(current)
                 _saved.value = current
                 _savedTick.update { it + 1 }
+                if (_draft.value == current) savedState[KEY_DRAFT] = null
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Log.e(TAG, "Score settings not saved", error)
+                _saveFailed.value = true
             } finally {
                 saving = false
             }
@@ -81,9 +115,10 @@ class ScoreSettingsViewModel(
 
     companion object {
         private const val TAG = "Farol"
+        private const val KEY_DRAFT = "draft"
 
         fun factory(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
-            initializer { ScoreSettingsViewModel(container.scoreSettings) }
+            initializer { ScoreSettingsViewModel(container.scoreSettings, createSavedStateHandle()) }
         }
     }
 }

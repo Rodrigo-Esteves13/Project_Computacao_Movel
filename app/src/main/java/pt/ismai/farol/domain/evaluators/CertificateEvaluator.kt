@@ -10,7 +10,8 @@ import pt.ismai.farol.R
 import pt.ismai.farol.domain.Texts
 
 /**
- * Weight 25. >30 days = 25 OK; 8..30 = 15 WARNING; 0..7 = 5 WARNING;
+ * Weight 25. >30 days = 25 OK; 8..30 = 15 WARNING; 0..7 = 5 WARNING (short-lived certificates are
+ * judged by the fraction of their life that is left);
  * expired, SSL error or no HTTPS = 0 FAIL. HTTPS ok with no known date counts as valid.
  */
 class CertificateEvaluator(private val texts: Texts) {
@@ -25,8 +26,10 @@ class CertificateEvaluator(private val texts: Texts) {
         sslError: String?,
         downgradedToHttp: Boolean = false,
         tlsVersion: String? = null,
+        /** Days the certificate is valid for in total, when known. */
+        lifetimeDays: Long? = null,
     ): Check {
-        val base = base(httpsOk, daysRemaining, issuer, sslError)
+        val base = base(httpsOk, daysRemaining, issuer, sslError, lifetimeDays)
         val adjusted = if (downgradedToHttp && base.state != CheckState.FAIL) downgrade(base) else base
         if (tlsVersion.isNullOrBlank()) return adjusted
         return adjusted.copy(detail = adjusted.detail + "\n" + texts.get(R.string.cert_protocol, tlsVersion))
@@ -37,9 +40,16 @@ class CertificateEvaluator(private val texts: Texts) {
         points = minOf(base.points, ScoreWeights.CERT_POINTS_MEDIUM),
         summary = texts.get(R.string.cert_downgrade_summary),
         detail = texts.get(R.string.cert_downgrade_detail) + "\n\n" + base.detail,
+        flag = Check.FLAG_HTTP_DOWNGRADE,
     )
 
-    private fun base(httpsOk: Boolean, daysRemaining: Long?, issuer: String?, sslError: String?): Check = when {
+    private fun base(
+        httpsOk: Boolean,
+        daysRemaining: Long?,
+        issuer: String?,
+        sslError: String?,
+        lifetimeDays: Long?,
+    ): Check = when {
         sslError != null -> fromError(sslError)
         !httpsOk -> create(
             CheckState.FAIL, 0, texts.get(R.string.cert_no_https_summary),
@@ -49,39 +59,44 @@ class CertificateEvaluator(private val texts: Texts) {
             CheckState.OK, WEIGHT, texts.get(R.string.cert_valid_summary),
             texts.get(R.string.cert_valid_detail) + issuedBy(issuer),
         )
-        else -> byDays(daysRemaining, issuer)
+        else -> byDays(daysRemaining, issuer, lifetimeDays)
     }
 
-    private fun byDays(days: Long, issuer: String?): Check {
+    private fun byDays(days: Long, issuer: String?, lifetimeDays: Long?): Check {
         val issuedNote = issuedBy(issuer)
+        // A 6-day certificate is renewed every few days: fixed limits would always call it short.
+        val life = lifetimeDays?.takeIf { it > 0 }
+        val critical = minOf(ScoreWeights.CERT_DAYS_CRITICAL.toLong(), life?.div(CRITICAL_FRACTION) ?: Long.MAX_VALUE)
+        val safe = minOf(ScoreWeights.CERT_DAYS_SAFE.toLong(), life?.div(SAFE_FRACTION) ?: Long.MAX_VALUE)
         return when {
             days < 0 -> create(
                 CheckState.FAIL, 0, texts.get(R.string.cert_expired_summary),
                 texts.get(R.string.cert_expired_detail, duration(-days)) + issuedNote,
             )
-            days <= ScoreWeights.CERT_DAYS_CRITICAL -> create(
+            days <= critical -> create(
                 CheckState.WARNING, ScoreWeights.CERT_POINTS_CRITICAL,
                 texts.get(R.string.cert_expires_summary, duration(days)),
                 texts.get(R.string.cert_expires_detail) + issuedNote,
             )
-            days <= ScoreWeights.CERT_DAYS_SAFE -> create(
+            days <= safe -> create(
                 CheckState.WARNING, ScoreWeights.CERT_POINTS_MEDIUM,
                 texts.get(R.string.cert_valid_expires_summary, duration(days)),
                 texts.get(R.string.cert_month_detail) + issuedNote,
             )
             else -> create(
-                CheckState.OK, WEIGHT, texts.get(R.string.cert_valid_expires_summary, duration(days)),
-                texts.get(R.string.cert_safe_detail) + issuedNote,
+                CheckState.OK, WEIGHT, texts.get(R.string.cert_valid_summary),
+                texts.get(R.string.cert_safe_detail, duration(days)) + issuedNote,
             )
         }
     }
 
     private fun fromError(error: String): Check {
         val text = error.lowercase(Locale.ROOT)
+        // The name first: the host name in the message may itself contain "expir".
         val (summary, reason) = when {
-            "expir" in text -> R.string.cert_expired_summary to R.string.cert_error_expired_reason
             "hostname" in text || "not verified" in text ->
                 R.string.cert_error_name_summary to R.string.cert_error_name_reason
+            "expir" in text -> R.string.cert_expired_summary to R.string.cert_error_expired_reason
             "trust" in text || "self" in text || "certification path" in text ->
                 R.string.cert_error_trust_summary to R.string.cert_error_trust_reason
             else -> R.string.cert_error_other_summary to R.string.cert_error_other_reason
@@ -108,5 +123,7 @@ class CertificateEvaluator(private val texts: Texts) {
     private companion object {
         const val ID = CheckId.CERTIFICATE
         const val WEIGHT = ScoreWeights.CERTIFICATE
+        const val CRITICAL_FRACTION = 10
+        const val SAFE_FRACTION = 3
     }
 }

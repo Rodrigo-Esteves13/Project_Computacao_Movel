@@ -10,6 +10,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import pt.ismai.farol.data.remote.dto.DnsResponse
 import pt.ismai.farol.data.remote.dto.RdapEntity
 import pt.ismai.farol.data.remote.dto.RdapEvent
+import pt.ismai.farol.domain.Lookalike
 import pt.ismai.farol.domain.ScoreCalculator
 import pt.ismai.farol.domain.ScoreSettings
 import pt.ismai.farol.domain.cleanTxt
@@ -17,6 +18,7 @@ import pt.ismai.farol.domain.model.AnalysisResult
 import pt.ismai.farol.domain.model.Check
 import pt.ismai.farol.domain.model.CheckId
 import pt.ismai.farol.domain.model.CheckState
+import pt.ismai.farol.domain.model.TargetType
 
 /** Pure logic for interpreting the responses (testable without Android). */
 
@@ -161,20 +163,63 @@ fun issuerName(dn: String?): String? {
 private fun answered(result: AnalysisResult): Map<String, Check> =
     result.checks.filter { it.state != CheckState.UNAVAILABLE }.associateBy { it.id }
 
+/** true when the name of a domain looks like a known one, which limits its score. */
+fun imitates(target: String, type: TargetType): Boolean = type == TargetType.DOMAIN && Lookalike.detect(target) != null
+
+/**
+ * What to compare [latest] with: each check as it was the last time it answered in [older] (newest
+ * first). Time passing is not a change, so checks that differ only because of it are taken from
+ * [latest]. Null when there is nothing older.
+ */
+fun baselineOf(older: List<AnalysisResult>, latest: AnalysisResult): AnalysisResult? {
+    val previous = older.firstOrNull() ?: return null
+    val merged = LinkedHashMap<String, Check>()
+    var siteSeen = false
+    for (result in older) {
+        val checks = answered(result)
+        // No Redirect card means "no redirect" only when the site answered.
+        val withSite = CheckId.CERTIFICATE in checks
+        checks.forEach { (id, check) -> if (id != CheckId.REDIRECT) merged.putIfAbsent(id, check) }
+        if (withSite && !siteSeen) checks[CheckId.REDIRECT]?.let { merged[CheckId.REDIRECT] = it }
+        siteSeen = siteSeen || withSite
+    }
+    val now = answered(latest)
+    merged.entries.forEach { entry ->
+        val current = now[entry.key]
+        if (current != null && onlyTimePassed(entry.value, current)) entry.setValue(current)
+    }
+    if (merged == answered(previous)) return previous
+    val checks = merged.values.toList()
+    val score = ScoreCalculator.calculate(
+        checks, ScoreSettings.decode(previous.scoreSettings), imitates(previous.target, previous.type),
+    )
+    return previous.copy(checks = checks, score = score)
+}
+
+/** Days counting down or up, or a renewed certificate, say nothing new about a site. */
+private fun onlyTimePassed(before: Check, now: Check): Boolean = before.flag == now.flag && when (now.id) {
+    CheckId.CERTIFICATE -> before.state != CheckState.FAIL && now.state != CheckState.FAIL
+    // A domain only becomes recent again if it was registered anew.
+    CheckId.AGE -> now.state != CheckState.FAIL || before.state == CheckState.FAIL
+    else -> false
+}
+
 /**
  * true if the score or the status of a check changed compared to the previous analysis.
  * A source that did not answer says nothing about the site, so when the two analyses did not get
  * the same answers only the checks answered by both are compared.
  */
 fun resultChanged(previous: AnalysisResult?, latest: AnalysisResult): Boolean {
-    if (previous == null) return false
+    if (previous == null || previous.rulesVersion != latest.rulesVersion) return false
     if (changedChecks(previous, latest).isNotEmpty()) return true
     val before = answered(previous).keys
     val after = answered(latest).keys
     if (before == after) return comparableScore(previous, latest) != latest.score
     val common = before intersect after
     val parameters = ScoreSettings.decode(latest.scoreSettings)
-    fun commonScore(r: AnalysisResult) = ScoreCalculator.cappedScore(r.checks.filter { it.id in common }, parameters)
+    val imitation = imitates(latest.target, latest.type)
+    fun commonScore(r: AnalysisResult) =
+        ScoreCalculator.cappedScore(r.checks.filter { it.id in common }, parameters, imitation)
     // A site that starts (or stops) redirecting elsewhere changed, though no shared check shows it.
     val redirectChanged = CheckId.CERTIFICATE in common && (CheckId.REDIRECT in before) != (CheckId.REDIRECT in after)
     return redirectChanged || commonScore(previous) != commonScore(latest)
@@ -184,19 +229,25 @@ fun resultChanged(previous: AnalysisResult?, latest: AnalysisResult): Boolean {
  * The score of [previous] with the parameters of [latest]: when the user changed them in between,
  * the difference in score says nothing about the site.
  */
-fun comparableScore(previous: AnalysisResult, latest: AnalysisResult): Int? =
-    if (previous.scoreSettings == latest.scoreSettings) {
-        previous.score
-    } else {
-        ScoreCalculator.calculate(previous.checks, ScoreSettings.decode(latest.scoreSettings))
-    }
+fun comparableScore(previous: AnalysisResult, latest: AnalysisResult): Int? = when {
+    previous.scoreSettings == latest.scoreSettings -> previous.score
+    else -> ScoreCalculator.calculate(
+        previous.checks, ScoreSettings.decode(latest.scoreSettings), imitates(previous.target, previous.type),
+    )
+}
 
-/** Titles of the checks answered by both analyses whose state differs. */
+/**
+ * Titles of the checks answered by both analyses whose state differs, and of a redirect that now
+ * goes somewhere else.
+ */
 fun changedChecks(previous: AnalysisResult?, latest: AnalysisResult): List<String> {
-    if (previous == null) return emptyList()
+    if (previous == null || previous.rulesVersion != latest.rulesVersion) return emptyList()
     val before = answered(previous)
     return answered(latest).values
-        .filter { check -> before[check.id]?.let { it.state != check.state } == true }
+        .filter { check ->
+            val old = before[check.id] ?: return@filter false
+            old.state != check.state || (check.id == CheckId.REDIRECT && old.summary != check.summary)
+        }
         .map { it.title }
 }
 

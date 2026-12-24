@@ -14,7 +14,7 @@ class DnsSignalsEvaluatorTest {
         val check = dnsSignalsEvaluator.evaluate(dnssec = true, caa = true, ipv6 = true)
         assertEquals(CheckId.DNS_SIGNALS, check.id)
         assertEquals(CheckState.OK, check.state)
-        assertEquals("DNSSEC on, CAA set, IPv6 yes", check.summary)
+        assertEquals("For experts: DNSSEC on, CAA set, IPv6 yes", check.summary)
     }
 
     @Test fun neverCountsTowardTheScore() {
@@ -34,7 +34,7 @@ class DnsSignalsEvaluatorTest {
 
     @Test fun unknownSignalsAreLeftOut() {
         val check = dnsSignalsEvaluator.evaluate(dnssec = null, caa = true, ipv6 = null)
-        assertEquals("CAA set", check.summary)
+        assertEquals("For experts: CAA set", check.summary)
         assertTrue(!check.detail.contains("DNSSEC:"))
     }
 

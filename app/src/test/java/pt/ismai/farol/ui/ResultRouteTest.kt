@@ -1,5 +1,7 @@
 package pt.ismai.farol.ui
 
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -68,7 +70,7 @@ class ResultRouteTest {
         override fun favorites(): Flow<List<FavoriteInfo>> = flowOf(emptyList())
         override fun isFavorite(target: String): Flow<Boolean> = flowOf(false)
         override suspend fun setFavorite(target: String, favorite: Boolean) = Unit
-        override fun recheckFavorites(): Flow<String> = flowOf()
+        override fun recheckFavorites(skipAnalyzedSince: Long?): Flow<String> = flowOf()
         override suspend fun myNetwork(): NetworkResult = error("not used")
         override suspend fun lookUpAddress(input: String): NetworkResult = error("not used")
         override suspend fun cveDetails(id: String): pt.ismai.farol.domain.model.CveDetails? = error("not used")
@@ -102,14 +104,54 @@ class ResultRouteTest {
         compose.waitForIdle()
     }
 
+    /** The result is a lazy list: what is below the fold is only composed once scrolled to. */
+    private fun shows(text: String) {
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText(text, substring = true))
+        compose.onNodeWithText(text, substring = true).assertIsDisplayed()
+    }
+
+    @Test fun aFinishedResult_saysWhatToDo_andItsLimit() {
+        start(NamingRepository())
+        share("first.example")
+        compose.onNodeWithText("No warning signs found", substring = true).assertExists()
+        compose.onNodeWithText("A high score does not guarantee", substring = true).assertExists()
+    }
+
+    @Test fun aNameThatImitatesABrand_neverGetsTheSentenceOfAGoodScore() {
+        start(NamingRepository())
+        share("paypa1.com")
+        compose.onNodeWithText("may not be the real site", substring = true).assertExists()
+        compose.onNodeWithText("No warning signs found", substring = true).assertDoesNotExist()
+    }
+
+    @Test fun anUnfinishedAnalysis_hasNoConclusionYet() {
+        start(object : NamingRepository() {
+            override fun analyze(input: String, force: Boolean): Flow<AnalysisProgress> =
+                flowOf(AnalysisProgress(input, TargetType.DOMAIN, emptyList(), listOf("age"), null, false, false, null))
+        })
+        share("first.example")
+        compose.onNodeWithText("could not check enough", substring = true).assertDoesNotExist()
+    }
+
+    @Test fun withoutAVirusTotalAnswer_theResultSaysThreatListsWereNotChecked() {
+        start(object : NamingRepository() {
+            override fun analyze(input: String, force: Boolean): Flow<AnalysisProgress> {
+                val check = Check("reputation", "Reputation", CheckState.UNAVAILABLE, "Could not be checked", "", 0, 0)
+                return flowOf(AnalysisProgress(input, TargetType.DOMAIN, listOf(check), emptyList(), 100, true, false, null))
+            }
+        })
+        share("first.example")
+        shows("not checked against known-threat lists")
+    }
+
     private fun button(text: String) = compose.onNode(hasText(text) and hasClickAction())
 
     @Test fun aSecondTargetOpenedOverAResult_showsItsOwnData() {
         start(NamingRepository())
         share("first.example")
-        compose.onNodeWithText("data of first.example").assertIsDisplayed()
+        shows("data of first.example")
         share("second.example")
-        compose.onNodeWithText("data of second.example").assertIsDisplayed()
+        shows("data of second.example")
     }
 
     @Test fun aSharedLinkOverAResult_stopsThePreviousAnalysis() {
@@ -140,7 +182,7 @@ class ResultRouteTest {
         assertEquals(emptyList<String>(), repository.analyzed)
         compose.onNodeWithText("first.example", substring = true).assertIsDisplayed()
         button("Analyze").performClick()
-        compose.onNodeWithText("data of first.example").assertIsDisplayed()
+        shows("data of first.example")
         assertEquals(null, shared)
     }
 

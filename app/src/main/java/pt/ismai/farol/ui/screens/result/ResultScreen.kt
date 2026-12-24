@@ -1,5 +1,12 @@
 package pt.ismai.farol.ui.screens.result
 
+import pt.ismai.farol.domain.ScoreCapText
+import pt.ismai.farol.domain.Verdict
+import pt.ismai.farol.domain.model.CheckState
+import pt.ismai.farol.domain.model.ThemePref
+import pt.ismai.farol.ui.theme.FarolTheme
+import androidx.compose.material3.Surface
+import androidx.compose.ui.tooling.preview.Preview
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -48,7 +55,6 @@ import pt.ismai.farol.domain.LookalikeKind
 import pt.ismai.farol.domain.LookalikeWarning
 import pt.ismai.farol.domain.ScoreCalculator
 import pt.ismai.farol.domain.ScoreSettings
-import pt.ismai.farol.domain.ScoreWeights
 import pt.ismai.farol.domain.model.TargetType
 import pt.ismai.farol.domain.model.AnalysisProgress
 import pt.ismai.farol.domain.model.Check
@@ -146,9 +152,15 @@ private fun ResultList(
         contentPadding = PaddingValues(SPACING),
         verticalArrangement = Arrangement.spacedBy(SPACING),
     ) {
-        item { ScoreGauge(progress.score, Modifier.fillMaxWidth(), analyzing = !progress.finished) }
+        item {
+            ScoreGauge(progress.score, Modifier.fillMaxWidth(), analyzing = !progress.finished) {
+                if (progress.finished) Conclusion(progress.score, imitation = lookalike != null)
+            }
+        }
         lookalike?.let { warning -> item { LookalikeCard(warning) } }
-        if (progress.finished) item { ScoreBasis(progress.completed, progress.score, progress.scoreSettings) }
+        if (progress.finished) {
+            item { ScoreBasis(progress.completed, progress.score, progress.scoreSettings, imitation = lookalike != null) }
+        }
         progress.date?.let { date -> item { SavedDataNote(date, offline) } }
         items(progress.completed, key = { it.id }) { v ->
             CheckCard(v, onClick = progress.analysisId?.let { id -> { onDetail(id, v.id) } })
@@ -156,10 +168,28 @@ private fun ResultList(
         items(progress.pending, key = { it }) { id ->
             LoadingCard(Checks.titleRes(id)?.let { stringResource(it) } ?: id)
         }
-        item { Text(stringResource(R.string.result_notice), style = MaterialTheme.typography.bodySmall) }
         item {
             ReanalyzeButton(analyzing = !progress.finished, offline = offline, onClick = onReanalyze)
         }
+    }
+}
+
+/** What the number means for someone about to open the address, and its limit. */
+@Composable
+private fun Conclusion(score: Int?, imitation: Boolean) {
+    Text(
+        stringResource(Verdict.text(score, imitation)),
+        modifier = Modifier.padding(top = 12.dp),
+        textAlign = TextAlign.Center,
+        style = MaterialTheme.typography.bodyLarge,
+    )
+    if (score != null) {
+        Text(
+            stringResource(R.string.result_notice),
+            modifier = Modifier.padding(top = 4.dp),
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.bodySmall,
+        )
     }
 }
 
@@ -194,23 +224,25 @@ private fun LookalikeCard(warning: LookalikeWarning) {
     }
 }
 
-/** Says how many checks the score rests on and why it was held down, or why there is no score. */
+/** Says what was not checked, how many checks the score rests on and why it was held down. */
 @Composable
-private fun ScoreBasis(checks: List<Check>, score: Int?, parameters: String?) {
-    if (score == null) {
-        Text(
-            if (parameters == null) {
-                stringResource(R.string.result_no_score, ScoreWeights.MIN_ANSWERED_CHECKS)
-            } else {
-                stringResource(R.string.result_no_score_custom, ScoreWeights.MIN_ANSWERED_CHECKS)
-            },
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        return
-    }
-    val coverage = ScoreCalculator.coverage(checks, ScoreSettings.decode(parameters))
-    val cap = ScoreCalculator.cap(checks, ScoreSettings.decode(parameters))
+private fun ScoreBasis(checks: List<Check>, score: Int?, parameters: String?, imitation: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        // Without a key (or an answer) a clean result must not read as "not on any threat list".
+        if (checks.any { it.id == CheckId.REPUTATION && it.state == CheckState.UNAVAILABLE }) {
+            Text(stringResource(R.string.result_no_threat_lists), style = MaterialTheme.typography.bodyMedium)
+        }
+        if (score == null) {
+            val reason = when {
+                checks.any { it.flag == Check.FLAG_SHORTENER } -> R.string.result_no_score_shortener
+                parameters == null -> R.string.result_no_score
+                else -> R.string.result_no_score_custom
+            }
+            Text(stringResource(reason), style = MaterialTheme.typography.bodyMedium)
+            return@Column
+        }
+        val settings = ScoreSettings.decode(parameters)
+        val coverage = ScoreCalculator.coverage(checks, settings)
         Text(
             stringResource(R.string.result_basis, coverage.available, coverage.total),
             style = MaterialTheme.typography.bodyMedium,
@@ -218,14 +250,8 @@ private fun ScoreBasis(checks: List<Check>, score: Int?, parameters: String?) {
         if (parameters != null) {
             Text(stringResource(R.string.result_custom_weights), style = MaterialTheme.typography.bodyMedium)
         }
-        if (cap != null) {
-            val reason = when (cap.checkId) {
-                CheckId.CERTIFICATE -> R.string.result_cap_certificate
-                CheckId.REPUTATION -> R.string.result_cap_reputation
-                CheckId.REDIRECT -> R.string.result_cap_redirect
-                else -> R.string.result_cap_exposure
-            }
-            Text(stringResource(reason, cap.limit), style = MaterialTheme.typography.bodyMedium)
+        ScoreCalculator.cap(checks, settings, imitation = imitation)?.let { cap ->
+            Text(stringResource(ScoreCapText.of(cap), cap.limit), style = MaterialTheme.typography.bodyMedium)
         }
     }
 }
@@ -261,3 +287,30 @@ private fun share(context: Context, text: String, title: String) {
         .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ComponentName(context, MainActivity::class.java)))
     context.startActivity(chooser)
 }
+
+@Composable
+private fun ResultPreview(theme: ThemePref, score: Int) {
+    val progress = AnalysisProgress(
+        target = "example.com",
+        type = TargetType.DOMAIN,
+        completed = listOf(Check("certificate", "SSL certificate", CheckState.OK, "Valid, expires in 90 days", "", 25, 25)),
+        pending = emptyList(),
+        score = score,
+        finished = true,
+        fromCache = false,
+        analysisId = null,
+    )
+    FarolTheme(theme) {
+        Surface(color = MaterialTheme.colorScheme.background) {
+            ResultContent(ResultUiState.Success(progress), offline = false, {}, {}, { _, _ -> })
+        }
+    }
+}
+
+@Preview(name = "Result, light")
+@Composable
+private fun ResultLightPreview() = ResultPreview(ThemePref.LIGHT, score = 92)
+
+@Preview(name = "Result, dark")
+@Composable
+private fun ResultDarkPreview() = ResultPreview(ThemePref.DARK, score = 35)

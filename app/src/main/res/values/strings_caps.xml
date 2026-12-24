@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cap_certificate">Score limited to %1$d because the certificate has a serious problem.</string>
+    <string name="cap_exposure">Score limited to %1$d because the server may run outdated software with known flaws.</string>
+    <string name="cap_reputation">Score limited to %1$d because several security engines at VirusTotal flag this site.</string>
+    <string name="cap_redirect">Score limited to %1$d because the site redirects to another address.</string>
+    <string name="cap_age_recent">Score limited to %1$d because the domain was registered less than a month ago.</string>
+    <string name="cap_shared_host">Score limited to %1$d because anyone can publish a page on this hosting service.</string>
+    <string name="cap_few_engines">Score limited to %1$d because a security engine at VirusTotal flags this site as malicious.</string>
+    <string name="cap_http_downgrade">Score limited to %1$d because the site sends visitors to an unencrypted page.</string>
+    <string name="cap_imitation">Score limited to %1$d because the name looks like a known one.</string>
+</resources>

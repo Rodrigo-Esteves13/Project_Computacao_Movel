@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="report_header">Farol - security report</string>
+    <string name="report_summary">Farol checked %1$s: %2$s</string>
+    <string name="report_summary_score">%1$s (%2$d/100)</string>
     <string name="report_target">Target: %1$s (%2$s)</string>
     <string name="report_type_domain">domain</string>
     <string name="report_type_ip">IP</string>
@@ -11,9 +13,8 @@
     <string name="report_warning">Warning: %1$s</string>
     <string name="report_basis">Based on %1$s of %2$s checks</string>
     <string name="report_custom_weights">Calculated with custom score settings, not the Farol recommendation.</string>
-    <string name="report_cap">Score limited to %1$s because of the %2$s result</string>
     <string name="report_check_line">- %1$s: %2$s - %3$s</string>
-    <string name="report_notice">A high score does not guarantee that a site is legitimate. Non-intrusive analysis: no port scanning.</string>
+    <string name="report_notice">A high score does not guarantee that a site is legitimate. A low score or a warning does not prove that a site is fraudulent; automated checks can be wrong. Non-intrusive analysis: no port scanning.</string>
 
     <string name="report_lookalike_mixed">the name mixes alphabets (shown as %1$s)</string>
     <string name="report_lookalike_other">the name uses another alphabet (shown as %1$s)</string>

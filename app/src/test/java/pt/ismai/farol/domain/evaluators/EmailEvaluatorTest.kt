@@ -96,4 +96,16 @@ class EmailEvaluatorTest {
     fun uppercaseAndSpacesAreAccepted() {
         verify("  V=SPF1 -all", "V=dmarc1; P=REJECT", 20, CheckState.OK)
     }
+
+    @Test
+    fun aCorrectSpfOnADomainWithoutMailNeverLowersTheMinimum() {
+        assertEquals(10, emailEvaluator.evaluate("v=spf1 -all", null, noMail = true).points)
+    }
+
+    @Test
+    fun aPolicyThatIsNotAppliedIsNotProtection() {
+        verify("v=spf1 -all", "v=DMARC1; p=reject; pct=0", 14, CheckState.WARNING)
+        verify("v=spf1 -all", "v=DMARC1; p=reject; t=y", 14, CheckState.WARNING)
+        assertEquals("No protection against fake emails", emailEvaluator.evaluate("v=spf1 +all", null).summary)
+    }
 }

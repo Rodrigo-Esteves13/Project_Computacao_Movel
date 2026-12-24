@@ -9,6 +9,8 @@ import pt.ismai.farol.domain.evaluators.EmailEvaluator
 import pt.ismai.farol.domain.evaluators.ExposureEvaluator
 import pt.ismai.farol.domain.evaluators.HeadersEvaluator
 import pt.ismai.farol.domain.evaluators.AgeEvaluator
+import pt.ismai.farol.domain.evaluators.RedirectEvaluator
+import pt.ismai.farol.domain.evaluators.ReputationEvaluator
 import pt.ismai.farol.domain.model.CheckState
 import pt.ismai.farol.domain.model.CheckId
 import pt.ismai.farol.domain.model.Check
@@ -75,7 +77,7 @@ class ScoreCalculatorTest {
         // 25 + 0 (age unavailable) + 20 + 20 + 15 => 80/80 = 100
         val list = listOf(
             v(CheckState.OK, 25, 25),
-            Checks.unavailable(TestTexts, CheckId.AGE, "no data"),
+            Checks.unavailable(TestTexts, CheckId.HEADERS, "no data"),
             v(CheckState.OK, 20, 20),
             v(CheckState.OK, 20, 20),
             v(CheckState.OK, 15, 15),
@@ -185,5 +187,79 @@ class ScoreCalculatorTest {
         )
         // 12 / 15 = 80
         assertEquals(80, ScoreCalculator.calculate(list))
+    }
+
+    private val others = listOf(full(CheckId.CERTIFICATE, 25), full(CheckId.HEADERS, 20), full(CheckId.EMAIL, 20))
+
+    private fun limited(check: Check, reason: CapReason, limit: Int) {
+        val list = others.filterNot { it.id == check.id } + check + full(CheckId.EXPOSURE, 15)
+        assertEquals(reason, ScoreCalculator.cap(list)?.reason)
+        assertEquals(limit, ScoreCalculator.calculate(list))
+    }
+
+    @Test
+    fun cheapToFakePagesAreLimited() {
+        limited(ageEvaluator.evaluate(1), CapReason.RECENT_DOMAIN, 60)
+        limited(ageEvaluator.sharedHost(), CapReason.SHARED_HOST, 60)
+        limited(certificateEvaluator.evaluate(true, 90, null, null, downgradedToHttp = true), CapReason.HTTP_DOWNGRADE, 60)
+    }
+
+    /** Many registries publish no date, and one may just be down: that says nothing against the site. */
+    @Test
+    fun anUnknownAgeDoesNotLimitTheScore() {
+        val list = others + Checks.unavailable(TestTexts, CheckId.AGE, "no data") + full(CheckId.EXPOSURE, 15)
+        assertNull(ScoreCalculator.cap(list))
+        assertEquals(100, ScoreCalculator.calculate(list))
+    }
+
+    @Test
+    fun oneOrTwoMaliciousEnginesLimitButSuspiciousOnesDoNot() {
+        val reputation = ReputationEvaluator(TestTexts)
+        limited(reputation.evaluate(2, 0), CapReason.FEW_ENGINES, 60)
+        assertNull(ScoreCalculator.cap(others + reputation.evaluate(0, 4)))
+    }
+
+    @Test
+    fun aFewEnginesAreNeverLimitedMoreThanTheUsersOwnReputationLimit() {
+        val list = others + full(CheckId.EXPOSURE, 15) + ReputationEvaluator(TestTexts).evaluate(2, 0)
+        fun limit(cap: Int) = ScoreCalculator.cap(list, ScoreSettings.RECOMMENDED.copy(capReputation = cap))?.limit
+        assertEquals(60, limit(40))
+        assertEquals(75, limit(75))
+        assertNull(limit(100))
+    }
+
+    @Test
+    fun anImitatedNameIsNeverGood() {
+        val list = others + full(CheckId.AGE, 20)
+        assertEquals(100, ScoreCalculator.calculate(list))
+        assertEquals(79, ScoreCalculator.calculate(list, imitation = true))
+        assertEquals(CapReason.IMITATION, ScoreCalculator.cap(list, imitation = true)?.reason)
+    }
+
+    @Test
+    fun resultsSavedUnderOlderRulesKeepTheirExplanation() {
+        val old = (others + ageEvaluator.evaluate(1)).map { it.copy(beforeLimits = true) }
+        assertNull(ScoreCalculator.cap(old, imitation = true))
+    }
+
+    @Test
+    fun aShortenerHasNoScore() {
+        val list = others + full(CheckId.AGE, 20) + RedirectEvaluator(TestTexts).shortener()
+        assertNull(ScoreCalculator.calculate(list))
+        assertNull(ScoreCalculator.cap(list))
+    }
+
+    @Test
+    fun aDomainWithoutACertificateAnswerHasNoScoreHoweverMuchElseAnswered() {
+        val list = listOf(
+            Checks.unavailable(TestTexts, CheckId.CERTIFICATE, "no data"),
+            full(CheckId.AGE, 20), full(CheckId.HEADERS, 20), full(CheckId.EMAIL, 20), full(CheckId.EXPOSURE, 15),
+        )
+        assertNull(ScoreCalculator.calculate(list))
+    }
+
+    @Test
+    fun aDomainWithTwoAnswersHasNoScore() {
+        assertNull(ScoreCalculator.calculate(listOf(full(CheckId.CERTIFICATE, 25), full(CheckId.AGE, 20))))
     }
 }

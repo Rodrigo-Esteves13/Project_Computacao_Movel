@@ -1,5 +1,10 @@
 package pt.ismai.farol.ui
 
+import androidx.compose.ui.graphics.compositeOver
+import pt.ismai.farol.ui.theme.DarkStateColors
+import pt.ismai.farol.ui.theme.LightStateColors
+import pt.ismai.farol.ui.theme.STATE_TINT
+import pt.ismai.farol.ui.theme.StateColors
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -60,6 +65,29 @@ class ThemeTest {
         // The selected bottom bar icon (primary) sits on the indicator: icons need 3:1.
         assertTrue("primary on the indicator", contrast(colors.primary, colors.secondaryContainer) >= 3f)
     }
+
+    /** State colors are small text: on the background, on cards and on their own tint (CompactScore). */
+    private fun checkText(theme: ThemePref, states: StateColors) {
+        val colors = scheme(theme)
+        val backgrounds = colors.surfaces() + mapOf("background" to colors.background, "surface" to colors.surface)
+        val texts = mapOf(
+            "good" to states.good, "warning" to states.warning, "critical" to states.critical,
+            "neutral" to states.neutral, "primary" to colors.primary, "error" to colors.error,
+        )
+        backgrounds.forEach { (place, background) ->
+            texts.forEach { (name, color) ->
+                assertTrue("$name on $place", contrast(color, background) >= 4.5f)
+                val tinted = color.copy(alpha = STATE_TINT).compositeOver(background)
+                assertTrue("$name on its tint over $place", contrast(color, tinted) >= 4.5f)
+            }
+        }
+        assertTrue("onError on error", contrast(colors.onError, colors.error) >= 4.5f)
+        assertTrue("onPrimary on primary", contrast(colors.onPrimary, colors.primary) >= 4.5f)
+    }
+
+    @Test fun darkTheme_stateColorsAreReadable() = checkText(ThemePref.DARK, DarkStateColors)
+
+    @Test fun lightTheme_stateColorsAreReadable() = checkText(ThemePref.LIGHT, LightStateColors)
 
     @Test fun darkTheme_usesItsOwnContainerColors() = check(ThemePref.DARK, darkColorScheme())
 

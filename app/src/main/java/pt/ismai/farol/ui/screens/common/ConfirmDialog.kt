@@ -1,5 +1,8 @@
 package pt.ismai.farol.ui.screens.common
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.Modifier
 import androidx.annotation.StringRes
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
@@ -20,7 +23,7 @@ fun ConfirmDialog(
     AlertDialog(
         onDismissRequest = onCancel,
         title = { Text(stringResource(title)) },
-        text = { Text(target) },
+        text = { Text(target, Modifier.verticalScroll(rememberScrollState())) },
         confirmButton = {
             TextButton(onClick = onConfirm) { Text(stringResource(confirmLabel)) }
         },

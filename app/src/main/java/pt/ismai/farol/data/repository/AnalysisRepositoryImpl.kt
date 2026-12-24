@@ -24,9 +24,12 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import pt.ismai.farol.data.remote.AddressGuard
 import pt.ismai.farol.domain.AnalysisRepository
 import pt.ismai.farol.domain.Checks
+import pt.ismai.farol.domain.FavoriteAlerts
+import pt.ismai.farol.domain.KnownHosts
 import pt.ismai.farol.domain.ScoreCalculator
 import pt.ismai.farol.domain.ScoreSettings
 import pt.ismai.farol.domain.TargetNormalizer
@@ -50,6 +53,12 @@ internal const val CACHE_MS = 10 * 60 * 1000L
 
 /** The free VirusTotal quota allows 4 requests per minute: one every 15 s while re-checking favorites. */
 internal const val VIRUSTOTAL_GAP_MS = 15_000L
+
+/** Without a key, a short pause still keeps a long list under the limit of rdap.org. */
+internal const val FAVORITE_GAP_MS = 1_000L
+
+/** The longest one check may take, whatever its requests add up to. */
+internal const val CHECK_LIMIT_MS = 45_000L
 
 /** A unit of work: produces the checks for the given [ids]. */
 private class Task(val ids: List<String>, val execute: suspend () -> List<Check>)
@@ -102,6 +111,8 @@ internal class AnalysisRepositoryImpl(
             return null
         }
         val r = freshResult(saved, target.value, now()) ?: return null
+        // Under other rules the score may be different now.
+        if (r.rulesVersion != ScoreWeights.RULES_VERSION) return null
         // A cached score computed with other parameters would look like the new ones did nothing.
         if (r.scoreSettings != currentScoreSettings()) return null
         return AnalysisProgress(
@@ -117,15 +128,27 @@ internal class AnalysisRepositoryImpl(
 
     private suspend fun domainTasks(domain: String): List<Task> {
         // Resolving first makes a missing domain abort the whole analysis (DOMAIN_NOT_FOUND).
-        val resolved = checkers.resolve(domain)
-        return listOf(
-            Task(listOf(CheckId.CERTIFICATE, CheckId.HEADERS)) { checkers.certificateAndHeaders(domain) },
+        val resolved = try {
+            checkers.resolve(domain)
+        } catch (e: FarolException) {
+            // With a connection, not reaching dns.google says that the DNS is what fails.
+            if (e.type != ErrorType.NO_INTERNET || !connectivity.hasInternet()) throw e
+            throw FarolException(ErrorType.DNS_FAILED, e)
+        }
+        val shortener = KnownHosts.isShortener(domain)
+        val checks = listOf(
+            Task(listOf(CheckId.CERTIFICATE, CheckId.HEADERS)) {
+                val site = checkers.certificateAndHeaders(domain, resolved)
+                // Where the front page of a shortener goes is not where its links go.
+                if (shortener) site.filterNot { it.id == CheckId.REDIRECT } else site
+            },
             Task(listOf(CheckId.AGE)) { listOf(checkers.age(domain)) },
             Task(listOf(CheckId.EMAIL)) { listOf(checkers.email(domain)) },
-            Task(listOf(CheckId.EXPOSURE)) { listOf(checkers.exposure(resolved.ipv4)) },
+            Task(listOf(CheckId.EXPOSURE)) { listOf(checkers.exposure(resolved.ipv4, resolved.answered)) },
             Task(listOf(CheckId.REPUTATION)) { listOf(checkers.reputation(domain)) },
             Task(listOf(CheckId.DNS_SIGNALS)) { listOf(checkers.dnsSignals(domain, resolved.dnssec)) },
         )
+        return if (shortener) checks + Task(listOf(CheckId.REDIRECT)) { listOf(checkers.shortener()) } else checks
     }
 
     private fun ipTasks(ip: String): List<Task> = listOf(
@@ -163,15 +186,19 @@ internal class AnalysisRepositoryImpl(
             }.awaitAll()
         }
         val ordered = completed.sortedBy(::position)
-        val score = ScoreCalculator.calculate(ordered, ScoreSettings.decode(parameters))
-        val result = AnalysisResult(target.value, target.type, ordered, score, now(), scoreSettings = parameters)
+        val score = ScoreCalculator.calculate(ordered, ScoreSettings.decode(parameters), imitates(target.value, target.type))
+        val result = AnalysisResult(
+            target.value, target.type, ordered, score, now(), scoreSettings = parameters,
+            rulesVersion = ScoreWeights.RULES_VERSION,
+        )
         val id = if (allUnavailable(ordered)) null else store.save(result, owner)
         send(partial(score = score, finished = true, id = id))
     }
 
     /** FarolException propagates (aborts the analysis); any other failure becomes UNAVAILABLE. */
     private suspend fun runGuarded(task: Task): List<Check> = try {
-        task.execute()
+        withTimeoutOrNull(CHECK_LIMIT_MS) { task.execute() }
+            ?: task.ids.map { Checks.unavailable(domainTexts, it, texts.timeout) }
     } catch (e: CancellationException) {
         throw e
     } catch (e: FarolException) {
@@ -189,7 +216,13 @@ internal class AnalysisRepositoryImpl(
     }
 
     override suspend fun getAnalysis(id: Long): AnalysisResult? =
-        store.analyses.first().firstOrNull { it.id == id }
+        store.analyses.first().firstOrNull { it.id == id }?.let { saved ->
+            if (saved.rulesVersion >= ScoreWeights.RULES_VERSION) {
+                saved
+            } else {
+                saved.copy(checks = saved.checks.map { it.copy(beforeLimits = true) })
+            }
+        }
 
     override fun history(): Flow<List<AnalysisSummary>> = store.analyses.map { list ->
         list.sortedByDescending { it.date }
@@ -204,6 +237,12 @@ internal class AnalysisRepositoryImpl(
         combine(store.favorites, store.analyses) { targets, analyses ->
             targets.map { favoriteInfoFor(it, analyses) }
         }
+
+    override suspend fun changesSince(sinceMs: Long): List<FavoriteInfo> {
+        val analyses = store.analyses.first()
+        val all = store.favorites.first().map { favoriteInfoFor(it, analyses, sinceMs) }
+        return FavoriteAlerts.changedSince(all, sinceMs)
+    }
 
     override fun isFavorite(target: String): Flow<Boolean> {
         val k = key(target)
@@ -223,24 +262,30 @@ internal class AnalysisRepositoryImpl(
      * Oldest analysis first, so a run that was cut short is continued by the next one.
      * The account is read once: the run stops as soon as another one (or nobody) is signed in.
      * With a VirusTotal key, consecutive domains are 15 s apart to stay within its free quota.
+     * [skipAnalyzedSince] leaves out the favorites already analyzed at or after that instant.
      */
-    override fun recheckFavorites(): Flow<String> = flow {
+    override fun recheckFavorites(skipAnalyzedSince: Long?): Flow<String> = flow {
         // The daily job and "Re-check all" take turns: together they would break the VirusTotal quota.
-        recheckMutex.withLock { recheckAll() }
+        recheckMutex.withLock { recheckAll(skipAnalyzedSince) }
     }
 
     private val recheckMutex = Mutex()
 
-    private suspend fun FlowCollector<String>.recheckAll() {
+    private suspend fun FlowCollector<String>.recheckAll(skipAnalyzedSince: Long?) {
         val owner = store.owner()
         val saved = store.analyses.first()
         val oldestFirst = store.favorites.first().sortedBy { target ->
             saved.filter { it.target == target }.maxOfOrNull { it.date } ?: 0L
         }
         var domainBefore = false
-        for (target in oldestFirst) {
+        val due = oldestFirst.filter { target ->
+            skipAnalyzedSince == null || saved.none { it.target == target && it.date >= skipAnalyzedSince }
+        }
+        for (target in due) {
             val isDomain = TargetNormalizer.parse(target)?.type == TargetType.DOMAIN
-            if (isDomain && domainBefore && checkers.hasVirusTotalKey()) delay(VIRUSTOTAL_GAP_MS)
+            if (isDomain && domainBefore) {
+                delay(if (checkers.hasVirusTotalKey()) VIRUSTOTAL_GAP_MS else FAVORITE_GAP_MS)
+            }
             if (store.owner() != owner) return
             if (isDomain) domainBefore = true
             try {
@@ -314,18 +359,23 @@ internal fun freshResult(all: List<AnalysisResult>, target: String, nowMs: Long)
     all.filter { it.target == target && it.date <= nowMs }.maxByOrNull { it.date }
         ?.takeIf { nowMs - it.date <= CACHE_MS && !allUnavailable(it.checks) }
 
-/** Last and previous scores come from the saved analyses of the target. */
-internal fun favoriteInfoFor(target: String, analyses: List<AnalysisResult>): FavoriteInfo {
+/**
+ * Last and previous scores come from the saved analyses of the target. The latest one is compared
+ * with what each check said the last time it answered, before it or, with [sinceMs], before then.
+ */
+internal fun favoriteInfoFor(target: String, analyses: List<AnalysisResult>, sinceMs: Long? = null): FavoriteInfo {
     val own = analyses.filter { it.target == target }.sortedByDescending { it.date }
     val last = own.firstOrNull()
-    val previous = own.getOrNull(1)
+    val older = own.drop(1).filter { sinceMs == null || it.date < sinceMs }
+        .filter { it.rulesVersion == last?.rulesVersion }
+    val baseline = if (last == null) null else baselineOf(older, last)
     return FavoriteInfo(
         target = target,
         score = last?.score,
-        previousScore = if (last != null && previous != null) comparableScore(previous, last) else previous?.score,
-        changed = last != null && resultChanged(previous, last),
+        previousScore = if (last != null) older.firstOrNull()?.let { comparableScore(it, last) } else null,
+        changed = last != null && resultChanged(baseline, last),
         date = last?.date,
         lastAnalysisId = last?.id,
-        changedChecks = if (last != null) changedChecks(previous, last) else emptyList(),
+        changedChecks = if (last != null) changedChecks(baseline, last) else emptyList(),
     )
 }

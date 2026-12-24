@@ -1,9 +1,12 @@
 package pt.ismai.farol.data
 
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import pt.ismai.farol.data.remote.AddressGuard
+import pt.ismai.farol.data.remote.BlockedAddressException
+import pt.ismai.farol.data.remote.GuardedDns
 
 class AddressGuardTest {
     private fun blocked(ip: String) = AddressGuard.isBlockedLiteral(ip)
@@ -47,5 +50,9 @@ class AddressGuardTest {
         assertFalse(blocked(""))
         assertFalse(blocked("example.com"))
         assertFalse(blocked("cafe.de")) // only hex letters and dots, still a host name
+    }
+
+    @Test fun theGuardedDnsRefusesAPrivateAnswer() {
+        assertThrows(BlockedAddressException::class.java) { GuardedDns.lookup("localhost") }
     }
 }

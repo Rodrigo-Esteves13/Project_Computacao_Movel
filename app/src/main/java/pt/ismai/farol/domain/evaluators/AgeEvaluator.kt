@@ -23,6 +23,18 @@ class AgeEvaluator(private val texts: Texts) {
         return check.copy(detail = check.detail.replace("\n\n$explanation", "\n$expiry\n\n$explanation"))
     }
 
+    /** A page on a free host: the domain's age would be the provider's, so it earns nothing. */
+    fun sharedHost(): Check = Check(
+        id = ID,
+        title = Checks.title(texts, ID),
+        state = CheckState.WARNING,
+        summary = texts.get(R.string.age_shared_summary),
+        detail = texts.get(R.string.age_shared_detail) + "\n\n" + texts.get(R.string.age_explanation),
+        points = 0,
+        weight = WEIGHT,
+        flag = Check.FLAG_SHARED_HOST,
+    )
+
     private fun expiryLine(days: Long): String = when {
         days < 0 -> texts.get(R.string.age_expired, duration(-days))
         days <= EXPIRY_SOON_DAYS -> texts.get(R.string.age_expires_soon, duration(days))

@@ -8,6 +8,7 @@ import org.junit.Test
 import pt.ismai.farol.data.repository.CACHE_MS
 import pt.ismai.farol.data.repository.favoriteInfoFor
 import pt.ismai.farol.data.repository.freshResult
+import pt.ismai.farol.domain.ScoreCalculator
 import pt.ismai.farol.domain.model.AnalysisResult
 import pt.ismai.farol.domain.model.Check
 import pt.ismai.farol.domain.model.CheckId
@@ -112,5 +113,52 @@ class RepositoryRulesTest {
     @Test fun favorite_sameScoreAndStatesIsNotAChange() {
         val all = listOf(result("a.com", 1_000, 50), result("a.com", 2_000, 50))
         assertFalse(favoriteInfoFor("a.com", all).changed)
+    }
+
+    @Test fun favorite_aWorseResultAfterAFailedCheckIsReported() {
+        val all = listOf(
+            withReputation(1_000, 100, CheckState.OK, CheckState.OK),
+            withReputation(2_000, 100, CheckState.OK, CheckState.UNAVAILABLE),
+            withReputation(3_000, 40, CheckState.OK, CheckState.FAIL),
+        )
+        val info = favoriteInfoFor("a.com", all)
+        assertTrue(info.changed)
+        assertEquals(listOf("Reputation"), info.changedChecks)
+    }
+
+    @Test fun favorite_resultsOfDifferentRulesAreNotCompared() {
+        val all = listOf(
+            result("a.com", 1_000, 90, CheckState.OK),
+            result("a.com", 2_000, 70, CheckState.WARNING).copy(rulesVersion = 13),
+        )
+        val info = favoriteInfoFor("a.com", all)
+        assertFalse(info.changed)
+        assertNull(info.previousScore)
+    }
+
+    /** As saved by a real analysis: enough checks answered for a score, and the score they give. */
+    private fun certificate(date: Long, state: CheckState, points: Int): AnalysisResult {
+        val checks = listOf(Check(CheckId.CERTIFICATE, "Certificate", state, "s", "d", points, 25)) +
+            listOf(CheckId.HEADERS to 20, CheckId.EMAIL to 20, CheckId.EXPOSURE to 15)
+                .map { (id, weight) -> Check(id, id, CheckState.OK, "s", "d", weight, weight) }
+        return AnalysisResult("a.com", TargetType.DOMAIN, checks, ScoreCalculator.calculate(checks), date, date)
+    }
+
+    @Test fun favorite_timePassingOrARenewalIsNotAChange() {
+        val closer = listOf(certificate(1_000, CheckState.OK, 25), certificate(2_000, CheckState.WARNING, 15))
+        assertFalse(favoriteInfoFor("a.com", closer).changed)
+        val renewed = listOf(certificate(1_000, CheckState.WARNING, 15), certificate(2_000, CheckState.OK, 25))
+        assertFalse(favoriteInfoFor("a.com", renewed).changed)
+        val expired = listOf(certificate(1_000, CheckState.WARNING, 15), certificate(2_000, CheckState.FAIL, 0))
+        assertTrue(favoriteInfoFor("a.com", expired).changed)
+    }
+
+    @Test fun favorite_aRedirectToAnotherPlaceIsReported() {
+        fun redirecting(date: Long, host: String) = certificate(date, CheckState.OK, 25).let {
+            it.copy(checks = it.checks + Check(CheckId.REDIRECT, "Redirect", CheckState.WARNING, host, "d"))
+        }
+        val info = favoriteInfoFor("a.com", listOf(redirecting(1_000, "brand.com"), redirecting(2_000, "scam.top")))
+        assertTrue(info.changed)
+        assertEquals(listOf("Redirect"), info.changedChecks)
     }
 }

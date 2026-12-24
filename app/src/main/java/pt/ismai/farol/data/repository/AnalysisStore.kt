@@ -2,6 +2,7 @@ package pt.ismai.farol.data.repository
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.update
 import pt.ismai.farol.domain.model.AnalysisResult
 
@@ -30,6 +31,9 @@ interface AnalysisStore {
     suspend fun clear()
 
     suspend fun setFavorite(target: String, favorite: Boolean)
+
+    /** One value each time the server refuses a write. */
+    val saveFailures: Flow<Unit> get() = emptyFlow()
 }
 
 class InMemoryAnalysisStore : AnalysisStore {

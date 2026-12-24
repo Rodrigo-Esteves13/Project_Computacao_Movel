@@ -1,5 +1,8 @@
 package pt.ismai.farol.ui.components
 
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.runtime.State
+import pt.ismai.farol.domain.Verdict
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -53,8 +56,8 @@ private const val START_ANGLE = -90f
 
 /** Critical 0-49, Warning 50-79, Good 80-100. */
 fun stateForScore(score: Int): CheckState = when {
-    score >= 80 -> CheckState.OK
-    score >= 50 -> CheckState.WARNING
+    score >= Verdict.GOOD_FROM -> CheckState.OK
+    score >= Verdict.WARNING_FROM -> CheckState.WARNING
     else -> CheckState.FAIL
 }
 
@@ -65,9 +68,16 @@ fun stateForScore(score: Int): CheckState = when {
  * The number counts up and a ring fills with it. When an analysis watched on screen finishes, a
  * short tone says how it went (nothing is played for saved results or with the phone on silent).
  * The system's "remove animations" setting switches the movement off.
+ *
+ * [below] goes under the label and is announced together with the score, only once.
  */
 @Composable
-fun ScoreGauge(score: Int?, modifier: Modifier = Modifier, analyzing: Boolean = false) {
+fun ScoreGauge(
+    score: Int?,
+    modifier: Modifier = Modifier,
+    analyzing: Boolean = false,
+    below: @Composable ColumnScope.() -> Unit = {},
+) {
     val state = score?.let(::stateForScore) ?: CheckState.UNAVAILABLE
     val shown by animateIntAsState(score ?: 0, tween(COUNT_UP_MS), label = "score")
     ResultTone(score, analyzing)
@@ -99,6 +109,7 @@ fun ScoreGauge(score: Int?, modifier: Modifier = Modifier, analyzing: Boolean = 
         } else {
             StateLabel(state)
         }
+        below()
     }
 }
 
@@ -130,10 +141,8 @@ private fun ResultTone(score: Int?, analyzing: Boolean) {
  */
 @Composable
 private fun Ring(fraction: Float, color: Color, track: Color, scanning: Boolean, modifier: Modifier = Modifier) {
-    val transition = rememberInfiniteTransition(label = "scan")
-    val angle by transition.animateFloat(
-        0f, 360f, infiniteRepeatable(tween(SCAN_MS, easing = LinearEasing), RepeatMode.Restart), label = "angle",
-    )
+    // Only while scanning: an endless animation asks for frames even when nothing uses it.
+    val angle = if (scanning) scanAngle() else null
     Canvas(modifier) {
         val stroke = 10.dp.toPx()
         val inset = 16.dp.toPx()
@@ -156,8 +165,8 @@ private fun Ring(fraction: Float, color: Color, track: Color, scanning: Boolean,
             }
         }
         drawArc(track, 0f, 360f, false, topLeft, arcSize, style = Stroke(stroke))
-        if (scanning) {
-            rotate(angle, center) {
+        if (angle != null) {
+            rotate(angle.value, center) {
                 drawArc(
                     brush = Brush.sweepGradient(0f to Color.Transparent, 0.28f to color, 0.281f to Color.Transparent, center = center),
                     startAngle = 0f, sweepAngle = 100f, useCenter = false,
@@ -172,6 +181,11 @@ private fun Ring(fraction: Float, color: Color, track: Color, scanning: Boolean,
         }
     }
 }
+
+@Composable
+private fun scanAngle(): State<Float> = rememberInfiniteTransition(label = "scan").animateFloat(
+    0f, 360f, infiniteRepeatable(tween(SCAN_MS, easing = LinearEasing), RepeatMode.Restart), label = "angle",
+)
 
 @Composable
 private fun AnalyzingLabel() {

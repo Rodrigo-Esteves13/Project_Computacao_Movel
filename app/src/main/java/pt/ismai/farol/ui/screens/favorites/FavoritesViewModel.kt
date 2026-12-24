@@ -55,7 +55,8 @@ class FavoritesViewModel(
         .flatMapLatest {
             repository.favorites()
                 .map<List<FavoriteInfo>, FavoritesUiState> { FavoritesUiState.Ready(it) }
-                .onStart { emit(FavoritesUiState.Loading) }
+                // Not on every resubscription: Loading over a shown list would lose its scroll position.
+                .onStart { if (state.value is FavoritesUiState.Error) emit(FavoritesUiState.Loading) }
                 .catch { emit(FavoritesUiState.Error(it.messageRes())) }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_TIMEOUT_MS), FavoritesUiState.Loading)

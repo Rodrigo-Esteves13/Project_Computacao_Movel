@@ -1,6 +1,7 @@
 package pt.ismai.farol.domain
 
 import java.net.IDN
+import java.text.Normalizer
 import pt.ismai.farol.R
 
 /** Why a domain may be imitating something else. */
@@ -29,7 +30,7 @@ object Lookalike {
     )
 
     /** Real names that are one letter away from a brand. */
-    private val REAL_NAMES = setOf("revolt")
+    private val REAL_NAMES = setOf("revolt", "paypay", "finance", "amazone")
 
     /** Brands that are also ordinary words: as a subdomain they need a familiar ending after them. */
     private val ORDINARY_WORDS = setOf("apple", "amazon", "caixa", "outlook")
@@ -38,6 +39,7 @@ object Lookalike {
     private val BAIT_WORDS = setOf(
         "login", "signin", "secure", "security", "verify", "account", "support", "update", "confirm",
         "password", "pay", "bank",
+        "pagamento", "confirmar", "validar", "seguro", "entrega", "cliente",
     )
 
     /** Japanese and Korean normally write these scripts together. */
@@ -88,8 +90,16 @@ object Lookalike {
         val twoPartEnding = labels.size >= 3 && labels.last().length == 2 && labels[labels.size - 2] in SECOND_LEVEL
         val nameIndex = labels.size - if (twoPartEnding) 3 else 2
         val name = labels[nameIndex]
-        if (name in BRANDS) return null
-        val brand = similarBrand(name) ?: brandInSubdomains(labels.take(nameIndex)) ?: return null
+        val brand = if (name in BRANDS) {
+            // "paypal-login.github.io": the brand-named domain is a free host, so judge the page's own name.
+            if (!KnownHosts.isFreeHost(domain)) return null
+            labels.take(nameIndex).firstNotNullOfOrNull { brandWithBait(plainText(unaccented(it))) }
+        } else {
+            // One letter from a brand is common under "gov", where the names are official.
+            val official = labels.size >= 3 && labels[labels.size - 2] == "gov"
+            similarBrand(unaccented(name), typos = !official)
+                ?: brandInSubdomains(labels.take(nameIndex).map(::unaccented))
+        } ?: return null
         return LookalikeWarning(LookalikeKind.SIMILAR_TO_BRAND, domain, brand)
     }
 
@@ -107,14 +117,23 @@ object Lookalike {
         return null
     }
 
+    /** "p\u00e1ypal" reads as "paypal": accents and the dotless i are dropped. */
+    private fun unaccented(label: String): String {
+        if (!label.startsWith(PUNYCODE_PREFIX)) return label
+        val shown = runCatching { IDN.toUnicode(label) }.getOrDefault(label)
+        return Normalizer.normalize(shown, Normalizer.Form.NFD)
+            .filterNot { Character.getType(it) == Character.NON_SPACING_MARK.toInt() }
+            .replace('\u0131', 'i')
+    }
+
     /** The name with the usual look-alike characters turned back into letters. */
     private fun plainText(name: String): String =
         name.map { SUBSTITUTES[it] ?: it }.joinToString("").replace("rn", "m").replace("vv", "w")
 
-    private fun similarBrand(name: String): String? {
+    private fun similarBrand(name: String, typos: Boolean): String? {
         val plain = plainText(name)
         if (plain in BRANDS) return plain
-        if (plain !in REAL_NAMES) {
+        if (typos && plain !in REAL_NAMES) {
             BRANDS.firstOrNull { it.length >= MIN_BRAND_FOR_TYPO && oneEditApart(plain, it) }?.let { return it }
         }
         return brandWithBait(plain)

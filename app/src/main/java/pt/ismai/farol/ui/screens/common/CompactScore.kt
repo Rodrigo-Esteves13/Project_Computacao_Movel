@@ -1,10 +1,11 @@
 package pt.ismai.farol.ui.screens.common
 
+import pt.ismai.farol.ui.theme.STATE_TINT
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.res.stringResource
@@ -37,7 +38,12 @@ fun CompactScore(score: Int?, modifier: Modifier = Modifier) {
     )
     Column(modifier.widthIn(min = 72.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
-            Modifier.size(52.dp).background(color.copy(alpha = 0.14f), CircleShape).border(2.dp, color, CircleShape),
+            Modifier
+                // A minimum, not a fixed size: with large text "100" must still fit on one line.
+                .sizeIn(minWidth = 52.dp, minHeight = 52.dp)
+                .background(color.copy(alpha = STATE_TINT), CircleShape)
+                .border(2.dp, color, CircleShape)
+                .padding(horizontal = 4.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(score?.toString() ?: "—", color = color, style = MaterialTheme.typography.titleMedium)

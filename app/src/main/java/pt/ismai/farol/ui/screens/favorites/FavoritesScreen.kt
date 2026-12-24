@@ -1,5 +1,8 @@
 package pt.ismai.farol.ui.screens.favorites
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -48,6 +51,8 @@ import pt.ismai.farol.ui.screens.common.ErrorWithRetry
 import pt.ismai.farol.domain.model.CheckState
 import pt.ismai.farol.ui.components.color
 
+private const val SHORT_SCREEN_DP = 450
+
 @Composable
 fun FavoritesScreen(container: AppContainer, onBack: () -> Unit, onOpen: (target: String) -> Unit) {
     val vm: FavoritesViewModel = viewModel(factory = FavoritesViewModel.factory(container))
@@ -55,15 +60,22 @@ fun FavoritesScreen(container: AppContainer, onBack: () -> Unit, onOpen: (target
     val addField by vm.addField.collectAsStateWithLifecycle()
     val recheckState by vm.recheckState.collectAsStateWithLifecycle()
     Scaffold(topBar = { BackTopBar(stringResource(R.string.favorites_title), onBack) }) { padding ->
+        val header: @Composable () -> Unit = {
+            Column {
+                AddForm(addField, vm::changeInput, vm::add)
+                RecheckBar(
+                    recheckState = recheckState,
+                    active = (state as? FavoritesUiState.Ready)?.items?.isNotEmpty() == true,
+                    onRecheck = vm::recheck,
+                )
+            }
+        }
+        // On a short screen (landscape) a fixed header would leave no room for the list.
+        val short = LocalConfiguration.current.screenHeightDp < SHORT_SCREEN_DP
         Column(Modifier.padding(padding).padding(horizontal = 16.dp)) {
-            AddForm(addField, vm::changeInput, vm::add)
-            RecheckBar(
-                recheckState = recheckState,
-                active = (state as? FavoritesUiState.Ready)?.items?.isNotEmpty() == true,
-                onRecheck = vm::recheck,
-            )
+            if (!short) header()
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                FavoritesBody(state, onOpen, vm::remove, vm::retry)
+                FavoritesBody(state, onOpen, vm::remove, vm::retry, header.takeIf { short })
             }
         }
     }
@@ -122,25 +134,43 @@ private fun FavoritesBody(
     onOpen: (String) -> Unit,
     onRemove: (String) -> Unit,
     onRetry: () -> Unit,
+    header: (@Composable () -> Unit)?,
 ) {
-    when (state) {
-        FavoritesUiState.Loading -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
-        is FavoritesUiState.Error -> ErrorWithRetry(state.message, onRetry)
-        is FavoritesUiState.Ready -> if (state.items.isEmpty()) {
-            EmptyState(Icons.Filled.StarBorder, stringResource(R.string.favorites_empty))
-        } else {
-            LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(state.items, key = { it.target }) { info ->
-                    FavoriteItem(info, { onOpen(info.target) }, { onRemove(info.target) })
-                }
+    // Held here, not by the list item: an item that is not composed would lose the open dialog.
+    var removing by rememberSaveable { mutableStateOf<String?>(null) }
+    val list = (state as? FavoritesUiState.Ready)?.items.orEmpty()
+    if (list.isNotEmpty()) {
+        LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            header?.let { item { it() } }
+            items(list, key = { it.target }) { info ->
+                FavoriteItem(info, { onOpen(info.target) }, { removing = info.target })
             }
         }
+    } else {
+        Column(if (header != null) Modifier.verticalScroll(rememberScrollState()) else Modifier) {
+            header?.invoke()
+            when (state) {
+                FavoritesUiState.Loading -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
+                is FavoritesUiState.Error -> ErrorWithRetry(state.message, onRetry)
+                is FavoritesUiState.Ready -> EmptyState(Icons.Filled.StarBorder, stringResource(R.string.favorites_empty))
+            }
+        }
+    }
+    removing?.takeIf { target -> list.any { it.target == target } }?.let { target ->
+        ConfirmDialog(
+            title = R.string.confirm_remove_favorite,
+            target = target,
+            onConfirm = {
+                removing = null
+                onRemove(target)
+            },
+            onCancel = { removing = null },
+        )
     }
 }
 
 @Composable
 private fun FavoriteItem(info: FavoriteInfo, onOpen: () -> Unit, onRemove: () -> Unit) {
-    var confirming by rememberSaveable { mutableStateOf(false) }
     Card(onClick = onOpen, modifier = Modifier.fillMaxWidth().neonEdge()) {
         Row(Modifier.padding(start = 12.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             CompactScore(info.score)
@@ -148,21 +178,10 @@ private fun FavoriteItem(info: FavoriteInfo, onOpen: () -> Unit, onRemove: () ->
                 Text(info.target, style = MaterialTheme.typography.titleMedium)
                 ChangeDetail(info)
             }
-            IconButton(onClick = { confirming = true }) {
+            IconButton(onClick = onRemove) {
                 Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.favorites_remove))
             }
         }
-    }
-    if (confirming) {
-        ConfirmDialog(
-            title = R.string.confirm_remove_favorite,
-            target = info.target,
-            onConfirm = {
-                confirming = false
-                onRemove()
-            },
-            onCancel = { confirming = false },
-        )
     }
 }
 

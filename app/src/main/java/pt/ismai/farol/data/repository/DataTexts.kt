@@ -21,6 +21,11 @@ interface DataTexts {
     val virusTotalQuota: String
     val virusTotalKeyRejected: String
     val rateLimited: String
+    val registryDown: String
+    val siteRefused: String
+    val localDnsBlocked: String
+    val noAddress: String
+    val oldTls: String
 }
 
 /** The real texts, from strings_data.xml. */
@@ -42,4 +47,9 @@ class AndroidDataTexts(context: Context) : DataTexts {
     override val virusTotalQuota: String get() = ctx.getString(R.string.data_reason_virustotal_quota)
     override val virusTotalKeyRejected: String get() = ctx.getString(R.string.data_reason_virustotal_key_rejected)
     override val rateLimited: String get() = ctx.getString(R.string.data_reason_rate_limited)
+    override val registryDown: String get() = ctx.getString(R.string.data_reason_rdap_down)
+    override val siteRefused: String get() = ctx.getString(R.string.data_reason_site_refused)
+    override val localDnsBlocked: String get() = ctx.getString(R.string.data_reason_local_dns)
+    override val noAddress: String get() = ctx.getString(R.string.data_reason_no_address)
+    override val oldTls: String get() = ctx.getString(R.string.data_reason_old_tls)
 }

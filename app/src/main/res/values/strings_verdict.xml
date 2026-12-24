@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="verdict_good">No warning signs found. This does not prove that the site is honest. If you did not expect the link, do not open it.</string>
+    <string name="verdict_warning">Be careful. Do not enter passwords or card details unless you are sure who runs this site.</string>
+    <string name="verdict_critical">Do not open this address. Farol found serious problems.</string>
+    <string name="verdict_imitation">Be careful. The name looks like a known one, but it may not be the real site.</string>
+    <string name="verdict_unknown">Farol could not check enough to judge this address. Treat it as unknown: do not open it unless you trust who sent it.</string>
+</resources>

@@ -1,5 +1,11 @@
 package pt.ismai.farol.ui
 
+import pt.ismai.farol.domain.ScoreSettings
+import pt.ismai.farol.domain.ScoreSettingsRepository
+import pt.ismai.farol.domain.model.CheckId
+import pt.ismai.farol.ui.screens.score.ScoreSettingsViewModel
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import pt.ismai.farol.ui.screens.network.NetworkViewModel
 import kotlinx.coroutines.job
@@ -85,7 +91,7 @@ class ViewModelsTest {
         override suspend fun setFavorite(target: String, favorite: Boolean) {
             favoriteCalls += target to favorite
         }
-        override fun recheckFavorites(): Flow<String> = flowOf()
+        override fun recheckFavorites(skipAnalyzedSince: Long?): Flow<String> = flowOf()
         override suspend fun myNetwork(): NetworkResult = error("not used")
         val lookUps = mutableListOf<String>()
         override suspend fun lookUpAddress(input: String): NetworkResult {
@@ -146,6 +152,47 @@ class ViewModelsTest {
     @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
     @After fun tearDown() = Dispatchers.resetMain()
+
+    private class FakeScoreSettings : ScoreSettingsRepository {
+        override val scoreSettings: Flow<ScoreSettings> = flowOf(ScoreSettings.RECOMMENDED)
+        override suspend fun setScoreSettings(settings: ScoreSettings) = Unit
+        override suspend fun forgetScoreSettings() = Unit
+    }
+
+    @Test fun scoreSettings_theSavedMessageIsNotRepeated() {
+        val vm = ScoreSettingsViewModel(FakeScoreSettings())
+        vm.applyPreset(ScoreSettings.SIMPLE)
+        vm.save()
+        assertEquals(1, vm.savedTick.value)
+        vm.onSavedShown()
+        assertEquals(0, vm.savedTick.value)
+    }
+
+    @Test fun scoreSettings_anUnfinishedDraftSurvivesProcessDeath() {
+        val saved = SavedStateHandle()
+        ScoreSettingsViewModel(FakeScoreSettings(), saved).setWeight(CheckId.CERTIFICATE, 500)
+        val restored = ScoreSettingsViewModel(FakeScoreSettings(), saved)
+        assertEquals(ScoreSettings.RECOMMENDED.withWeight(CheckId.CERTIFICATE, 500), restored.draft.value)
+        assertEquals(ScoreSettings.RECOMMENDED, restored.saved.value)
+    }
+
+    @Test fun history_comingBackDoesNotReplaceTheListWithLoading() = runTest {
+        val repo = FakeRepository().apply {
+            history = flow {
+                emit(listOf(AnalysisSummary(1, "a.example", TargetType.DOMAIN, 80, 1L)))
+                awaitCancellation()
+            }
+        }
+        val vm = HistoryViewModel(repo)
+        val first = launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect { } }
+        first.cancel()
+        advanceTimeBy(6_000)
+        runCurrent()
+        val seen = mutableListOf<HistoryUiState>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect { seen += it } }
+        assertTrue(seen.isNotEmpty())
+        assertFalse(HistoryUiState.Loading in seen)
+    }
 
     // M8: a listener error is shown with "Try again", never as an empty list or a crash.
 

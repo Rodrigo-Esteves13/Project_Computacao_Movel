@@ -4,6 +4,8 @@
     <string name="age_no_date">Could not find out when the domain was registered. Some registries do not publish this information.</string>
     <string name="age_summary">Registered %1$s ago</string>
     <string name="age_summary_recent">Very recent: registered %1$s ago</string>
+    <string name="age_shared_summary">Anyone can publish a page here</string>
+    <string name="age_shared_detail">This page is on a hosting service where anyone can create a page in minutes, for free. The age of the domain says nothing about who made this page.</string>
     <string name="age_detail_old">The domain has existed for more than a year.</string>
     <string name="age_detail_medium">The domain is between three months and a year old.</string>
     <string name="age_detail_young">The domain is less than three months old.</string>
@@ -18,7 +20,7 @@
     <string name="cert_downgrade_detail">The site sends visitors to an address without HTTPS, so whatever they send afterwards can be read or altered along the way.</string>
     <string name="cert_no_https_summary">No secure connection (HTTPS)</string>
     <string name="cert_no_https_detail">The site did not accept a secure connection. Anything sent may be read or altered along the way.</string>
-    <string name="cert_valid_summary">Valid</string>
+    <string name="cert_valid_summary">Connection is encrypted (this does not show who runs the site)</string>
     <string name="cert_valid_detail">The certificate is valid.</string>
     <string name="cert_issued_by">Issued by %1$s.</string>
     <string name="cert_expired_summary">Certificate expired</string>
@@ -27,17 +29,18 @@
     <string name="cert_expires_detail">The certificate is valid but about to expire. If it is not renewed in time, the site will start showing a danger warning.</string>
     <string name="cert_valid_expires_summary">Valid, expires in %1$s</string>
     <string name="cert_month_detail">The certificate is valid but expires within a month. It should be renewed soon.</string>
-    <string name="cert_safe_detail">The certificate is valid and not close to expiring.</string>
+    <string name="cert_safe_detail">The certificate is valid for another %1$s.</string>
     <string name="cert_error_expired_reason">The certificate is no longer valid because it expired.</string>
     <string name="cert_error_name_summary">The certificate does not match the site</string>
     <string name="cert_error_name_reason">The certificate was issued for a different name, not for this site.</string>
     <string name="cert_error_trust_summary">Certificate not trusted</string>
-    <string name="cert_error_trust_reason">The certificate was not issued by a recognized authority (it may be self-signed).</string>
+    <string name="cert_error_trust_reason">The certificate could not be traced to a recognized authority. It may be self-signed or badly installed.</string>
     <string name="cert_error_other_summary">Invalid certificate</string>
     <string name="cert_error_other_reason">Could not confirm that the certificate is valid.</string>
-    <string name="cert_error_detail">%1$s The browser will show a danger warning.</string>
+    <string name="cert_error_detail">%1$s The browser may show a danger warning. A network that filters traffic or a wrong date on this phone can also cause this.</string>
 
     <string name="dns_explanation">These are public DNS settings that make it harder to hijack or imitate a domain. Their absence is common and does not mean the site is dangerous, so they do not count toward the score.</string>
+    <string name="dns_summary_expert">For experts: %1$s</string>
     <string name="dns_nothing_read">The DNS records could not be read.</string>
     <string name="dns_dnssec_on">DNSSEC: on. DNS answers for this domain are digitally signed, so they are hard to forge.</string>
     <string name="dns_dnssec_off">DNSSEC: off. DNS answers for this domain are not signed.</string>
@@ -53,7 +56,7 @@
     <string name="dns_summary_ipv6_no">IPv6 no</string>
 
     <string name="email_explanation">SPF and DMARC are public records that say who may send email on behalf of this domain. Without them, it is easier for someone to send fake emails pretending to be this site.</string>
-    <string name="email_summary_protected">Protected against fake emails</string>
+    <string name="email_summary_protected">Others cannot easily send email as this domain</string>
     <string name="email_summary_partial">Partial protection against fake emails</string>
     <string name="email_summary_no_mail">No email here, but its name could be faked</string>
     <string name="email_summary_none">No protection against fake emails</string>
@@ -73,10 +76,10 @@
     <string name="email_tls_rpt_present">TLS-RPT: present (delivery failures are reported).</string>
     <string name="email_tls_rpt_not_set">TLS-RPT: not set.</string>
 
-    <string name="exposure_explanation">This data comes from a public database (Shodan InternetDB); the app does not run scans. Every open port is a possible entry point. Ports 22 (SSH), 80, 443, 8080 and 8443 are normal for a website.</string>
+    <string name="exposure_explanation">This data comes from a public database (Shodan InternetDB); the app does not run scans. Every open port is a possible entry point. Ports 22 (SSH), 80, 443, 8080 and 8443 are normal for a website, and Cloudflare uses a few more.</string>
     <string name="exposure_summary_no_ports">No known open ports</string>
-    <string name="exposure_summary_web_only">Only normal server ports</string>
-    <string name="exposure_flaws_detail">Possible flaws (CVE) for this address: %1$s. The database deduces them from the software version the server announces, so some may already be fixed.</string>
+    <string name="exposure_summary_web_only">Only the ports a website needs</string>
+    <string name="exposure_flaws_detail">Possible flaws (CVE) for this address: %1$s. The database deduces them from the software version the server announces, so some may already be fixed. This does not mean the link is a scam.</string>
     <string name="exposure_no_port_record">There is no record of open ports.</string>
     <string name="exposure_open_ports">Open ports: %1$s.</string>
 
@@ -98,15 +101,17 @@
     <string name="ip_owner_managed_by">Managed by %1$s.</string>
     <string name="ip_owner_country">Country: %1$s.</string>
 
+    <string name="redirect_shortener_summary">Short link: destination unknown</string>
+    <string name="redirect_shortener_detail">This is a link-shortening service. Farol only asked for its front page, so it does not know where your link leads. There is no score. Do not open it unless you trust who sent it.</string>
     <string name="redirect_summary">Sends visitors to %1$s</string>
     <string name="redirect_detail">This address redirects to %1$s, which Farol did not follow. The results describe the address you entered, not the destination.</string>
-    <string name="redirect_advice">Many sites redirect for good reasons, but fake addresses also do it to borrow the look of a real site. Analyze %1$s separately if you trust it.</string>
+    <string name="redirect_advice">Many sites redirect for good reasons, but fake addresses also do it to borrow the look of a real site. Do not rely on this result for it: analyze %1$s too before you open it.</string>
 
     <string name="reputation_explanation">VirusTotal asks dozens of security engines whether they know the domain as malicious. Detections are a strong warning; no detections do not prove the site is safe.</string>
     <string name="reputation_many_detail">Several security engines classify this domain as malicious.</string>
     <string name="reputation_few_detail">Few engines flag it, which can be a false alarm, but it deserves caution.</string>
     <string name="reputation_suspicious_detail">No engine calls it malicious, but some find it suspicious.</string>
-    <string name="reputation_clean_summary">No threats reported</string>
+    <string name="reputation_clean_summary">Not on VirusTotal\'s threat lists</string>
     <string name="reputation_clean_detail">No engine flagged this domain.</string>
     <plurals name="duration_years">
         <item quantity="one">%1$s year</item>
@@ -125,8 +130,8 @@
         <item quantity="other">%1$s open ports beyond the normal ones</item>
     </plurals>
     <plurals name="exposure_summary_flaws">
-        <item quantity="one">%1$s possible security flaw</item>
-        <item quantity="other">%1$s possible security flaws</item>
+        <item quantity="one">Server software may be outdated: %1$s possible flaw</item>
+        <item quantity="other">Server software may be outdated: %1$s possible flaws</item>
     </plurals>
     <plurals name="reputation_flagged">
         <item quantity="one">Flagged as malicious by %1$s engine</item>

@@ -1,5 +1,10 @@
 package pt.ismai.farol.ui
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.onNodeWithContentDescription
 import org.junit.Assert.assertEquals
 import android.app.Application
@@ -37,7 +42,7 @@ class ScoreSettingsScreenTest {
         compose.waitUntil(5_000) { compose.onAllNodes(hasText("Save")).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Save").assertIsNotEnabled()
 
-        compose.onNode(hasContentDescription("Certificate", substring = true, ignoreCase = true) and
+        compose.onNode(hasContentDescription("Secure connection", substring = true, ignoreCase = true) and
             hasContentDescription("weight", substring = true))
             .performScrollTo()
             .performSemanticsAction(SemanticsActions.SetProgress) { it(603f) }
@@ -49,11 +54,25 @@ class ScoreSettingsScreenTest {
         compose.onNodeWithText("Save").assertIsEnabled()
 
         // Typed by hand: a comma is accepted, a second decimal is not.
-        val field = compose.onNode(hasContentDescription("value", substring = true) and
-            hasContentDescription("SSL", substring = true))
+        val field = compose.onNode(stateContains("value") and stateContains("Secure connection"))
         field.performScrollTo().performTextReplacement("33,3")
         field.performTextReplacement("33,33")
         field.assert(hasText("33,3"))
+    }
+
+    private fun stateContains(part: String) = SemanticsMatcher("state description has $part") {
+        it.config.getOrNull(SemanticsProperties.StateDescription)?.contains(part) == true
+    }
+
+    @Test
+    fun theSelectedPresetIsMarkedForScreenReaders() {
+        val container = AppContainer(ApplicationProvider.getApplicationContext<Application>())
+        compose.setContent { ScoreSettingsScreen(container, onBack = {}) }
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Save")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Farol recommended").assertIsSelected()
+        compose.onNodeWithText("Technical").assertIsNotSelected().performScrollTo().performClick()
+        compose.onNodeWithText("Technical").assertIsSelected()
+        compose.onNodeWithText("Farol recommended").assertIsNotSelected()
     }
 
     @Test
@@ -67,7 +86,7 @@ class ScoreSettingsScreenTest {
         compose.onNodeWithContentDescription("Back").performClick()
         assertEquals(1, left)
 
-        compose.onNode(hasContentDescription("Certificate", substring = true, ignoreCase = true) and
+        compose.onNode(hasContentDescription("Secure connection", substring = true, ignoreCase = true) and
             hasContentDescription("weight", substring = true))
             .performScrollTo()
             .performSemanticsAction(SemanticsActions.SetProgress) { it(300f) }

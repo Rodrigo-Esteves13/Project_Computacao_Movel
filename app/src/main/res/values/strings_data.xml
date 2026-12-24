@@ -2,7 +2,12 @@
 <resources>
     <string name="data_reason_timeout">The check took too long.</string>
     <string name="data_reason_error">This check could not be completed.</string>
-    <string name="data_reason_no_rdap">No public registration date could be read for this domain.</string>
+    <string name="data_reason_no_rdap">No registration date is published for this domain, so its age is unknown. Some domain endings never publish it. That is neither a good nor a bad sign.</string>
+    <string name="data_reason_rdap_down">The registry did not answer, so the age of the domain is unknown. Try again later.</string>
+    <string name="data_reason_site_refused">The site refused the request, so its protections could not be read.</string>
+    <string name="data_reason_local_dns">The DNS of this network blocks or changes this site, so Farol did not contact it.</string>
+    <string name="data_reason_no_address">No address could be reached for this name. Try it with \"www.\" in front. The site may also be IPv6 only, which this network cannot reach.</string>
+    <string name="data_reason_old_tls">The site does not accept modern encryption (TLS 1.2 or newer), so it could not be checked. Treat it with caution.</string>
     <string name="data_reason_no_ip">No IPv4 address was found for this domain.</string>
     <string name="data_reason_blocked_address">The site points to a private or reserved address, so Farol did not contact it.</string>
     <string name="data_reason_no_headers">The headers could not be read because the secure connection failed.</string>

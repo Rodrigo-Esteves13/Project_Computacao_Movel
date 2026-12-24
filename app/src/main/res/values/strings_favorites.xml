@@ -2,7 +2,7 @@
 <resources>
     <string name="favorites_title">Favorites</string>
     <string name="favorites_add">Add</string>
-    <string name="favorites_error_invalid">Enter a valid domain or IPv4 address.</string>
+    <string name="favorites_error_invalid">Enter a web address, like example.com, or an IP address.</string>
     <string name="favorites_recheck">Re-check all</string>
     <string name="favorites_progress">Re-checking %1$d of %2$d: %3$s</string>
     <string name="favorites_progress_start">Re-checking…</string>

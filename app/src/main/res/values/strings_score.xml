@@ -13,6 +13,7 @@
     <string name="score_value_field_cd">%1$s value</string>
     <string name="score_save">Save</string>
     <string name="score_saved">Score settings saved.</string>
+    <string name="score_save_failed">Could not save your score settings. Try again.</string>
 
     <string name="score_presets_title">Presets</string>
     <string name="score_preset_recommended">Farol recommended</string>
