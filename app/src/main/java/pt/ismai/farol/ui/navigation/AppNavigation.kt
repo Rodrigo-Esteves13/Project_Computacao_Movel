@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.flowOf
 import pt.ismai.farol.AppContainer
 import pt.ismai.farol.domain.AnalysisRepository
 import pt.ismai.farol.domain.AuthSession
+import pt.ismai.farol.ui.screens.link.LinkIntro
 import pt.ismai.farol.ui.screens.auth.AuthScreen
 import pt.ismai.farol.ui.screens.auth.AuthViewModel
 import pt.ismai.farol.ui.screens.score.ScoreSettingsScreen
@@ -110,6 +111,11 @@ fun MainProgram(
     if (sharedTargets.isNotEmpty() && session !is AuthSession.SignedOut) {
         SharedTargetPrompt(navController, sharedTargets, onSharedHandled)
     }
+    // On the home screen, so after the sign-in, and never over something the user came to do.
+    LinkIntro(
+        visible = entry?.destination?.route == Routes.HOME &&
+            sharedTargets.isEmpty() && acceptedTarget == null && !openFavorites,
+    )
 }
 
 private const val NAV_MS = 280

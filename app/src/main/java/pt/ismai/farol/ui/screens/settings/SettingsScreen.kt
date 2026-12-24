@@ -129,10 +129,10 @@ fun SettingsScreen(
         ) {
             if (state is SettingsUiState.Ready) {
                 val ready = state as SettingsUiState.Ready
+                SettingsCard { LinksSection() }
                 SettingsCard { ThemeSection(ready.theme, vm::chooseTheme) }
                 SettingsCard { TimeoutSection(ready.timeoutSeconds, vm::chooseTimeout) }
                 SettingsCard { ScoreSection(onScoreSettings) }
-                SettingsCard { LinksSection() }
                 SettingsCard { SoundsSection() }
                 // Favorites only live in an account, so the background check needs one.
                 if (ready.session is AuthSession.SignedIn) {

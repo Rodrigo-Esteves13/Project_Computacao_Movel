@@ -10,6 +10,11 @@
     <string name="link_settings_title">Links in other apps</string>
     <string name="link_settings_text">Make Farol your default app for links. When you tap one in Messages or another app, Farol asks first: analyze the site or go on to your browser. Links that apps open to sign you in also ask first; for those, choose your browser.</string>
     <string name="link_settings_on">Farol asks before a link opens.</string>
-    <string name="link_settings_enable">Ask before opening links</string>
+    <string name="link_settings_enable">Set Farol as default</string>
+    <!-- Android's own question says "browser". -->
+    <string name="link_browser_note">Android calls this the default browser. Farol does not browse: it only asks, then hands the link over.</string>
+    <string name="link_intro_title">Check links before they open?</string>
+    <string name="link_intro_later">Not now</string>
+    <string name="link_intro_later_note">You can change this at any time in Settings, under Links in other apps.</string>
     <string name="link_settings_change">Change the default browser</string>
 </resources>
