@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
@@ -184,6 +185,11 @@ class AppContainer(context: Context) {
         } else {
             NoApiKeys
         }
+    }
+
+    /** Whether the signed-in user has a key; null when no key can be kept. */
+    val hasVirusTotalKey: Flow<Boolean>? by lazy {
+        if (firebaseConfigured) apiKeys.virusTotalKey.filterNotNull().map { it.isNotEmpty() } else null
     }
 
     private val loadedKey by lazy { apiKeys.virusTotalKey.stateIn(scope, SharingStarted.Eagerly, null) }

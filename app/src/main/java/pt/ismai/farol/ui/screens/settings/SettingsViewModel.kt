@@ -129,6 +129,23 @@ class SettingsViewModel(
         settings.setDailyCheck(false)
     }
 
+    private val _confirmationSent = MutableStateFlow(false)
+    val confirmationSent: StateFlow<Boolean> = _confirmationSent.asStateFlow()
+
+    fun sendConfirmation() {
+        dismissAccountError()
+        viewModelScope.launch(errorHandler) {
+            val failure = auth.sendConfirmation().exceptionOrNull()
+            _confirmationSent.value = failure == null
+            _accountError.value = failure?.let { (it as? AuthException)?.error ?: AuthError.UNKNOWN }
+        }
+    }
+
+    /** The link is opened outside Farol: asked again each time the user comes back. */
+    fun refreshConfirmation() {
+        viewModelScope.launch(errorHandler) { auth.refreshConfirmation() }
+    }
+
     fun dismissAccountError() {
         auth.dismissDeletionError()
         _accountError.value = null

@@ -26,4 +26,12 @@
     <string name="result_link_leave">Go back without opening</string>
     <string name="result_link_confirm_title">Open the link anyway?</string>
     <string name="result_link_confirm">Open</string>
+    <string name="result_technical_title">Technical details</string>
+    <string name="result_technical_text">How the site is set up. This says little about whether a link is a scam.</string>
+    <plurals name="result_technical_attention">
+        <item quantity="one">%1$d needs attention.</item>
+        <item quantity="other">%1$d need attention.</item>
+    </plurals>
+    <string name="result_add_key">Add a free VirusTotal key</string>
+    <string name="result_key_added">Key saved. Re-analyze to check this address with it.</string>
 </resources>

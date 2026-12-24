@@ -3,7 +3,8 @@ package pt.ismai.farol.domain
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 
-data class AuthUser(val uid: String, val email: String?)
+/** [emailConfirmed]: the user opened the link sent to [email], so the address is really theirs. */
+data class AuthUser(val uid: String, val email: String?, val emailConfirmed: Boolean = true)
 
 /** What the navigation gate needs to know about the account. */
 sealed interface AuthSession {
@@ -51,6 +52,12 @@ interface AuthRepository {
 
     /** Emails a link to choose a new password. Succeeds also when no account has that email. */
     suspend fun resetPassword(email: String): Result<Unit>
+
+    /** Emails the signed-in user a link that proves the address is theirs. */
+    suspend fun sendConfirmation(): Result<Unit> = Result.success(Unit)
+
+    /** Asks again whether the email was confirmed, which happens in a browser; [session] then says so. */
+    suspend fun refreshConfirmation() = Unit
 
     /** Deletes the account and everything stored under it, after [password] is confirmed again. */
     suspend fun deleteAccount(password: String): Result<Unit>

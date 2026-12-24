@@ -55,6 +55,7 @@ import pt.ismai.farol.ui.screens.result.ResultScreen
 import pt.ismai.farol.ui.screens.result.ResultViewModel
 import pt.ismai.farol.ui.screens.score.ScoreSettingsScreen
 import pt.ismai.farol.ui.screens.settings.SettingsScreen
+import pt.ismai.farol.ui.screens.settings.VirusTotalScreen
 
 /**
  * The scaffold of the app: the bottom bar and, above it, the current screen. An account is optional,
@@ -158,7 +159,10 @@ fun AppNavigation(
             AuthScreen(viewModel(factory = AuthViewModel.factory(container)), onBack = { navController.goBack(entry) })
         }
         home(navController, container, onCheckCopied)
-        result(navController, container.analysisRepository, container.offlineChanges, signedOut)
+        result(
+            navController, container.analysisRepository, container.offlineChanges, signedOut,
+            hasKey = container.hasVirusTotalKey,
+        )
         detail(navController, container)
         secondary(navController, container, signedOut)
     }
@@ -182,6 +186,8 @@ internal fun NavGraphBuilder.result(
     repository: AnalysisRepository,
     offlineChanges: Flow<Boolean> = flowOf(false),
     signedOut: () -> Boolean = { false },
+    /** Whether the account has a VirusTotal key; null if this build has no accounts to keep one. */
+    hasKey: Flow<Boolean>? = null,
 ) {
     composable(
         Routes.RESULT,
@@ -200,7 +206,7 @@ internal fun NavGraphBuilder.result(
     ) { entry ->
         val target = entry.arguments?.getString(Routes.ARG_TARGET).orEmpty()
         val vm: ResultViewModel = viewModel(
-            factory = ResultViewModel.factory(repository, target, entry.analysisId(), offlineChanges),
+            factory = ResultViewModel.factory(repository, target, entry.analysisId(), offlineChanges, hasKey ?: flowOf(false)),
         )
         val activity = LocalActivity.current
         ResultScreen(
@@ -211,6 +217,7 @@ internal fun NavGraphBuilder.result(
             link = entry.arguments?.getString(Routes.ARG_LINK),
             onLeave = { activity?.moveTaskToBack(true) },
             onSignIn = if (signedOut()) ({ nav.goTo(entry, Routes.AUTH) }) else null,
+            onAddKey = hasKey?.let { { nav.goTo(entry, if (signedOut()) Routes.AUTH else Routes.VIRUSTOTAL) } },
         )
     }
 }
@@ -257,6 +264,7 @@ private fun NavGraphBuilder.secondary(nav: NavHostController, container: AppCont
             onSignIn = { nav.goTo(entry, Routes.AUTH) },
         )
     }
+    composable(Routes.VIRUSTOTAL) { entry -> VirusTotalScreen(container, onBack = { nav.goBack(entry) }) }
     composable(Routes.SCORE_SETTINGS) { entry ->
         ScoreSettingsScreen(container, onBack = { nav.goBack(entry) })
     }

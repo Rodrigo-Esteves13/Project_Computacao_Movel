@@ -1,5 +1,6 @@
 package pt.ismai.farol.ui
 
+import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.material3.Text
@@ -61,7 +62,7 @@ class ResultRouteTest {
         val analyzed = mutableListOf<String>()
         override fun analyze(input: String, force: Boolean): Flow<AnalysisProgress> {
             analyzed += input
-            val check = Check("exposure", "Port exposure", CheckState.OK, "data of $input", "", 15, 15)
+            val check = Check("certificate", "Port exposure", CheckState.OK, "data of $input", "", 15, 15)
             return flowOf(AnalysisProgress(input, TargetType.DOMAIN, listOf(check), emptyList(), 100, true, false, 1L))
         }
         override suspend fun getAnalysis(id: Long): AnalysisResult? = null
@@ -232,5 +233,63 @@ class ResultRouteTest {
         compose.waitForIdle()
         compose.onNodeWithText("sign-in screen").assertIsDisplayed()
         assertEquals(emptyList<Boolean>(), asked)
+    }
+
+    /** A finished analysis with these checks. */
+    private fun finished(type: TargetType, vararg checks: Check) = object : NamingRepository() {
+        override fun analyze(input: String, force: Boolean): Flow<AnalysisProgress> =
+            flowOf(AnalysisProgress(input, type, checks.toList(), emptyList(), 80, true, false, null))
+    }
+
+    private fun check(id: String, state: CheckState) = Check(id, "title $id", state, "summary $id", "", 0, 10)
+
+    @Test fun technicalChecks_areFoldedUntilTheUserOpensThem() {
+        start(finished(TargetType.DOMAIN, check("certificate", CheckState.OK), check("headers", CheckState.WARNING)))
+        share("first.example")
+        shows("summary certificate")
+        shows("1 needs attention.")
+        compose.onNodeWithText("summary headers").assertDoesNotExist()
+        compose.onNodeWithText("Technical details").performClick()
+        shows("summary headers")
+    }
+
+    @Test fun aServerWithKnownFlaws_isNotFoldedAway() {
+        start(finished(TargetType.DOMAIN, check("exposure", CheckState.FAIL), check("headers", CheckState.OK)))
+        share("first.example")
+        shows("summary exposure")
+        compose.onNodeWithText("summary headers").assertDoesNotExist()
+    }
+
+    @Test fun anIpAddress_showsAllItsChecks() {
+        start(finished(TargetType.IP, check("exposure", CheckState.OK), check("ip_owner", CheckState.OK)))
+        share("8.8.8.8")
+        shows("summary exposure")
+        shows("summary ip_owner")
+        compose.onNodeWithText("Technical details").assertDoesNotExist()
+    }
+
+    @Test fun withoutAKey_theResultLeadsToIt_andAfterwardsSaysToAnalyzeAgain() {
+        val hasKey = MutableStateFlow(false)
+        val repository = finished(TargetType.DOMAIN, check("reputation", CheckState.UNAVAILABLE))
+        compose.setContent {
+            FarolTheme {
+                nav = rememberNavController()
+                NavHost(nav, startDestination = Routes.HOME) {
+                    composable(Routes.HOME) { Text("home") }
+                    composable(Routes.VIRUSTOTAL) { Text("key screen") }
+                    result(nav, repository, hasKey = hasKey)
+                }
+            }
+        }
+        share("first.example")
+        shows("Add a free VirusTotal key")
+        button("Add a free VirusTotal key").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("key screen").assertIsDisplayed()
+        hasKey.value = true
+        compose.runOnIdle { nav.popBackStack() }
+        compose.waitForIdle()
+        shows("Key saved.")
+        compose.onNodeWithText("Add a free VirusTotal key").assertDoesNotExist()
     }
 }

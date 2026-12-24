@@ -424,4 +424,19 @@ class ViewModelsTest {
         advanceUntilIdle()
         assertEquals(listOf("nothing.example", "nothing.example"), repo.lookUps)
     }
+
+    @Test fun settings_sendsTheConfirmationEmailAgain_andSaysIfItFailed() = runTest {
+        var answer: Result<Unit> = Result.failure(AuthException(AuthError.TOO_MANY_REQUESTS))
+        val auth = object : AuthRepository by FakeAuth() {
+            override suspend fun sendConfirmation(): Result<Unit> = answer
+        }
+        val vm = SettingsViewModel(FakeSettings(), auth, FakeJob(), FakeApiKeys())
+        vm.sendConfirmation()
+        assertFalse(vm.confirmationSent.value)
+        assertEquals(AuthError.TOO_MANY_REQUESTS, vm.accountError.value)
+        answer = Result.success(Unit)
+        vm.sendConfirmation()
+        assertTrue(vm.confirmationSent.value)
+        assertNull(vm.accountError.value)
+    }
 }

@@ -80,6 +80,7 @@ import kotlinx.coroutines.launch
 import pt.ismai.farol.AppContainer
 import pt.ismai.farol.R
 import pt.ismai.farol.domain.AuthSession
+import pt.ismai.farol.domain.AuthUser
 import pt.ismai.farol.domain.cleanApiKey
 import pt.ismai.farol.domain.model.CheckState
 import pt.ismai.farol.domain.model.ThemePref
@@ -149,7 +150,7 @@ fun SettingsScreen(
                     SettingsCard { DailyCheckSection(ready.dailyCheck, vm::chooseDailyCheck) }
                 }
                 (ready.session as? AuthSession.SignedIn)?.let {
-                    SettingsCard { AccountSection(it.user.email.orEmpty(), vm) }
+                    SettingsCard { AccountSection(it.user, vm) }
                 }
             } else {
                 CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
@@ -342,12 +343,13 @@ private fun openNotificationSettings(context: Context) {
 }
 
 @Composable
-private fun AccountSection(email: String, vm: SettingsViewModel) {
+private fun AccountSection(user: AuthUser, vm: SettingsViewModel) {
     var confirming by rememberSaveable { mutableStateOf(false) }
     val error by vm.accountError.collectAsStateWithLifecycle()
     val deleting by vm.deleting.collectAsStateWithLifecycle()
     SectionTitle(R.string.settings_account, Icons.Filled.Person)
-    Text(stringResource(R.string.settings_account_email, email), style = MaterialTheme.typography.bodyMedium)
+    Text(stringResource(R.string.settings_account_email, user.email.orEmpty()), style = MaterialTheme.typography.bodyMedium)
+    if (!user.emailConfirmed) ConfirmEmail(vm)
     error?.let {
         Text(
             stringResource(it.messageRes()),
@@ -371,6 +373,24 @@ private fun AccountSection(email: String, vm: SettingsViewModel) {
             onConfirm = { password -> confirming = false; vm.deleteAccount(password) },
             onCancel = { confirming = false },
         )
+    }
+}
+
+/** With a typo in the address, a forgotten password could never be recovered. */
+@Composable
+private fun ConfirmEmail(vm: SettingsViewModel) {
+    val sent by vm.confirmationSent.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(vm) {
+        vm.refreshConfirmation()
+        onPauseOrDispose {}
+    }
+    Text(
+        stringResource(if (sent) R.string.settings_email_sent else R.string.settings_email_unconfirmed),
+        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        style = MaterialTheme.typography.bodyMedium,
+    )
+    OutlinedButton(onClick = vm::sendConfirmation, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.settings_email_send))
     }
 }
 
@@ -435,7 +455,7 @@ private fun AboutRow(section: AboutSection) {
 }
 
 @Composable
-private fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
+internal fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
     Card(Modifier.fillMaxWidth().neonEdge()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
     }

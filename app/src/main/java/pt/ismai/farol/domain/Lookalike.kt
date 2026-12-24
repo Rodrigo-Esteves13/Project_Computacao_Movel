@@ -15,8 +15,8 @@ data class LookalikeWarning(val kind: LookalikeKind, val shown: String, val bran
 
 /**
  * Warns about domains made to look like another one. It works offline and is a hint, not a verdict:
- * it knows only a short list of famous names, and an exact match is never flagged because the
- * real owner of a brand can use any domain ending.
+ * it knows only a short list of famous names, and an exact match is only flagged under an ending
+ * that brands do not use, because the real owner can use many.
  */
 object Lookalike {
     private const val PUNYCODE_PREFIX = "xn--"
@@ -53,6 +53,11 @@ object Lookalike {
 
     /** Endings that make "brand.ending" read like the brand's own address. */
     private val FAMILIAR_ENDINGS = setOf("com", "net", "org", "pt")
+
+    /** Cheap endings where scams are common. A brand's own site is not there. */
+    private val ODD_ENDINGS = setOf(
+        "top", "xyz", "icu", "cfd", "sbs", "click", "buzz", "cyou", "rest", "vip", "monster", "quest",
+    )
 
     /** Characters often used in place of letters: 0 for o, 1 for l, and so on. */
     private val SUBSTITUTES = mapOf('0' to 'o', '1' to 'l', '3' to 'e', '5' to 's', '4' to 'a')
@@ -91,9 +96,14 @@ object Lookalike {
         val nameIndex = labels.size - if (twoPartEnding) 3 else 2
         val name = labels[nameIndex]
         val brand = if (name in BRANDS) {
-            // "paypal-login.github.io": the brand-named domain is a free host, so judge the page's own name.
-            if (!KnownHosts.isFreeHost(domain)) return null
-            labels.take(nameIndex).firstNotNullOfOrNull { brandWithBait(plainText(unaccented(it))) }
+            when {
+                // "paypal.top": the name is right, but the ending is not one the brand uses.
+                labels.last() in ODD_ENDINGS && name !in ORDINARY_WORDS -> name
+                // "paypal-login.github.io": the brand-named domain is a free host, so judge the page's own name.
+                KnownHosts.isFreeHost(domain) ->
+                    labels.take(nameIndex).firstNotNullOfOrNull { brandWithBait(plainText(unaccented(it))) }
+                else -> null
+            }
         } else {
             // One letter from a brand is common under "gov", where the names are official.
             val official = labels.size >= 3 && labels[labels.size - 2] == "gov"

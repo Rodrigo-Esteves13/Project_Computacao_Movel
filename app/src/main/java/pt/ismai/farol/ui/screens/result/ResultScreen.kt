@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Share
@@ -24,6 +25,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -91,7 +93,10 @@ fun ResultScreen(
     onLeave: () -> Unit = {},
     /** Set when nobody is signed in: favorites need an account. */
     onSignIn: (() -> Unit)? = null,
+    /** Leads to where the user can add their own VirusTotal key; null if this build cannot keep one. */
+    onAddKey: (() -> Unit)? = null,
 ) {
+    val hasKey by viewModel.hasVirusTotalKey.collectAsStateWithLifecycle()
     var askingToSignIn by rememberSaveable { mutableStateOf(false) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val favorite by viewModel.isFavorite.collectAsStateWithLifecycle()
@@ -115,6 +120,7 @@ fun ResultScreen(
         ResultContent(
             state, offline, viewModel::reanalyze, viewModel::retry, onDetail,
             Modifier.padding(padding),
+            addKey = onAddKey?.let { { AddKeyNote(hasKey, it) } },
             next = link?.let { { score, imitation -> LinkCard(it, score, imitation, onLeave) } },
         )
     }
@@ -155,13 +161,15 @@ private fun ResultContent(
     onRetry: () -> Unit,
     onDetail: (Long, String) -> Unit,
     modifier: Modifier = Modifier,
+    /** Shown where a missing VirusTotal answer is explained. */
+    addKey: (@Composable () -> Unit)? = null,
     /** What to do next, under the conclusion of a finished analysis. */
     next: (@Composable (score: Int?, imitation: Boolean) -> Unit)? = null,
 ) {
     when (state) {
         ResultUiState.Loading -> Box(modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
         is ResultUiState.Error -> ErrorContent(state.message, onRetry, modifier)
-        is ResultUiState.Success -> ResultList(state.progress, offline, onReanalyze, onDetail, modifier, next)
+        is ResultUiState.Success -> ResultList(state.progress, offline, onReanalyze, onDetail, modifier, addKey, next)
     }
 }
 
@@ -172,11 +180,15 @@ private fun ResultList(
     onReanalyze: () -> Unit,
     onDetail: (Long, String) -> Unit,
     modifier: Modifier = Modifier,
+    addKey: (@Composable () -> Unit)? = null,
     next: (@Composable (score: Int?, imitation: Boolean) -> Unit)? = null,
 ) {
+    var technicalOpen by rememberSaveable { mutableStateOf(false) }
     val lookalike = remember(progress.target, progress.type) {
         if (progress.type == TargetType.DOMAIN) Lookalike.detect(progress.target) else null
     }
+    val (technical, essential) = progress.completed.partition { isTechnical(it, progress.type) }
+    val (technicalPending, essentialPending) = progress.pending.partition { isTechnical(it, progress.type) }
     LazyColumn(
         modifier = modifier,
         contentPadding = PaddingValues(SPACING),
@@ -190,18 +202,33 @@ private fun ResultList(
         lookalike?.let { warning -> item { LookalikeCard(warning) } }
         if (progress.finished) {
             next?.let { item { it(progress.score, lookalike != null) } }
-            item { ScoreBasis(progress.completed, progress.score, progress.scoreSettings, imitation = lookalike != null) }
+            item {
+                ScoreBasis(progress.completed, progress.score, progress.scoreSettings, imitation = lookalike != null, addKey)
+            }
         }
         progress.date?.let { date -> item { SavedDataNote(date, offline) } }
-        items(progress.completed, key = { it.id }) { v ->
-            CheckCard(v, onClick = progress.analysisId?.let { id -> { onDetail(id, v.id) } })
-        }
-        items(progress.pending, key = { it }) { id ->
-            LoadingCard(Checks.titleRes(id)?.let { stringResource(it) } ?: id)
+        checks(essential, essentialPending, progress.analysisId, onDetail)
+        if (technical.isNotEmpty() || technicalPending.isNotEmpty()) {
+            item(key = "technical") { TechnicalHeader(technical, technicalOpen) { technicalOpen = it } }
+            if (technicalOpen) checks(technical, technicalPending, progress.analysisId, onDetail)
         }
         item {
             ReanalyzeButton(analyzing = !progress.finished, offline = offline, onClick = onReanalyze)
         }
+    }
+}
+
+private fun LazyListScope.checks(
+    completed: List<Check>,
+    pending: List<String>,
+    analysisId: Long?,
+    onDetail: (Long, String) -> Unit,
+) {
+    items(completed, key = { it.id }) { v ->
+        CheckCard(v, onClick = analysisId?.let { id -> { onDetail(id, v.id) } })
+    }
+    items(pending, key = { it }) { id ->
+        LoadingCard(Checks.titleRes(id)?.let { stringResource(it) } ?: id)
     }
 }
 
@@ -255,13 +282,31 @@ private fun LookalikeCard(warning: LookalikeWarning) {
     }
 }
 
+/** The reputation is the only check against lists of known threats, and it needs the user's own key. */
+@Composable
+private fun AddKeyNote(hasKey: Boolean, onAddKey: () -> Unit) {
+    var asked by rememberSaveable { mutableStateOf(false) }
+    if (!hasKey) {
+        OutlinedButton(onClick = { asked = true; onAddKey() }) { Text(stringResource(R.string.result_add_key)) }
+    } else if (asked) {
+        Text(stringResource(R.string.result_key_added), style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
 /** Says what was not checked, how many checks the score rests on and why it was held down. */
 @Composable
-private fun ScoreBasis(checks: List<Check>, score: Int?, parameters: String?, imitation: Boolean) {
+private fun ScoreBasis(
+    checks: List<Check>,
+    score: Int?,
+    parameters: String?,
+    imitation: Boolean,
+    addKey: (@Composable () -> Unit)?,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         // Without a key (or an answer) a clean result must not read as "not on any threat list".
         if (checks.any { it.id == CheckId.REPUTATION && it.state == CheckState.UNAVAILABLE }) {
             Text(stringResource(R.string.result_no_threat_lists), style = MaterialTheme.typography.bodyMedium)
+            addKey?.invoke()
         }
         if (score == null) {
             val reason = when {

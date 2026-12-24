@@ -109,4 +109,11 @@ class LookalikeTest {
     @Test fun realNamesNextToABrandAreNotAccused() {
         listOf("paypay.pt", "www.finance.gov.au", "finance.pt", "amazone.de").forEach { assertNull(it, Lookalike.detect(it)) }
     }
+
+    @Test fun aBrandUnderAnEndingItDoesNotUseIsSuspicious() {
+        assertEquals("paypal", brandOf("paypal.top"))
+        assertEquals("mbway", brandOf("www.mbway.xyz"))
+        listOf("paypal.com", "paypal.de", "google.dev", "apple.top", "caixa.xyz", "example.top")
+            .forEach { assertNull(it, Lookalike.detect(it)) }
+    }
 }

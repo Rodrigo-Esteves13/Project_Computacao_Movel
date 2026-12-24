@@ -40,6 +40,7 @@ class ResultViewModel(
     private val initialAnalysisId: Long,
     private val savedState: SavedStateHandle,
     offlineChanges: Flow<Boolean> = flowOf(false),
+    virusTotalKey: Flow<Boolean> = flowOf(false),
 ) : ViewModel() {
     private val _state = MutableStateFlow<ResultUiState>(ResultUiState.Loading)
     val state: StateFlow<ResultUiState> = _state.asStateFlow()
@@ -53,6 +54,11 @@ class ResultViewModel(
     val offline: StateFlow<Boolean> = offlineChanges
         .catch { emit(false) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(SHARING_TIMEOUT_MS), false)
+
+    /** Whether the user saved a VirusTotal key. true until known, so the offer to add one never flashes. */
+    val hasVirusTotalKey: StateFlow<Boolean> = virusTotalKey
+        .catch { emit(true) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(SHARING_TIMEOUT_MS), true)
 
     private val handler = CoroutineExceptionHandler { _, error ->
         Log.e(TAG, "Unhandled error", error)
@@ -133,8 +139,9 @@ class ResultViewModel(
             target: String,
             analysisId: Long,
             offlineChanges: Flow<Boolean>,
+            virusTotalKey: Flow<Boolean> = flowOf(false),
         ): ViewModelProvider.Factory = viewModelFactory {
-            initializer { ResultViewModel(repository, target, analysisId, createSavedStateHandle(), offlineChanges) }
+            initializer { ResultViewModel(repository, target, analysisId, createSavedStateHandle(), offlineChanges, virusTotalKey) }
         }
     }
 }

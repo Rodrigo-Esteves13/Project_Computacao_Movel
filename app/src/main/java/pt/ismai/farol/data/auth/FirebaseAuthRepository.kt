@@ -11,11 +11,16 @@ import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.FirebaseAuthWeakPasswordException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
 import pt.ismai.farol.domain.AuthError
 import pt.ismai.farol.domain.AuthException
 import pt.ismai.farol.domain.AuthRepository
@@ -57,7 +62,7 @@ internal class FirebaseAuthRepository(
     /** Called when a deletion ends, well or not. */
     private val erasureEnded: () -> Unit,
     /** Lives as long as the app: a deletion must not stop halfway because a screen closed. */
-    scope: CoroutineScope,
+    private val scope: CoroutineScope,
 ) : AuthRepository {
 
     private val deletion = SingleRun<Result<Unit>>(scope)
@@ -68,20 +73,42 @@ internal class FirebaseAuthRepository(
         if (!deletionState.value.running) deletionState.value = DeletionState()
     }
 
-    override val session: Flow<AuthSession> = callbackFlow {
-        val listener = FirebaseAuth.AuthStateListener { firebase ->
-            val user = firebase.currentUser
-            trySend(
-                if (user == null) AuthSession.SignedOut else AuthSession.SignedIn(AuthUser(user.uid, user.email)),
-            )
+    /** Firebase does not say when an email is confirmed: this makes [session] look at the user again. */
+    private val reloads = MutableStateFlow(0)
+
+    override val session: Flow<AuthSession> = combine(signedInChanges(), reloads) { _, _ ->
+        val user = auth.currentUser
+        if (user == null) {
+            AuthSession.SignedOut
+        } else {
+            AuthSession.SignedIn(AuthUser(user.uid, user.email, user.isEmailVerified))
         }
+    }.distinctUntilChanged()
+
+    private fun signedInChanges(): Flow<Unit> = callbackFlow {
+        val listener = FirebaseAuth.AuthStateListener { trySend(Unit) }
         auth.addAuthStateListener(listener)
         awaitClose { auth.removeAuthStateListener(listener) }
     }
 
     override suspend fun register(email: String, password: String): Result<Unit> = call {
         dismissDeletionError()
-        auth.createUserWithEmailAndPassword(email.trim(), password).await()
+        // The sign-in screen closes as soon as there is a session: that must not stop the email.
+        withContext(NonCancellable) {
+            auth.createUserWithEmailAndPassword(email.trim(), password).await()
+            // The account exists either way: a failed email can be sent again from the settings.
+            scope.launch { sendConfirmation() }
+        }
+    }
+
+    override suspend fun sendConfirmation(): Result<Unit> = call {
+        auth.currentUser?.sendEmailVerification()?.await()
+    }
+
+    override suspend fun refreshConfirmation() {
+        val user = auth.currentUser?.takeIf { !it.isEmailVerified } ?: return
+        // Offline or a session that ended: what is known stays as it is.
+        call { user.reload().await() }.onSuccess { reloads.value++ }
     }
 
     override suspend fun signIn(email: String, password: String): Result<Unit> = call {

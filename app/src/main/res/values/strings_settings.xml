@@ -38,4 +38,7 @@
     <string name="settings_sounds_silent">Your phone is in silent or vibrate mode, so sounds are off.</string>
     <string name="settings_sounds_no_volume">The media volume is at zero, so sounds cannot be heard.</string>
     <string name="settings_account_none">You are using Farol without an account. Your analyses are gone when Farol closes. Favorites, the daily check and the VirusTotal key need an account.</string>
+    <string name="settings_email_unconfirmed">This email is not confirmed. If it has a typo, you cannot recover the account when you forget the password. Ask for a link and open it.</string>
+    <string name="settings_email_sent">The link was sent. It often lands in the spam folder: look there too. Open it, then come back here.</string>
+    <string name="settings_email_send">Send confirmation link</string>
 </resources>
