@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="verdict_good">Não foram encontrados sinais de alerta. Isto não prova que o site é honesto. Se não esperava o link, não o abra.</string>
+    <string name="verdict_warning">Tenha cuidado. Não introduza palavras-passe nem dados do cartão sem ter a certeza de quem é o site.</string>
+    <string name="verdict_critical">Não abra este endereço. O Farol encontrou problemas graves.</string>
+    <string name="verdict_imitation">Tenha cuidado. O nome é parecido com um conhecido, mas pode não ser o site verdadeiro.</string>
+    <string name="verdict_unknown">O Farol não conseguiu verificar o suficiente para avaliar este endereço. Trate-o como desconhecido: não o abra, a não ser que confie em quem o enviou.</string>
+</resources>

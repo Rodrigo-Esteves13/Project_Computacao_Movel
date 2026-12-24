@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="network_title">A minha rede</string>
+    <string name="network_description">Veja o endereço público da sua ligação e o que as bases de dados públicas sabem dele.</string>
+    <string name="network_button">Verificar a minha rede</string>
+    <string name="network_button_retry">Tentar de novo</string>
+    <string name="network_checking">A verificar…</string>
+    <string name="network_ip">IP público</string>
+    <string name="network_connection">Tipo de ligação</string>
+    <string name="network_ports">Portas expostas</string>
+    <string name="network_port">Porta %1$d</string>
+    <string name="network_no_ports">Sem portas conhecidas</string>
+    <string name="network_cves">Possíveis falhas de segurança (CVE)</string>
+    <string name="network_no_cves">Nenhuma</string>
+    <string name="network_type_wifi">Wi-Fi</string>
+    <string name="network_type_mobile">Dados móveis</string>
+    <string name="network_type_ethernet">Ethernet</string>
+    <string name="network_type_other">Outro</string>
+    <string name="network_type_none">Sem ligação</string>
+    <string name="network_no_record">A base de dados pública (Shodan InternetDB) não tem registo deste endereço IP, por isso não há dados sobre portas nem vulnerabilidades. É comum em ligações de casa e móveis. Não quer dizer que a rede seja segura ou insegura: o Farol não faz varrimento de portas.</string>
+
+    <string name="network_no_record_other">A base de dados pública (Shodan InternetDB) não tem registo deste endereço IP, por isso não há dados sobre portas nem vulnerabilidades. Não quer dizer que o endereço seja seguro ou inseguro: o Farol não faz varrimento de portas.</string>
+    <string name="network_lookup_text">Ou consulte outro endereço público, por exemplo scanme.nmap.org, um servidor público de testes.</string>
+    <string name="network_lookup_button">Consultar endereço</string>
+    <string name="network_address">Endereço consultado</string>
+    <string name="network_hostnames">Nomes do servidor</string>
+    <string name="network_software">Software detetado</string>
+    <string name="network_source">Dados da Shodan InternetDB. Podem estar desatualizados, e um CVE listado é deduzido da versão do software: não é uma falha confirmada.</string>
+
+    <plurals name="network_cve_count">
+        <item quantity="one">%1$d CVE listado. Toque para ver os detalhes.</item>
+        <item quantity="other">%1$d CVE listados, do mais recente ao mais antigo. Toque num para ver os detalhes.</item>
+    </plurals>
+    <string name="network_cve_open">Abrir a página oficial</string>
+    <string name="network_cve_unknown">A base de dados de CVE não tem detalhes sobre este identificador.</string>
+    <string name="network_cve_score">Gravidade: %1$s (CVSS v%2$s, %3$s em 10)</string>
+    <string name="network_cve_no_summary">A base de dados não tem descrição deste CVE.</string>
+    <string name="network_cve_no_score">Gravidade não classificada</string>
+    <string name="network_close">Fechar</string>
+    <string name="severity_none">nenhuma</string>
+    <string name="severity_low">baixa</string>
+    <string name="severity_medium">média</string>
+    <string name="severity_high">alta</string>
+    <string name="severity_critical">crítica</string>
+
+    <string name="port_ftp">FTP, transferência de ficheiros. As palavras-passe viajam sem encriptação.</string>
+    <string name="port_ssh">SSH, linha de comandos remota. Alvo de quem tenta adivinhar palavras-passe.</string>
+    <string name="port_telnet">Telnet, linha de comandos remota antiga e sem encriptação. Devia estar desligada.</string>
+    <string name="port_smtp">SMTP, envio de email.</string>
+    <string name="port_dns">DNS, transforma nomes em endereços.</string>
+    <string name="port_http">HTTP, página web sem encriptação.</string>
+    <string name="port_mail">Leitura de email (POP3 ou IMAP).</string>
+    <string name="port_ntp">NTP, acerto do relógio.</string>
+    <string name="port_smb">Partilha de ficheiros do Windows (SMB). Nunca devia estar acessível a partir da internet.</string>
+    <string name="port_https">HTTPS, página web encriptada.</string>
+    <string name="port_rtsp">RTSP, transmissão de vídeo, comum em câmaras.</string>
+    <string name="port_database">Servidor de base de dados. Não devia estar acessível a partir da internet.</string>
+    <string name="port_rdp">Ambiente de trabalho remoto. Entrada frequente de ransomware.</string>
+    <string name="port_upnp">Muitas vezes UPnP ou um serviço de administração do equipamento.</string>
+    <string name="port_tr069">Gestão remota usada pelos operadores de internet (TR-069).</string>
+    <string name="port_web_alt">Porta web alternativa, muitas vezes uma página de administração.</string>
+    <string name="port_unknown">Nenhum serviço habitual que o Farol conheça.</string>
+
+    <string name="network_verdict_ok">Tudo bem: nada de invulgar está exposto.</string>
+    <string name="network_verdict_warning">Precisa de atenção: há portas abertas que normalmente não deviam estar.</string>
+    <string name="network_verdict_fail">Risco encontrado: há possíveis falhas de segurança.</string>
+</resources>

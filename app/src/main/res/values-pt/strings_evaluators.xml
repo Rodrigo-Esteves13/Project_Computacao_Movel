@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="age_explanation">Os sites de burla usam muitas vezes domínios registados há poucos dias ou semanas. Um domínio antigo não garante nada, mas um muito recente pede cuidado.</string>
+    <string name="age_no_date">Não foi possível saber quando o domínio foi registado. Alguns registos não publicam esta informação.</string>
+    <string name="age_summary">Registado há %1$s</string>
+    <string name="age_summary_recent">Muito recente: registado há %1$s</string>
+    <string name="age_shared_summary">Qualquer pessoa pode publicar aqui</string>
+    <string name="age_shared_detail">Esta página está num serviço de alojamento onde qualquer pessoa cria uma página em minutos, de graça. A idade do domínio nada diz sobre quem fez esta página.</string>
+    <string name="age_detail_old">O domínio existe há mais de um ano.</string>
+    <string name="age_detail_medium">O domínio tem entre três meses e um ano.</string>
+    <string name="age_detail_young">O domínio tem menos de três meses.</string>
+    <string name="age_detail_recent">O domínio foi registado há menos de um mês.</string>
+    <string name="age_expired">O registo expirou há %1$s.</string>
+    <string name="age_expires_soon">O registo expira daqui a %1$s.</string>
+    <string name="age_expires_later">O registo ainda é válido por %1$s.</string>
+
+    <string name="cert_explanation">O certificado permite ao browser falar com o site de forma encriptada e confirmar que está mesmo a falar com esse site.</string>
+    <string name="cert_protocol">Protocolo da ligação: %1$s.</string>
+    <string name="cert_downgrade_summary">Redireciona para uma página sem encriptação</string>
+    <string name="cert_downgrade_detail">O site envia os visitantes para um endereço sem HTTPS, por isso o que enviarem a seguir pode ser lido ou alterado pelo caminho.</string>
+    <string name="cert_no_https_summary">Sem ligação segura (HTTPS)</string>
+    <string name="cert_no_https_detail">O site não aceitou uma ligação segura. O que enviar pode ser lido ou alterado pelo caminho.</string>
+    <string name="cert_valid_summary">A ligação é encriptada (isto não mostra de quem é o site)</string>
+    <string name="cert_valid_detail">O certificado é válido.</string>
+    <string name="cert_issued_by">Emitido por %1$s.</string>
+    <string name="cert_expired_summary">Certificado expirado</string>
+    <string name="cert_expired_detail">O certificado expirou há %1$s. O browser vai mostrar um aviso de perigo.</string>
+    <string name="cert_expires_summary">Expira daqui a %1$s</string>
+    <string name="cert_expires_detail">O certificado é válido mas está quase a expirar. Se não for renovado a tempo, o site começa a mostrar um aviso de perigo.</string>
+    <string name="cert_valid_expires_summary">Válido, expira daqui a %1$s</string>
+    <string name="cert_month_detail">O certificado é válido mas expira dentro de um mês. Deve ser renovado em breve.</string>
+    <string name="cert_safe_detail">O certificado ainda é válido por %1$s.</string>
+    <string name="cert_error_expired_reason">O certificado já não é válido porque expirou.</string>
+    <string name="cert_error_name_summary">O certificado não corresponde ao site</string>
+    <string name="cert_error_name_reason">O certificado foi emitido para outro nome, não para este site.</string>
+    <string name="cert_error_trust_summary">Certificado sem confiança</string>
+    <string name="cert_error_trust_reason">Não foi possível ligar o certificado a uma autoridade reconhecida. Pode ser autoassinado ou estar mal instalado.</string>
+    <string name="cert_error_other_summary">Certificado inválido</string>
+    <string name="cert_error_other_reason">Não foi possível confirmar que o certificado é válido.</string>
+    <string name="cert_error_detail">%1$s O browser pode mostrar um aviso de perigo. Uma rede que filtra o tráfego ou uma data errada neste telemóvel também podem causar isto.</string>
+
+    <string name="dns_explanation">Estas definições públicas de DNS tornam mais difícil desviar ou imitar um domínio. É comum faltarem e isso não quer dizer que o site seja perigoso, por isso não contam para a pontuação.</string>
+    <string name="dns_summary_expert">Para especialistas: %1$s</string>
+    <string name="dns_nothing_read">Não foi possível ler os registos DNS.</string>
+    <string name="dns_dnssec_on">DNSSEC: ativo. As respostas de DNS deste domínio são assinadas digitalmente, por isso são difíceis de falsificar.</string>
+    <string name="dns_dnssec_off">DNSSEC: inativo. As respostas de DNS deste domínio não são assinadas.</string>
+    <string name="dns_caa_set">CAA: definido. Só as autoridades indicadas podem emitir certificados para este domínio.</string>
+    <string name="dns_caa_not_set">CAA: não definido. Qualquer autoridade pode emitir certificados para este domínio.</string>
+    <string name="dns_ipv6_yes">IPv6: suportado.</string>
+    <string name="dns_ipv6_no">IPv6: não suportado.</string>
+    <string name="dns_summary_dnssec_on">DNSSEC ativo</string>
+    <string name="dns_summary_dnssec_off">DNSSEC inativo</string>
+    <string name="dns_summary_caa_set">CAA definido</string>
+    <string name="dns_summary_caa_not_set">CAA não definido</string>
+    <string name="dns_summary_ipv6_yes">IPv6 sim</string>
+    <string name="dns_summary_ipv6_no">IPv6 não</string>
+
+    <string name="email_explanation">SPF e DMARC são registos públicos que dizem quem pode enviar email em nome deste domínio. Sem eles, é mais fácil alguém enviar emails falsos a fingir que é este site.</string>
+    <string name="email_summary_protected">É difícil outros enviarem email como este domínio</string>
+    <string name="email_summary_partial">Proteção parcial contra emails falsos</string>
+    <string name="email_summary_no_mail">Não usa email, mas o nome pode ser falsificado</string>
+    <string name="email_summary_none">Sem proteção contra emails falsos</string>
+    <string name="email_spf_duplicated">SPF: há mais do que um registo SPF, o que o torna inválido.</string>
+    <string name="email_spf_missing">SPF: em falta.</string>
+    <string name="email_spf_pass_all">SPF: presente, mas termina em +all, o que deixa qualquer pessoa enviar como este domínio.</string>
+    <string name="email_spf_neutral_all">SPF: presente, mas termina em ?all, o que nada diz sobre remetentes desconhecidos.</string>
+    <string name="email_spf_no_rule">SPF: presente, mas não tem all nem redirect, por isso nada diz sobre remetentes desconhecidos.</string>
+    <string name="email_spf_present">SPF: presente.</string>
+    <string name="email_dmarc_duplicated">DMARC: há mais do que um registo DMARC, por isso quem recebe ignora-os.</string>
+    <string name="email_dmarc_partial">DMARC: presente e rigoroso, mas só se aplica a parte dos emails (pct abaixo de 100).</string>
+    <string name="email_dmarc_strong">DMARC: presente e diz a quem recebe para rejeitar ou isolar os emails falsos.</string>
+    <string name="email_dmarc_monitor">DMARC: presente, mas só observa (não bloqueia emails falsos).</string>
+    <string name="email_dmarc_missing">DMARC: em falta.</string>
+    <string name="email_mta_sts_present">MTA-STS: presente (pede aos servidores de email que usem TLS).</string>
+    <string name="email_mta_sts_not_set">MTA-STS: não definido.</string>
+    <string name="email_tls_rpt_present">TLS-RPT: presente (as falhas de entrega são comunicadas).</string>
+    <string name="email_tls_rpt_not_set">TLS-RPT: não definido.</string>
+
+    <string name="exposure_explanation">Estes dados vêm de uma base de dados pública (Shodan InternetDB); a aplicação não faz varrimentos. Cada porta aberta é uma possível entrada. As portas 22 (SSH), 80, 443, 8080 e 8443 são normais num site, e a Cloudflare usa mais algumas.</string>
+    <string name="exposure_summary_no_ports">Sem portas abertas conhecidas</string>
+    <string name="exposure_summary_web_only">Só as portas de que um site precisa</string>
+    <string name="exposure_flaws_detail">Possíveis falhas (CVE) deste endereço: %1$s. A base de dados deduz-as da versão de software que o servidor anuncia, por isso algumas podem já estar corrigidas. Isto não quer dizer que o link seja uma burla.</string>
+    <string name="exposure_no_port_record">Não há registo de portas abertas.</string>
+    <string name="exposure_open_ports">Portas abertas: %1$s.</string>
+
+    <string name="headers_explanation">Os cabeçalhos de segurança são instruções que o site dá ao browser para proteger os visitantes. Não os ter não quer dizer que o site seja perigoso, mas está menos protegido.</string>
+    <string name="headers_purpose_hsts">obrigar o browser a usar sempre uma ligação segura</string>
+    <string name="headers_purpose_csp">limitar de onde a página pode carregar scripts, o que trava ataques de injeção</string>
+    <string name="headers_purpose_content_type">impedir o browser de adivinhar o tipo dos ficheiros</string>
+    <string name="headers_purpose_frame">impedir que o site seja metido dentro de outra página para enganar cliques</string>
+    <string name="headers_purpose_referrer">controlar que endereço é revelado a outros sites</string>
+    <string name="headers_summary">%1$s de %2$s proteções ativas</string>
+    <string name="headers_missing_title">Em falta ou sem efeito:</string>
+    <string name="headers_missing_line">- %1$s: serve para %2$s.</string>
+    <string name="headers_weak_title">Presentes mas fracas:</string>
+    <string name="headers_weak_line">- %1$s: é válido por menos de seis meses.</string>
+    <string name="headers_all_present">O site usa todas as proteções verificadas.</string>
+
+    <string name="ip_owner_explanation">Informação pública do registo de endereços IP (RDAP). Diz que organização gere este endereço; não conta para a pontuação.</string>
+    <string name="ip_owner_unknown">O registo público não diz quem gere este endereço.</string>
+    <string name="ip_owner_managed_by">Gerido por %1$s.</string>
+    <string name="ip_owner_country">País: %1$s.</string>
+
+    <string name="redirect_shortener_summary">Link curto: destino desconhecido</string>
+    <string name="redirect_shortener_detail">Este é um serviço de links curtos. O Farol só pediu a página inicial, por isso não sabe para onde vai o seu link. Não há pontuação. Não o abra, a não ser que confie em quem o enviou.</string>
+    <string name="redirect_summary">Envia os visitantes para %1$s</string>
+    <string name="redirect_detail">Este endereço redireciona para %1$s, que o Farol não seguiu. Os resultados descrevem o endereço que escreveu, não o destino.</string>
+    <string name="redirect_advice">Muitos sites redirecionam por boas razões, mas os endereços falsos também o fazem para parecerem um site verdadeiro. Não use este resultado para o destino: analise também %1$s antes de o abrir.</string>
+
+    <string name="reputation_explanation">O VirusTotal pergunta a dezenas de motores de segurança se conhecem o domínio como malicioso. Ser assinalado é um aviso forte; não o ser não prova que o site é seguro.</string>
+    <string name="reputation_many_detail">Vários motores de segurança classificam este domínio como malicioso.</string>
+    <string name="reputation_few_detail">Poucos motores o assinalam, o que pode ser um falso alarme, mas pede cuidado.</string>
+    <string name="reputation_suspicious_detail">Nenhum motor o considera malicioso, mas alguns acham-no suspeito.</string>
+    <string name="reputation_clean_summary">Não está nas listas de ameaças do VirusTotal</string>
+    <string name="reputation_clean_detail">Nenhum motor assinalou este domínio.</string>
+    <plurals name="duration_years">
+        <item quantity="one">%1$s ano</item>
+        <item quantity="other">%1$s anos</item>
+    </plurals>
+    <plurals name="duration_months">
+        <item quantity="one">%1$s mês</item>
+        <item quantity="other">%1$s meses</item>
+    </plurals>
+    <plurals name="duration_days">
+        <item quantity="one">%1$s dia</item>
+        <item quantity="other">%1$s dias</item>
+    </plurals>
+    <plurals name="exposure_summary_extra_ports">
+        <item quantity="one">%1$s porta aberta além das normais</item>
+        <item quantity="other">%1$s portas abertas além das normais</item>
+    </plurals>
+    <plurals name="exposure_summary_flaws">
+        <item quantity="one">O software do servidor pode estar desatualizado: %1$s possível falha</item>
+        <item quantity="other">O software do servidor pode estar desatualizado: %1$s possíveis falhas</item>
+    </plurals>
+    <plurals name="reputation_flagged">
+        <item quantity="one">Assinalado como malicioso por %1$s motor</item>
+        <item quantity="other">Assinalado como malicioso por %1$s motores</item>
+    </plurals>
+    <plurals name="reputation_suspicious">
+        <item quantity="one">Considerado suspeito por %1$s motor</item>
+        <item quantity="other">Considerado suspeito por %1$s motores</item>
+    </plurals>
+</resources>

@@ -1,0 +1,11 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- One colour only: the stripe of the tower is a gap. -->
+    <path android:fillColor="#66FFFFFF" android:pathData="M62,37 L88,28 L88,50 L62,41 Z" />
+    <path android:fillColor="#66FFFFFF" android:pathData="M46,37 L20,28 L20,50 L46,41 Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M48,46 L60,46 L61,56 L47,56 Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M46.5,61 L61.5,61 L64,84 L44,84 Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M49,34 L59,34 L59,43 L49,43 Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M46,32 L54,24 L62,32 Z" />
+</vector>

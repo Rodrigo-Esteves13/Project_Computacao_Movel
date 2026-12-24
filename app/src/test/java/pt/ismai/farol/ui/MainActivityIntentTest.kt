@@ -176,4 +176,21 @@ class MainActivityIntentTest {
             compose.onNode(hasText("Favorites") and hasClickAction()).assertIsSelected()
         }
     }
+
+    @Config(qualifiers = "w900dp-h400dp-land")
+    @Test fun onAWideScreen_theTabsStillWork() {
+        launch {}.use {
+            waitFor("Home")
+            compose.onNodeWithText("Favorites").performClick()
+            waitFor("Re-check all")
+        }
+    }
+
+    @Config(qualifiers = "pt-rPT")
+    @Test fun aPortuguesePhone_getsThePortugueseApp() {
+        launch {}.use {
+            waitFor("Veja antes de clicar.")
+            compose.onNodeWithText("Definições").assertIsDisplayed()
+        }
+    }
 }

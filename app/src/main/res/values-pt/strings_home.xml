@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_subtitle">Veja antes de clicar.</string>
+    <string name="home_analyze">Analisar</string>
+    <string name="home_error_invalid">Escreva um endereço web, como example.com, ou um endereço IP.</string>
+    <string name="home_shortcut_network">A minha rede</string>
+    <string name="home_shortcut_copied">Verificar mensagem copiada</string>
+    <string name="home_shortcut_copied_how">Na mensagem, prima sem soltar, escolha Copiar e depois toque aqui.</string>
+    <string name="home_latest">Últimas análises</string>
+    <string name="home_no_analyses">Ainda não analisou nada. Copie uma mensagem com um link e toque em Verificar mensagem copiada, em cima, ou experimente um exemplo.</string>
+    <string name="home_try_example">Experimentar %1$s</string>
+    <string name="home_score_value">%1$d/100</string>
+</resources>

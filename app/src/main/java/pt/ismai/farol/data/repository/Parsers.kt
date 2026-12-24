@@ -246,10 +246,17 @@ fun changedChecks(previous: AnalysisResult?, latest: AnalysisResult): List<Strin
     return answered(latest).values
         .filter { check ->
             val old = before[check.id] ?: return@filter false
-            old.state != check.state || (check.id == CheckId.REDIRECT && old.summary != check.summary)
+            old.state != check.state || (check.id == CheckId.REDIRECT && destination(old) != destination(check))
         }
         .map { it.title }
 }
+
+/**
+ * Where a redirect leads: the summary ends with it in every language, and the rest of the sentence
+ * changes with the language of the phone. A link shortener never says where it leads.
+ */
+private fun destination(redirect: Check): String? =
+    if (redirect.flag == Check.FLAG_SHORTENER) null else redirect.summary.substringAfterLast(' ')
 
 /** true if all checks are unavailable (nothing useful to save). */
 fun allUnavailable(checks: List<Check>): Boolean = checks.all { it.state == CheckState.UNAVAILABLE }

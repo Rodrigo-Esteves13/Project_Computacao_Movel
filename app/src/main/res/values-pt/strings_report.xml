@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="report_header">Farol - relatório de segurança</string>
+    <string name="report_summary">O Farol verificou %1$s: %2$s</string>
+    <string name="report_summary_score">%1$s (%2$d/100)</string>
+    <string name="report_target">Alvo: %1$s (%2$s)</string>
+    <string name="report_type_domain">domínio</string>
+    <string name="report_type_ip">IP</string>
+    <string name="report_date">Data: %1$s</string>
+    <string name="report_score">Pontuação: %1$s</string>
+    <string name="report_score_value">%1$s/%2$s</string>
+    <string name="report_no_score">dados insuficientes</string>
+    <string name="report_warning">Aviso: %1$s</string>
+    <string name="report_basis">Com base em %1$s de %2$s verificações</string>
+    <string name="report_custom_weights">Calculado com definições de pontuação próprias, não com a recomendação do Farol.</string>
+    <string name="report_check_line">- %1$s: %2$s - %3$s</string>
+    <string name="report_notice">Uma pontuação alta não garante que um site é legítimo. Uma pontuação baixa ou um aviso não prova que um site é fraudulento; as verificações automáticas podem errar. Análise não intrusiva: sem varrimento de portas.</string>
+
+    <string name="report_lookalike_mixed">o nome mistura alfabetos (aparece como %1$s)</string>
+    <string name="report_lookalike_other">o nome usa outro alfabeto (aparece como %1$s)</string>
+    <string name="report_lookalike_brand">o nome é parecido com %1$s</string>
+</resources>

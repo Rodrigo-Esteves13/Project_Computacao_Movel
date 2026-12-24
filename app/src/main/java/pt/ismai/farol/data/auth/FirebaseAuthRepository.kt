@@ -102,6 +102,7 @@ internal class FirebaseAuthRepository(
     }
 
     override suspend fun sendConfirmation(): Result<Unit> = call {
+        auth.useAppLanguage()
         auth.currentUser?.sendEmailVerification()?.await()
     }
 
@@ -122,6 +123,7 @@ internal class FirebaseAuthRepository(
     }
 
     override suspend fun resetPassword(email: String): Result<Unit> = call {
+        auth.useAppLanguage()
         try {
             auth.sendPasswordResetEmail(email.trim()).await()
         } catch (e: FirebaseAuthInvalidUserException) {

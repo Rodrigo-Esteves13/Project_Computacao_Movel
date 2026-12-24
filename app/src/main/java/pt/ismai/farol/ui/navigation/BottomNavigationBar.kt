@@ -5,6 +5,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,6 +35,31 @@ fun BottomNavigationBar(navController: NavController, appItems: List<Destination
         appItems.forEach { item ->
             NavigationBarItem(
                 // The label below already names the item, so the icon is silent for TalkBack.
+                icon = { Icon(item.icon, contentDescription = null) },
+                label = { Text(stringResource(item.title)) },
+                selected = currentRoute == item.route,
+                onClick = { navController.switchTab(item.route) },
+                colors = colors,
+            )
+        }
+    }
+}
+
+/** The same tabs as [BottomNavigationBar], in a column beside the content, for wide screens. */
+@Composable
+fun SideNavigationBar(navController: NavController, appItems: List<Destination>) {
+    val colors = NavigationRailItemDefaults.colors(
+        selectedIconColor = MaterialTheme.colorScheme.primary,
+        selectedTextColor = MaterialTheme.colorScheme.primary,
+        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+    )
+    NavigationRail(containerColor = MaterialTheme.colorScheme.surface) {
+        val navBackStackEntry by navController.currentBackStackEntryAsState()
+        val currentRoute = navBackStackEntry?.destination?.route
+        appItems.forEach { item ->
+            NavigationRailItem(
                 icon = { Icon(item.icon, contentDescription = null) },
                 label = { Text(stringResource(item.title)) },
                 selected = currentRoute == item.route,

@@ -55,6 +55,7 @@ import pt.ismai.farol.ui.screens.common.CompactScore
 import pt.ismai.farol.ui.screens.common.ConfirmDialog
 import pt.ismai.farol.ui.screens.common.ErrorWithRetry
 import pt.ismai.farol.ui.screens.common.formatDate
+import pt.ismai.farol.ui.screens.common.readableWidth
 
 private const val ARCHIVE_KEY = "archive"
 private const val ACCOUNT_KEY = "account"
@@ -93,7 +94,7 @@ fun HistoryScreen(
             }
         },
     ) { padding ->
-        HistoryBody(state, Modifier.padding(padding), onOpenAnalysis, vm::delete, vm::retry, onSignIn)
+        HistoryBody(state, Modifier.padding(padding).readableWidth(), onOpenAnalysis, vm::delete, vm::retry, onSignIn)
     }
     if (confirmDeleteAll) {
         DeleteAllDialog(

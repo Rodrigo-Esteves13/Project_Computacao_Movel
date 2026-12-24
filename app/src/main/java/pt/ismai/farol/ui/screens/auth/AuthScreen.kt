@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pt.ismai.farol.R
 import pt.ismai.farol.ui.screens.common.BackTopBar
+import pt.ismai.farol.ui.screens.common.readableWidth
 import pt.ismai.farol.ui.screens.settings.AboutRows
 
 @Composable
@@ -55,7 +56,7 @@ fun AuthScreen(viewModel: AuthViewModel, onBack: () -> Unit = {}) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     Scaffold(topBar = { BackTopBar(stringResource(R.string.settings_account), onBack) }) { padding ->
         Column(
-            Modifier.fillMaxSize().padding(padding).imePadding()
+            Modifier.fillMaxSize().padding(padding).readableWidth().imePadding()
                 .verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         ) {

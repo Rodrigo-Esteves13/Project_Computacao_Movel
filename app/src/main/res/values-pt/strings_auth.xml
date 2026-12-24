@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auth_title_sign_in">Iniciar sessão</string>
+    <string name="auth_title_register">Criar conta</string>
+    <string name="auth_subtitle">O Farol verifica um link antes de o abrir. Só precisa de conta para guardar o histórico, os favoritos e a chave do VirusTotal.</string>
+    <string name="auth_email">Email</string>
+    <string name="auth_password">Palavra-passe</string>
+    <string name="auth_show_password">Mostrar palavra-passe</string>
+    <string name="auth_hide_password">Ocultar palavra-passe</string>
+    <string name="auth_action_sign_in">Iniciar sessão</string>
+    <string name="auth_action_register">Criar conta</string>
+    <string name="auth_switch_to_register">Ainda não tem conta? Crie uma</string>
+    <string name="auth_switch_to_sign_in">Já tem conta? Inicie sessão</string>
+
+    <string name="auth_error_email_invalid">Escreva um endereço de email válido.</string>
+    <string name="auth_error_password_short">A palavra-passe precisa de pelo menos 6 caracteres.</string>
+    <string name="auth_error_email_in_use">Já existe uma conta com este email.</string>
+    <string name="auth_error_weak_password">A palavra-passe precisa de pelo menos 6 caracteres.</string>
+    <string name="auth_error_invalid_credentials">Email ou palavra-passe errados.</string>
+    <string name="auth_error_no_internet">Sem ligação à internet.</string>
+    <string name="auth_error_recent_login">Por segurança, termine a sessão e volte a iniciá-la antes de eliminar a conta.</string>
+    <string name="auth_error_wrong_password">Palavra-passe errada.</string>
+    <string name="auth_error_deletion_incomplete">A eliminação não terminou. Alguns dados podem já ter sido apagados e outros podem continuar guardados. Tente de novo com ligação à internet.</string>
+    <string name="auth_error_unknown">Algo correu mal. Tente de novo.</string>
+
+    <string name="settings_account">Conta</string>
+    <string name="settings_account_email">Sessão iniciada como %1$s</string>
+    <string name="settings_sign_out">Terminar sessão</string>
+    <string name="settings_delete_account">Eliminar conta</string>
+    <string name="settings_deleting">A eliminar a conta…</string>
+    <string name="settings_delete_title">Eliminar a sua conta?</string>
+    <string name="settings_delete_text">A sua conta e tudo o que está guardado nela serão apagados. Não é possível anular. Pode ficar uma cópia local neste telemóvel até limpar os dados da aplicação.</string>
+    <string name="settings_delete_password">A sua palavra-passe</string>
+    <string name="settings_delete_confirm">Eliminar</string>
+    <string name="settings_delete_cancel">Cancelar</string>
+    <string name="auth_forgot_password">Esqueceu-se da palavra-passe?</string>
+    <string name="auth_reset_sent">Se existir uma conta com este email, foi enviado um link para escolher uma nova palavra-passe. Veja também a pasta de spam.</string>
+    <string name="auth_about_close">Fechar</string>
+    <string name="account_sign_in">Iniciar sessão ou criar conta</string>
+</resources>

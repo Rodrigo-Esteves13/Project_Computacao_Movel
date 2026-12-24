@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Farol</string>
+    <!-- The language of these texts, whose plural rules are used. -->
+    <string name="text_language">pt-PT</string>
+</resources>

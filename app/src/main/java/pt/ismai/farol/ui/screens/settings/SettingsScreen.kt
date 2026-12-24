@@ -4,10 +4,12 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.RequiresApi
 import androidx.annotation.StringRes
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
@@ -28,6 +30,7 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Person
@@ -98,6 +101,7 @@ import pt.ismai.farol.ui.components.uiVibrationFlow
 import pt.ismai.farol.ui.screens.auth.messageRes
 import pt.ismai.farol.ui.screens.common.AccountNote
 import pt.ismai.farol.ui.screens.common.BackTopBar
+import pt.ismai.farol.ui.screens.common.readableWidth
 import pt.ismai.farol.work.favoriteAlertsAllowed
 
 /** VirusTotal shows the signed-in user their key here, after the sign-in page if needed. */
@@ -130,12 +134,13 @@ fun SettingsScreen(
     val state by vm.state.collectAsStateWithLifecycle()
     Scaffold(topBar = { BackTopBar(stringResource(R.string.settings_title), onBack) }) { padding ->
         Column(
-            Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.padding(padding).readableWidth().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             if (state is SettingsUiState.Ready) {
                 val ready = state as SettingsUiState.Ready
                 SettingsCard { LinksSection() }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) SettingsCard { LanguageSection() }
                 SettingsCard { ThemeSection(ready.theme, vm::chooseTheme) }
                 if (ready.session is AuthSession.SignedOut) AccountNote(R.string.settings_account_none, onSignIn)
                 // Before the advanced cards: most people who change anything here are after the key.
@@ -157,6 +162,25 @@ fun SettingsScreen(
             }
             SettingsCard { AboutPrivacy() }
         }
+    }
+}
+
+/** Android 13 and later keep one language for each app; before that, Farol follows the phone. */
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+@Composable
+private fun LanguageSection() {
+    val context = LocalContext.current
+    SectionTitle(R.string.settings_language, Icons.Filled.Language)
+    Text(stringResource(R.string.settings_language_text), style = MaterialTheme.typography.bodyMedium)
+    OutlinedButton(
+        onClick = {
+            val page = Intent(Settings.ACTION_APP_LOCALE_SETTINGS, Uri.fromParts("package", context.packageName, null))
+            // A few phones do not have this page.
+            runCatching { context.startActivity(page) }
+        },
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(stringResource(R.string.settings_language_change))
     }
 }
 

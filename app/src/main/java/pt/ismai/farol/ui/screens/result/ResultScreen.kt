@@ -70,6 +70,7 @@ import pt.ismai.farol.ui.components.ScoreGauge
 import pt.ismai.farol.ui.screens.common.BackTopBar
 import pt.ismai.farol.ui.screens.common.ConfirmDialog
 import pt.ismai.farol.ui.screens.common.formatDate
+import pt.ismai.farol.ui.screens.common.readableWidth
 import pt.ismai.farol.ui.theme.FarolTheme
 import pt.ismai.farol.util.AndroidTexts
 
@@ -119,7 +120,7 @@ fun ResultScreen(
     ) { padding ->
         ResultContent(
             state, offline, viewModel::reanalyze, viewModel::retry, onDetail,
-            Modifier.padding(padding),
+            Modifier.padding(padding).readableWidth(),
             addKey = onAddKey?.let { { AddKeyNote(hasKey, it) } },
             next = link?.let { { score, imitation -> LinkCard(it, score, imitation, onLeave) } },
         )

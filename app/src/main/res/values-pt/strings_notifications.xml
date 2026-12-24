@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notification_channel_name">Mudanças nos favoritos</string>
+    <string name="notification_channel_description">Avisa quando a pontuação de um favorito muda.</string>
+    <string name="notification_title">Um favorito mudou</string>
+    <string name="notification_blocked">As notificações do Farol estão bloqueadas, por isso a verificação diária não faz nada até as permitir.</string>
+    <string name="notification_open_settings">Abrir as definições de notificações</string>
+    <string name="notification_changed_scores">%1$s: a pontuação passou de %2$s para %3$s</string>
+    <string name="notification_changed_checks">%1$s: mudou: %2$s</string>
+    <string name="notification_changed_one_check">%1$s: uma das verificações mudou</string>
+    <string name="notification_changed_many">%1$s favoritos mudaram: %2$s</string>
+    <string name="notification_changed_more">e mais %1$s</string>
+</resources>

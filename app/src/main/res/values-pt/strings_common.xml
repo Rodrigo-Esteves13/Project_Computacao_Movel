@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="state_ok">Bom</string>
+    <string name="state_warning">Aviso</string>
+    <string name="state_fail">Crítico</string>
+    <string name="state_unavailable">Indisponível</string>
+    <string name="score_good">Bom</string>
+    <string name="score_warning">Aviso</string>
+    <string name="score_critical">Crítico</string>
+    <string name="search_label">Domínio ou IP</string>
+    <string name="back">Voltar</string>
+    <string name="score_analyzing">A analisar…</string>
+    <string name="confirm_delete">Eliminar</string>
+    <string name="confirm_cancel">Cancelar</string>
+    <string name="confirm_delete_analysis">Eliminar esta análise?</string>
+    <string name="confirm_remove_favorite">Remover dos favoritos?</string>
+</resources>

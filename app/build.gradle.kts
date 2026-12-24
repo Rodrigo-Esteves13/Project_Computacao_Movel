@@ -54,6 +54,10 @@ android {
         // Robolectric needs the app resources to draw Compose screens on the JVM.
         unitTests.isIncludeAndroidResources = true
     }
+    androidResources {
+        // Lets the user choose the language of Farol in the Android settings (13 and later).
+        generateLocaleConfig = true
+    }
     buildFeatures {
         compose = true
         buildConfig = true

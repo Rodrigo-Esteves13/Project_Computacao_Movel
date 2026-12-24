@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="check_title_certificate">Ligação segura</string>
+    <string name="check_title_age">Idade do domínio</string>
+    <string name="check_title_headers">Proteções do browser</string>
+    <string name="check_title_email">Proteção contra emails falsos</string>
+    <string name="check_title_exposure">Exposição do servidor</string>
+    <string name="check_title_ip_owner">Dono do IP</string>
+    <string name="check_title_reputation">Reputação (VirusTotal)</string>
+    <string name="check_title_dns_signals">Definições extra do domínio</string>
+    <string name="check_title_redirect">Redirecionamento</string>
+    <string name="check_unavailable_summary">Não foi possível verificar</string>
+</resources>

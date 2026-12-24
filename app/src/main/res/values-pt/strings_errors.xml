@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="error_no_internet">Sem ligação à internet. Verifique a ligação e tente de novo.</string>
+    <string name="error_domain">Este endereço não existe ou já não está online. Não confie na mensagem em que veio. Confirme se está bem escrito.</string>
+    <string name="error_rate_limit">Demasiados pedidos. Tente daqui a pouco.</string>
+    <string name="error_invalid">Texto inválido. Confirme o domínio ou IP.</string>
+    <string name="error_generic">Algo correu mal. Tente de novo.</string>
+    <string name="error_private_address">Este é um endereço privado ou reservado, usado dentro de redes locais. Não há informação pública sobre ele, por isso o Farol não o analisa.</string>
+    <string name="error_data_unavailable">Não foi possível carregar os seus dados guardados.</string>
+    <string name="error_try_again">Tentar de novo</string>
+    <string name="error_no_ipv4">Este domínio não tem endereço IPv4, por isso não há nada para consultar.</string>
+    <string name="error_dns_failed">A consulta de DNS falhou. Tente mais tarde.</string>
+    <string name="error_service_unreachable">A base de dados pública não respondeu. Tente mais tarde.</string>
+    <string name="error_save_failed">Não foi possível guardar na sua conta.</string>
+    <string name="auth_error_too_many_requests">Demasiadas tentativas. Espere um pouco antes de tentar de novo.</string>
+    <string name="auth_error_user_disabled">Esta conta está desativada.</string>
+</resources>

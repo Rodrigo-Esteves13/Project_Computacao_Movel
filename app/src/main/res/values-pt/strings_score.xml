@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="score_settings_section">Definições da pontuação</string>
+    <string name="score_settings_summary">Mude o peso de cada verificação na pontuação e ajuste os limites críticos.</string>
+    <string name="score_settings_open">Personalizar pontuação</string>
+
+    <string name="score_settings_title">Definições da pontuação</string>
+    <string name="score_percent">%1$s%%</string>
+    <string name="score_total_label">Total</string>
+    <string name="score_total_over">%1$s%% acima de 100%%.</string>
+    <string name="score_total_missing">Faltam %1$s%% para chegar a 100%%.</string>
+    <string name="score_rebalance">Ajustar o resto automaticamente</string>
+    <string name="score_value_field_cd">Valor de %1$s</string>
+    <string name="score_save">Guardar</string>
+    <string name="score_saved">Definições da pontuação guardadas.</string>
+    <string name="score_save_failed">Não foi possível guardar as definições da pontuação. Tente de novo.</string>
+
+    <string name="score_presets_title">Perfis</string>
+    <string name="score_preset_recommended">Recomendado Farol</string>
+    <string name="score_preset_technical">Técnico</string>
+    <string name="score_preset_simple">Utilizador comum</string>
+    <string name="score_presets_note">O Recomendado equilibra confiança, configuração e ameaças; o Técnico dá mais peso ao VirusTotal e à exposição; o Utilizador comum foca-se no certificado. Nada muda até tocar em Guardar.</string>
+
+    <string name="score_why_title">Porque recomenda o Farol estes valores</string>
+    <string name="score_why_body">O certificado é o que pesa mais, porque sem um certificado válido não se pode confiar na ligação. Seguem-se a idade do domínio, os cabeçalhos e a proteção do email. A exposição e o VirusTotal pesam menos na média porque os seus resultados graves já limitam a pontuação toda.\n\nAs novas definições só se aplicam a novas análises; o histórico mantém as pontuações antigas. Uma verificação sem resposta fica de fora e as outras são reajustadas.</string>
+
+    <string name="score_weights_title">Peso das verificações</string>
+    <string name="score_weight_zero_warning">O peso é 0%: esta verificação não conta para a pontuação.</string>
+    <string name="score_weight_slider_cd">Peso de %1$s</string>
+    <string name="score_weight_slider_state">%1$s por cento</string>
+
+    <string name="score_note_certificate">Pontos todos se for válido por mais de 30 dias; parte se faltarem 8 a 30 dias; poucos se faltarem 7 dias ou menos; zero se estiver expirado, inválido ou sem HTTPS.</string>
+    <string name="score_note_age">Pontos todos se tiver mais de 365 dias; parte entre 90 e 365 dias; poucos entre 30 e 89 dias; zero com menos de 30 dias.</string>
+    <string name="score_note_headers">HSTS (6 de 20 pontos, metade se durar menos de 180 dias), Content-Security-Policy (5), X-Content-Type-Options (3), X-Frame-Options (3), Referrer-Policy (3).</string>
+    <string name="score_note_email">SPF (8 de 20, metade se for neutro, zero se for +all), um registo DMARC (6) e uma política DMARC forte (6, metade se só se aplicar a parte do email). Um domínio sem servidores de email e sem SPF tem pelo menos 10.</string>
+    <string name="score_note_exposure">Começa com tudo e perde um quinto (3 de 15) por cada porta aberta que não seja 22, 80, 443, 8080 ou 8443; passa a zero se houver possíveis vulnerabilidades (CVE).</string>
+    <string name="score_note_reputation">Pontos todos se nenhum motor o assinalar; cerca de metade se for só suspeito; poucos se 1 ou 2 motores disserem que é malicioso; zero se forem mais de 2. Precisa da sua própria chave do VirusTotal.</string>
+
+    <string name="score_caps_title">Limites críticos (avançado)</string>
+    <string name="score_caps_description">A pontuação máxima permitida quando esse problema aparece; 100 quer dizer que o limite está desligado.</string>
+    <string name="score_caps_warning_title">Cuidado ao subir os limites</string>
+    <string name="score_caps_warning_body">Subi-los pode fazer um site perigoso parecer seguro.</string>
+    <string name="score_cap_certificate">Certificado (expirado ou inválido)</string>
+    <string name="score_cap_exposure">Possíveis vulnerabilidades (exposição)</string>
+    <string name="score_cap_reputation">Assinalado por vários motores (reputação)</string>
+    <string name="score_cap_redirect">Redirecionamento para outro domínio</string>
+    <string name="score_cap_value_off">100 (desligado)</string>
+    <string name="score_cap_slider_cd">Limite de %1$s</string>
+    <string name="score_cap_slider_state">Pontuação máxima %1$d</string>
+    <string name="score_cap_slider_state_off">Limite desligado, 100</string>
+    <string name="score_cap_above_recommended">Acima do limite recomendado (%1$d). Um site perigoso com este problema pode parecer mais seguro do que é.</string>
+    <string name="score_cap_confirm_title">Guardar limites mais altos?</string>
+    <string name="score_cap_confirm_text">Um ou mais limites críticos estão acima da recomendação do Farol. Subi-los pode fazer um site perigoso parecer seguro. Guardar mesmo assim?</string>
+    <string name="score_leave_title">Sair sem guardar?</string>
+    <string name="score_leave_text">As alterações às definições da pontuação não estão guardadas e vão perder-se.</string>
+    <string name="score_leave_confirm">Descartar</string>
+</resources>

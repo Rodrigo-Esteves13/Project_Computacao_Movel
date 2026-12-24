@@ -41,4 +41,7 @@
     <string name="settings_email_unconfirmed">This email is not confirmed. If it has a typo, you cannot recover the account when you forget the password. Ask for a link and open it.</string>
     <string name="settings_email_sent">The link was sent. It often lands in the spam folder: look there too. Open it, then come back here.</string>
     <string name="settings_email_send">Send confirmation link</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_language_text">Farol is in English and Portuguese. Saved analyses keep the language they were made in.</string>
+    <string name="settings_language_change">Change language</string>
 </resources>

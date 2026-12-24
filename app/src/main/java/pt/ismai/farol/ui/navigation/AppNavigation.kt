@@ -10,9 +10,13 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -21,6 +25,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -114,15 +119,21 @@ fun MainProgram(
         }
     }
     val entry by navController.currentBackStackEntryAsState()
+    // Beside the content on a wide screen, where height is what is missing.
+    val wide = LocalConfiguration.current.screenWidthDp >= WIDE_SCREEN_DP
     val showBar = Destination.toList.any { it.route == entry?.destination?.route }
     Scaffold(
         modifier = modifier,
         // Each screen has its own Scaffold, which takes care of the system bars.
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        bottomBar = { if (showBar) BottomNavigationBar(navController, appItems = Destination.toList) },
+        bottomBar = { if (showBar && !wide) BottomNavigationBar(navController, appItems = Destination.toList) },
     ) { padding ->
-        Box(Modifier.padding(padding).consumeWindowInsets(padding)) {
-            AppNavigation(navController, container, onCheckCopied, signedOut = { session is AuthSession.SignedOut })
+        Row(Modifier.padding(padding).consumeWindowInsets(padding)) {
+            if (showBar && wide) SideNavigationBar(navController, appItems = Destination.toList)
+            val beside = if (showBar && wide) WindowInsets.systemBars.only(WindowInsetsSides.Start) else WindowInsets(0, 0, 0, 0)
+            Box(Modifier.weight(1f).consumeWindowInsets(beside)) {
+                AppNavigation(navController, container, onCheckCopied, signedOut = { session is AuthSession.SignedOut })
+            }
         }
     }
     if (sharedTargets.isNotEmpty()) {
@@ -136,6 +147,9 @@ fun MainProgram(
 }
 
 private const val NAV_MS = 280
+
+/** Tablets, and phones held sideways. */
+private const val WIDE_SCREEN_DP = 600
 
 /** One composable for each route. */
 @Composable

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">Definições</string>
+    <string name="settings_theme">Tema</string>
+    <string name="settings_theme_system">Seguir o sistema</string>
+    <string name="settings_theme_dark">Escuro</string>
+    <string name="settings_theme_light">Claro</string>
+    <string name="settings_timeout">Tempo de espera por respostas</string>
+    <string name="settings_timeout_value">%1$d segundos</string>
+    <string name="settings_daily_title">Verificação diária dos favoritos</string>
+    <string name="settings_daily_text">Uma vez por dia, com ligação à internet, o Farol volta a verificar os seus favoritos em segundo plano e avisa se uma pontuação mudou. Cada verificação volta a enviá-los aos serviços indicados em baixo e contacta os próprios sites.</string>
+    <string name="settings_vt_title">Chave do VirusTotal</string>
+    <string name="settings_vt_text">Opcional. Com a sua própria chave grátis de virustotal.com, o Farol também verifica a reputação de um domínio. A chave fica guardada na sua conta.</string>
+    <string name="settings_vt_saved">Há uma chave guardada na sua conta. Para a mudar, escreva a nova.</string>
+    <string name="settings_vt_steps">Como obter uma chave:\n1. Crie uma conta grátis em virustotal.com, ou inicie sessão.\n2. Abra o menu do seu perfil e escolha API key (o link em baixo vai lá ter).\n3. Copie a chave, cole-a em baixo e toque em Guardar chave.</string>
+    <string name="settings_vt_open">Obter a chave grátis</string>
+    <string name="settings_vt_field">Chave API</string>
+    <string name="settings_vt_save">Guardar chave</string>
+    <string name="settings_vt_remove">Remover chave</string>
+    <string name="settings_about">Sobre e privacidade</string>
+
+    <string name="settings_about_passive_title">Só verificações não intrusivas</string>
+    <string name="settings_about_passive_text">O Farol não faz varrimento de portas nem tenta entrar em sistemas de terceiros. Pergunta a serviços públicos sobre o endereço e, num domínio, também contacta o site: alguns pedidos HTTPS à página inicial, identificados como Farol. O site pode ver esses pedidos e o seu endereço IP. Um endereço IP que analise não é contactado.</string>
+
+    <string name="settings_about_third_parties_title">Quem recebe as suas pesquisas</string>
+    <string name="settings_about_third_parties_text">Para obter os dados, as suas pesquisas são enviadas a serviços externos: o DNS da Google vê os domínios consultados, a Shodan InternetDB vê os endereços IP, o rdap.org e o registo RDAP para onde reencaminha veem o domínio ou IP cujo dono ou registo é consultado, o registo .PT pode ver os domínios .pt que analisa (por WHOIS, que não é encriptado), e o VirusTotal (só se guardar a sua chave) vê os domínios que analisa. Com a opção A minha rede, o serviço ipify vê o seu IP público e a InternetDB é consultada sobre ele; um endereço que consulte aí vai para a InternetDB (um domínio também para o DNS da Google), e um CVE que abra vai para a Shodan CVEDB. Num domínio, o servidor DNS do seu dispositivo também vê o nome e o site recebe os pedidos de ligação. Cada um destes serviços também vê o seu endereço IP.</string>
+
+    <string name="settings_about_data_title">Os seus dados</string>
+    <string name="settings_about_data_text">O Farol é um projeto académico do ISMAI. O autor é responsável pelos seus dados; pode contactá-lo pela página do projeto no GitHub. Sem conta, as suas análises ficam na memória deste telemóvel até o Farol fechar. Com conta, o histórico e os favoritos ficam guardados nela, no Firebase (Google Cloud) na União Europeia, por isso acompanham-no em todos os seus dispositivos. São guardados até os eliminar, exceto que só ficam as últimas 20 análises de cada endereço, e pode pedir uma cópia ou uma correção. As regras de segurança impedem o acesso de outros utilizadores, mas quem gere o projeto Firebase, e a Google, podem aceder aos dados guardados. Pode eliminar qualquer item, o histórico todo, ou a sua conta e os dados guardados nela. Uma cópia local e as suas preferências podem ficar neste dispositivo até limpar os dados da aplicação ou a desinstalar. O início de sessão é tratado pela Google (Firebase Authentication) nos Estados Unidos, que recebe o seu email, palavra-passe e endereço IP. O tema, o tempo de espera e as definições da pontuação também são guardados na sua conta, tal como a chave do VirusTotal se adicionar uma (quem gere o projeto Firebase pode lê-la); o interruptor da verificação diária fica em cada dispositivo. A aplicação não tem servidor próprio nem estatísticas de utilização. Os pedidos usam HTTPS, exceto a consulta ao registo .pt (WHOIS).</string>
+
+    <string name="settings_about_limits_title">Limitações</string>
+    <string name="settings_about_limits_text">Uma pontuação alta não garante que um site é legítimo: um site de burla pode ter um certificado válido. As bases de dados externas podem estar desatualizadas, e a ausência de portas abertas ou de vulnerabilidades conhecidas não quer dizer que não existam. Use o Farol como apoio à decisão, não como veredito.</string>
+    <string name="settings_sounds_title">Sons e resposta ao toque</string>
+    <string name="settings_sounds_text">Sons curtos nos toques e nos resultados, no volume multimédia.</string>
+    <string name="settings_vibration_text">Vibrações curtas nos toques, nas barras e nos resultados.</string>
+    <string name="settings_feedback_test">Experimentar</string>
+    <string name="settings_vibration_touch_off">A vibração ao toque está desligada nas definições do telemóvel, por isso só os resultados vibram.</string>
+    <string name="settings_sounds_silent">O telemóvel está em silêncio ou em vibração, por isso os sons estão desligados.</string>
+    <string name="settings_sounds_no_volume">O volume multimédia está a zero, por isso os sons não se ouvem.</string>
+    <string name="settings_account_none">Está a usar o Farol sem conta. As suas análises desaparecem quando o Farol fecha. Os favoritos, a verificação diária e a chave do VirusTotal precisam de conta.</string>
+    <string name="settings_email_unconfirmed">Este email não está confirmado. Se tiver uma gralha, não consegue recuperar a conta quando se esquecer da palavra-passe. Peça um link e abra-o.</string>
+    <string name="settings_email_sent">O link foi enviado. Vai muitas vezes para a pasta de spam: veja também aí. Abra-o e depois volte aqui.</string>
+    <string name="settings_email_send">Enviar link de confirmação</string>
+    <string name="settings_language">Idioma</string>
+    <string name="settings_language_text">O Farol está em inglês e português. As análises guardadas mantêm o idioma em que foram feitas.</string>
+    <string name="settings_language_change">Mudar idioma</string>
+</resources>

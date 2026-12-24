@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="link_title">Veja antes de clicar</string>
+    <string name="link_text">Analisar envia o endereço deste site, não o link completo, a serviços externos, contacta o site e guarda o resultado no seu histórico.</string>
+    <string name="link_no_target">O Farol não consegue analisar este endereço.</string>
+    <string name="link_analyze">Analisar com o Farol</string>
+    <!-- %1$s: the name of a browser. -->
+    <string name="link_open_in">Abrir no %1$s</string>
+    <string name="link_not_opened">Esse browser não conseguiu abrir o link.</string>
+    <string name="link_settings_title">Links noutras aplicações</string>
+    <string name="link_settings_text">O Farol pode perguntar antes de um link abrir. A seguir, no Android, escolha o Farol como browser predefinido. Continua a usar o seu browser habitual. Os links que as aplicações abrem para iniciar sessão também perguntam primeiro; nesses, escolha o seu browser. Os links que abrem na própria aplicação, ou dentro de outra, não passam pelo Farol.</string>
+    <string name="link_settings_on">O Farol pergunta antes de um link abrir.</string>
+    <string name="link_settings_enable">Predefinir o Farol</string>
+    <!-- Android's own question says "browser". -->
+    <string name="link_browser_note">O Android chama a isto browser predefinido. O Farol não navega: só pergunta e depois entrega o link.</string>
+    <string name="link_intro_title">Verificar os links antes de abrirem?</string>
+    <string name="link_intro_later">Agora não</string>
+    <string name="link_intro_later_note">Pode mudar isto quando quiser nas Definições, em Links noutras aplicações.</string>
+    <string name="link_settings_change">Mudar o browser predefinido</string>
+    <string name="link_no_host">O Farol não consegue saber que site este link abre.</string>
+    <string name="link_userinfo_warning">O texto antes do sinal @ não é o site. Pode estar lá para o enganar.</string>
+    <!-- %1$s: the name of a browser. %2$s: its package name. -->
+    <string name="link_browser_package">%1$s (%2$s)</string>
+    <!-- %1$d: how many links of a shared or copied text are not offered. -->
+    <string name="link_ignored">Links deixados de fora: %1$d. O Farol não os conseguiu ler, ou são demasiados. Um bom resultado de um endereço nada diz sobre os outros.</string>
+    <!-- After a critical result: opening the link takes more than one tap. -->
+    <string name="link_known_critical">O Farol já analisou este site e encontrou problemas graves. Não o abra.</string>
+    <string name="link_critical_open">Quero abrir mesmo assim</string>
+    <string name="link_critical_title">Tem a certeza?</string>
+    <string name="link_critical_text">O Farol encontrou problemas graves neste site. Pode tentar roubar palavras-passe, dados do cartão ou dinheiro. Continue só se souber de quem é.</string>
+    <string name="link_critical_confirm">Tenho a certeza</string>
+</resources>

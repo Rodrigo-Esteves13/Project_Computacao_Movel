@@ -3,6 +3,7 @@ package pt.ismai.farol.ui.screens.network
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import pt.ismai.farol.ui.screens.common.readableWidth
 import pt.ismai.farol.ui.theme.STATE_TINT
 import pt.ismai.farol.domain.model.Check
 import androidx.compose.material3.CardDefaults
@@ -70,7 +71,7 @@ internal fun NetworkContent(
 ) {
     Scaffold(topBar = { BackTopBar(stringResource(R.string.network_title), onBack) }) { padding ->
         Column(
-            Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.padding(padding).readableWidth().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(stringResource(R.string.network_description), style = MaterialTheme.typography.bodyMedium)

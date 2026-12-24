@@ -1,5 +1,8 @@
 package pt.ismai.farol.ui
 
+import org.w3c.dom.Element
+import javax.xml.parsers.DocumentBuilderFactory
+import java.io.File
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
@@ -40,5 +43,35 @@ class TextsTest {
     fun pluralsFollowEnglishRulesOnAnyDevice() {
         assertEquals("0 days", texts.plural(R.plurals.duration_days, 0, 0))
         assertEquals("1 day", texts.plural(R.plurals.duration_days, 1, 1))
+    }
+
+    @Config(qualifiers = "pt-rPT")
+    @Test
+    fun portuguesePhonesGetPortugueseTextsAndPlurals() {
+        assertEquals("Favoritos", texts.get(R.string.favorites_title))
+        assertEquals("0 dias", texts.plural(R.plurals.duration_days, 0, 0))
+        assertEquals("1 dia", texts.plural(R.plurals.duration_days, 1, 1))
+        assertEquals("2 dias", texts.plural(R.plurals.duration_days, 2, 2))
+    }
+
+    /** A missing translation, or one with other arguments, would show English or crash. */
+    @Test
+    fun everyTextIsTranslated_withTheSameArguments() {
+        fun texts(folder: String): Map<String, List<String>> =
+            File("src/main/res/$folder").listFiles { f -> f.name.startsWith("strings") }.orEmpty().flatMap { file ->
+                val root = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file).documentElement
+                listOf("string", "item").flatMap { tag ->
+                    val nodes = root.getElementsByTagName(tag)
+                    (0 until nodes.length).map { nodes.item(it) as Element }.map { node ->
+                        val name = node.getAttribute("name").ifEmpty {
+                            (node.parentNode as Element).getAttribute("name") + "/" + node.getAttribute("quantity")
+                        }
+                        name to Regex("%\\d\\$[sd]|%%").findAll(node.textContent).map { it.value }.sorted().toList()
+                    }
+                }
+            }.toMap()
+        val english = texts("values")
+        assertTrue(english.size > 400)
+        assertEquals(english, texts("values-pt"))
     }
 }

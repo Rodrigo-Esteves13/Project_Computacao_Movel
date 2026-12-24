@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share_confirm_title">Analisar este endereço?</string>
+    <string name="share_confirm_text">O texto que enviou ao Farol tem o endereço %1$s. Analisá-lo envia-o a serviços externos, contacta o site se for um domínio e guarda o resultado no seu histórico.</string>
+    <string name="share_confirm_analyze">Analisar</string>
+    <string name="share_confirm_cancel">Cancelar</string>
+    <!-- Shown by Android in the share sheet and in the text selection menu of other apps. -->
+    <string name="share_open_with">Abrir com o Farol</string>
+    <string name="share_nothing_copied">Nada copiado. Na mensagem, prima sem soltar e escolha primeiro Copiar.</string>
+    <string name="share_choose_title">Que endereço quer analisar?</string>
+    <string name="share_choose_text">O texto tem mais do que um endereço. Analisar um envia-o a serviços externos, contacta o site e guarda o resultado no seu histórico.</string>
+</resources>

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="result_favorite_add">Adicionar aos favoritos</string>
+    <string name="result_favorite_remove">Remover dos favoritos</string>
+    <string name="result_share">Partilhar relatório</string>
+    <string name="result_reanalyze">Analisar de novo</string>
+    <string name="result_saved">Dados de %1$s. Analise de novo para ter dados atuais.</string>
+    <string name="result_saved_offline">Está sem ligação. A mostrar dados guardados de %1$s.</string>
+    <string name="check_pending">A analisar</string>
+    <string name="share_no_target">O Farol não encontrou nenhum domínio nem endereço IP no texto.</string>
+    <string name="lookalike_title">Este endereço pode estar a imitar outro</string>
+    <string name="lookalike_mixed">O nome mistura letras de alfabetos diferentes e aparece como %1$s. Os atacantes fazem isto para um site falso parecer verdadeiro.</string>
+    <string name="lookalike_other">O nome usa outro alfabeto e aparece como %1$s. Confirme se é o endereço que espera.</string>
+    <string name="lookalike_brand">O nome é parecido com %1$s. Confirme se é o endereço que espera.</string>
+    <string name="result_basis">Com base em %1$d de %2$d verificações.</string>
+    <string name="result_no_threat_lists">Este endereço não foi comparado com listas de ameaças conhecidas (VirusTotal).</string>
+    <string name="result_custom_weights">Calculado com as suas definições da pontuação.</string>
+    <string name="result_no_score">Sem pontuação: poucas verificações puderam ser concluídas. Tente mais tarde.</string>
+    <string name="result_no_score_custom">Sem pontuação: das verificações que contam nas suas definições, poucas puderam ser concluídas. Tente mais tarde.</string>
+    <string name="result_no_score_shortener">Sem pontuação: um link curto esconde o endereço para onde vai.</string>
+    <string name="result_notice">Uma pontuação alta não garante que um site é legítimo.</string>
+    <string name="result_try_again">Tentar de novo</string>
+    <string name="result_not_found">Análise não encontrada.</string>
+    <string name="result_link_title">O link de onde veio</string>
+    <string name="result_link_text">O Farol analisou o site, não a página que este link abre. Se não esperava a mensagem, não o abra.</string>
+    <string name="result_link_leave">Voltar sem abrir</string>
+    <string name="result_link_confirm_title">Abrir o link mesmo assim?</string>
+    <string name="result_link_confirm">Abrir</string>
+    <string name="result_technical_title">Detalhes técnicos</string>
+    <string name="result_technical_text">Como o site está configurado. Isto diz pouco sobre se um link é uma burla.</string>
+    <plurals name="result_technical_attention">
+        <item quantity="one">%1$d precisa de atenção.</item>
+        <item quantity="other">%1$d precisam de atenção.</item>
+    </plurals>
+    <string name="result_add_key">Adicionar chave grátis do VirusTotal</string>
+    <string name="result_key_added">Chave guardada. Analise de novo para verificar este endereço com ela.</string>
+</resources>

@@ -51,6 +51,7 @@ import pt.ismai.farol.ui.screens.common.BackTopBar
 import pt.ismai.farol.ui.screens.common.CompactScore
 import pt.ismai.farol.ui.screens.common.ConfirmDialog
 import pt.ismai.farol.ui.screens.common.ErrorWithRetry
+import pt.ismai.farol.ui.screens.common.readableWidth
 
 private const val SHORT_SCREEN_DP = 450
 
@@ -64,7 +65,7 @@ fun FavoritesScreen(
 ) {
     if (onSignIn != null) {
         Scaffold(topBar = { BackTopBar(stringResource(R.string.favorites_title), onBack) }) { padding ->
-            Column(Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(16.dp)) {
+            Column(Modifier.padding(padding).readableWidth().verticalScroll(rememberScrollState()).padding(16.dp)) {
                 AccountNote(R.string.favorites_account_text, onSignIn)
             }
         }
@@ -87,7 +88,7 @@ fun FavoritesScreen(
         }
         // On a short screen (landscape) a fixed header would leave no room for the list.
         val short = LocalConfiguration.current.screenHeightDp < SHORT_SCREEN_DP
-        Column(Modifier.padding(padding).padding(horizontal = 16.dp)) {
+        Column(Modifier.padding(padding).readableWidth().padding(horizontal = 16.dp)) {
             if (!short) header()
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 FavoritesBody(state, onOpen, vm::remove, vm::retry, header.takeIf { short })

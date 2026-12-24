@@ -26,6 +26,7 @@ import pt.ismai.farol.ui.components.StateIcon
 import pt.ismai.farol.ui.components.color
 import pt.ismai.farol.ui.components.labelRes
 import pt.ismai.farol.ui.screens.common.BackTopBar
+import pt.ismai.farol.ui.screens.common.readableWidth
 import pt.ismai.farol.ui.screens.result.ErrorContent
 
 private val SPACING = 16.dp
@@ -36,7 +37,7 @@ fun DetailScreen(viewModel: DetailViewModel, onBack: () -> Unit) {
     val title = (state as? DetailUiState.Success)?.check?.title
         ?: stringResource(R.string.detail_screen_title)
     Scaffold(topBar = { BackTopBar(title, onBack) }) { padding ->
-        val contentModifier = Modifier.padding(padding)
+        val contentModifier = Modifier.padding(padding).readableWidth()
         when (val e = state) {
             DetailUiState.Loading -> Box(contentModifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
             is DetailUiState.Error -> ErrorContent(e.message, viewModel::load, contentModifier)

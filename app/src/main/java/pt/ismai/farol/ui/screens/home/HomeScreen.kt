@@ -46,6 +46,7 @@ import pt.ismai.farol.ui.components.stateForScore
 import pt.ismai.farol.ui.screens.common.ErrorWithRetry
 import pt.ismai.farol.ui.screens.common.formatDate
 import pt.ismai.farol.domain.model.CheckState
+import pt.ismai.farol.ui.screens.common.readableWidth
 
 private val SPACING = 16.dp
 private val EMPTY_HEIGHT = 220.dp
@@ -75,7 +76,7 @@ fun HomeScreen(
             onTextChange = viewModel::changeText,
             onAnalyze = { viewModel.validate()?.let(onAnalyze) },
             onOpenAnalysis = onOpenAnalysis,
-            modifier = Modifier.padding(padding),
+            modifier = Modifier.padding(padding).readableWidth(),
         )
     }
 }

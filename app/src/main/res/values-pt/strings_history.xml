@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="history_title">Histórico</string>
+    <string name="history_empty">Ainda não fez nenhuma análise. As suas análises aparecem aqui.</string>
+    <string name="history_delete_one">Eliminar esta análise</string>
+    <string name="history_delete_all">Eliminar todo o histórico</string>
+    <string name="history_delete_failed">Não foi possível eliminar. Tente de novo.</string>
+    <string name="history_archive_show">Mostrar arquivadas (%1$d)</string>
+    <string name="history_archive_hide">Ocultar arquivadas (%1$d)</string>
+    <string name="history_archive_note">As análises anteriores às %1$d mais recentes são arquivadas aqui automaticamente. O Farol guarda só as últimas %2$d análises de cada endereço.</string>
+    <string name="history_dialog_title">Eliminar todo o histórico?</string>
+    <string name="history_dialog_text">Todas as suas análises, incluindo as arquivadas, serão eliminadas. Não é possível anular esta ação.</string>
+    <string name="history_dialog_confirm">Eliminar tudo</string>
+    <string name="history_dialog_cancel">Cancelar</string>
+    <string name="history_account_text">Sem conta, esta lista desaparece quando o Farol fecha. As análises feitas antes de iniciar sessão não passam para a sua conta.</string>
+</resources>

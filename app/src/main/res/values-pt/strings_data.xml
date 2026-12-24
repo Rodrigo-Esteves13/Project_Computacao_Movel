@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="data_reason_timeout">A verificação demorou demasiado.</string>
+    <string name="data_reason_error">Não foi possível concluir esta verificação.</string>
+    <string name="data_reason_no_rdap">Não está publicada nenhuma data de registo deste domínio, por isso não se sabe a idade. Algumas terminações nunca a publicam. Isto não é bom nem mau sinal.</string>
+    <string name="data_reason_rdap_down">O registo de domínios não respondeu, por isso não se sabe a idade. Tente mais tarde.</string>
+    <string name="data_reason_site_refused">O site recusou o pedido, por isso não foi possível ler as proteções.</string>
+    <string name="data_reason_local_dns">O DNS desta rede bloqueia ou altera este site, por isso o Farol não o contactou.</string>
+    <string name="data_reason_no_address">Não foi possível chegar a nenhum endereço deste nome. Tente com \"www.\" antes. O site também pode ser só IPv6, que esta rede não alcança.</string>
+    <string name="data_reason_old_tls">O site não aceita encriptação moderna (TLS 1.2 ou mais recente), por isso não foi possível verificá-lo. Tenha cuidado.</string>
+    <string name="data_reason_no_ip">Não foi encontrado nenhum endereço IPv4 para este domínio.</string>
+    <string name="data_reason_blocked_address">O site aponta para um endereço privado ou reservado, por isso o Farol não o contactou.</string>
+    <string name="data_reason_no_headers">Não foi possível ler os cabeçalhos porque a ligação segura falhou.</string>
+    <string name="data_redirected">O site redirecionou para %1$s, no mesmo domínio. Estes cabeçalhos são os que esse endereço enviou.</string>
+    <string name="data_reason_no_dns">Não foi possível consultar os registos DNS.</string>
+    <string name="data_mx_with">Servidores de email (MX): %1$s.</string>
+    <string name="data_mx_none">Sem registos MX: este domínio não parece receber email.</string>
+    <string name="data_reason_no_reputation_key">Sem chave do VirusTotal, por isso a reputação não foi verificada. Pode adicionar a sua nas Definições.</string>
+    <string name="data_reason_virustotal_key_rejected">O VirusTotal rejeitou a sua chave, por isso a reputação não foi verificada. Confirme-a nas Definições.</string>
+    <string name="data_reason_unknown_to_virustotal">O VirusTotal ainda não conhece este domínio.</string>
+    <string name="data_reason_no_exposure_data">A base de dados pública não tem registo deste endereço, por isso nada se pode dizer sobre as portas abertas.</string>
+    <string name="data_reason_virustotal_quota">O limite do VirusTotal foi atingido (por minuto ou por dia), por isso a reputação não foi verificada. Tente mais tarde.</string>
+    <string name="data_reason_rate_limited">A fonte recebeu demasiados pedidos, por isso isto não foi verificado. Tente mais tarde.</string>
+</resources>

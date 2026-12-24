@@ -161,4 +161,13 @@ class RepositoryRulesTest {
         assertTrue(info.changed)
         assertEquals(listOf("Redirect"), info.changedChecks)
     }
+
+    @Test fun favorite_anotherLanguageOnThePhoneIsNotAChange() {
+        fun redirecting(date: Long, summary: String) = certificate(date, CheckState.OK, 25).let {
+            it.copy(checks = it.checks + Check(CheckId.REDIRECT, "Redirect", CheckState.WARNING, summary, "d"))
+        }
+        val before = redirecting(1_000, "Sends visitors to brand.com")
+        assertFalse(favoriteInfoFor("a.com", listOf(before, redirecting(2_000, "Envia os visitantes para brand.com"))).changed)
+        assertTrue(favoriteInfoFor("a.com", listOf(before, redirecting(2_000, "Envia os visitantes para scam.top"))).changed)
+    }
 }

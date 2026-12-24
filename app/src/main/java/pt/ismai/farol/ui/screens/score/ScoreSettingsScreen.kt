@@ -69,6 +69,7 @@ import pt.ismai.farol.domain.ScoreSettings
 import pt.ismai.farol.domain.model.CheckId
 import pt.ismai.farol.ui.screens.common.BackTopBar
 import pt.ismai.farol.ui.screens.common.ConfirmDialog
+import pt.ismai.farol.ui.screens.common.readableWidth
 
 private val SPACING = 16.dp
 /** A finger moves a weight 0.5% at a time (5 tenths) and a cap one point at a time. */
@@ -219,6 +220,7 @@ fun ScoreSettingsScreen(container: AppContainer, onBack: () -> Unit) {
             Column(
                 Modifier
                     .padding(padding)
+                    .readableWidth()
                     .verticalScroll(rememberScrollState())
                     .padding(SPACING),
                 verticalArrangement = Arrangement.spacedBy(SPACING),
