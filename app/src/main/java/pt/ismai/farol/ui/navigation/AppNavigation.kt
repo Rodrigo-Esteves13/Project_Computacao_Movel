@@ -61,6 +61,9 @@ fun MainProgram(
     onSharedHandled: () -> Unit = {},
     /** The user wants the addresses in the text they copied, for example from a message. */
     onCheckCopied: () -> Unit = {},
+    /** Already confirmed over the app where the link was tapped: opened without asking again. */
+    acceptedTarget: String? = null,
+    onAcceptedOpened: () -> Unit = {},
     /** The favorites notification was tapped; honoured once the user is past the sign-in screen. */
     openFavorites: Boolean = false,
     onFavoritesOpened: () -> Unit = {},
@@ -84,6 +87,12 @@ fun MainProgram(
             // The tab may bring back a result that was left open in it: show the list itself.
             navController.popBackStack(Routes.FAVORITES, inclusive = false)
             onFavoritesOpened()
+        }
+    }
+    LaunchedEffect(acceptedTarget, session) {
+        if (acceptedTarget != null && session !is AuthSession.SignedOut) {
+            navController.openShared(acceptedTarget)
+            onAcceptedOpened()
         }
     }
     val entry by navController.currentBackStackEntryAsState()

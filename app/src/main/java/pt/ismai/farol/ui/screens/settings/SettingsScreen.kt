@@ -132,6 +132,7 @@ fun SettingsScreen(
                 SettingsCard { ThemeSection(ready.theme, vm::chooseTheme) }
                 SettingsCard { TimeoutSection(ready.timeoutSeconds, vm::chooseTimeout) }
                 SettingsCard { ScoreSection(onScoreSettings) }
+                SettingsCard { LinksSection() }
                 SettingsCard { SoundsSection() }
                 // Favorites only live in an account, so the background check needs one.
                 if (ready.session is AuthSession.SignedIn) {
@@ -426,7 +427,7 @@ private fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun SectionTitle(@StringRes title: Int, icon: ImageVector) {
+internal fun SectionTitle(@StringRes title: Int, icon: ImageVector) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
         Text(

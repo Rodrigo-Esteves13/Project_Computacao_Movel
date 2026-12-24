@@ -19,6 +19,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.google.firebase.FirebaseApp
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -111,6 +112,17 @@ class MainActivityIntentTest {
             waitFor("Which address do you want to analyze?")
             compose.onNodeWithText("one.example").assertIsDisplayed()
             compose.onNodeWithText("two.example").assertIsDisplayed()
+        }
+    }
+
+    /** A private address is refused before anything is sent, so the test stays offline. */
+    @Test fun aSiteAcceptedOverAnotherApp_opensWithoutASecondQuestion() {
+        val app = ApplicationProvider.getApplicationContext<FarolApp>()
+        app.acceptedTarget.value = "192.168.1.1"
+        launch {}.use {
+            waitFor("192.168.1.1")
+            compose.onNodeWithText("Analyze this address?").assertDoesNotExist()
+            assertNull(app.acceptedTarget.value)
         }
     }
 

@@ -9,6 +9,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -18,6 +19,9 @@ import pt.ismai.farol.domain.SharedText
 import pt.ismai.farol.domain.model.ThemePref
 import pt.ismai.farol.ui.navigation.MainProgram
 import pt.ismai.farol.ui.theme.FarolTheme
+import pt.ismai.farol.util.OutsideUriHandler
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalUriHandler
 import pt.ismai.farol.ui.theme.isDark
 
 private const val KEY_SHARED = "shared_target"
@@ -44,9 +48,11 @@ class MainActivity : ComponentActivity() {
             sharedTargets = savedInstanceState.getStringArrayList(KEY_SHARED).orEmpty()
             openFavorites = savedInstanceState.getBoolean(KEY_FAVORITES)
         }
-        val container = (applicationContext as FarolApp).container
+        val app = applicationContext as FarolApp
+        val container = app.container
         setContent {
             // Draws nothing until the saved preference arrives: avoids a flash of the wrong theme.
+            val accepted by app.acceptedTarget.collectAsStateWithLifecycle()
             val theme by container.settings.theme.collectAsStateWithLifecycle<ThemePref?>(initialValue = null)
             theme?.let { preferred ->
                 val dark = preferred.isDark()
@@ -56,14 +62,18 @@ class MainActivity : ComponentActivity() {
                     onDispose {}
                 }
                 FarolTheme(preferred) {
-                    MainProgram(
-                        container,
-                        sharedTargets = sharedTargets,
-                        onSharedHandled = { sharedTargets = emptyList() },
-                        onCheckCopied = ::readCopied,
-                        openFavorites = openFavorites,
-                        onFavoritesOpened = { openFavorites = false },
-                    )
+                    CompositionLocalProvider(LocalUriHandler provides remember { OutsideUriHandler(this) }) {
+                        MainProgram(
+                            container,
+                            sharedTargets = sharedTargets,
+                            onSharedHandled = { sharedTargets = emptyList() },
+                            onCheckCopied = ::readCopied,
+                            acceptedTarget = accepted,
+                            onAcceptedOpened = { app.acceptedTarget.value = null },
+                            openFavorites = openFavorites,
+                            onFavoritesOpened = { openFavorites = false },
+                        )
+                    }
                 }
             }
         }

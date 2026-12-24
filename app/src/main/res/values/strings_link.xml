@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="link_title">Look before you click</string>
+    <string name="link_text">Analyzing sends this site\'s address, not the full link, to external services, contacts the site and saves the result to your history.</string>
+    <string name="link_no_target">Farol cannot analyze this address.</string>
+    <string name="link_analyze">Analyze with Farol</string>
+    <!-- %1$s: the name of a browser. -->
+    <string name="link_open_in">Open in %1$s</string>
+    <string name="link_not_opened">That browser could not open the link.</string>
+    <string name="link_settings_title">Links in other apps</string>
+    <string name="link_settings_text">Make Farol your default app for links. When you tap one in Messages or another app, Farol asks first: analyze the site or go on to your browser. Links that apps open to sign you in also ask first; for those, choose your browser.</string>
+    <string name="link_settings_on">Farol asks before a link opens.</string>
+    <string name="link_settings_enable">Ask before opening links</string>
+    <string name="link_settings_change">Change the default browser</string>
+</resources>

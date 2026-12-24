@@ -7,6 +7,15 @@
     <!-- Asked at run time, only when the user turns on the daily check of favorites. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- To list the browsers a link can go on to. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
+    </queries>
+
     <application
         android:name=".FarolApp"
         android:allowBackup="false"
@@ -35,6 +44,24 @@
                 <action android:name="android.intent.action.PROCESS_TEXT" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+        <!--
+            Makes Farol eligible as the default app for links. It asks over the app where the link was
+            tapped, so it has a task of its own and is not listed in the recent apps.
+        -->
+        <activity
+            android:name=".LinkActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Farol.Link">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="http" />
+                <data android:scheme="https" />
             </intent-filter>
         </activity>
     </application>
