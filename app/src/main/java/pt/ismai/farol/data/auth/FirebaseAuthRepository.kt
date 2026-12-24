@@ -1,6 +1,7 @@
 package pt.ismai.farol.data.auth
 
 import com.google.firebase.FirebaseNetworkException
+import com.google.firebase.FirebaseTooManyRequestsException
 import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
@@ -12,6 +13,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
 import pt.ismai.farol.domain.AuthError
@@ -19,6 +21,7 @@ import pt.ismai.farol.domain.AuthException
 import pt.ismai.farol.domain.AuthRepository
 import pt.ismai.farol.domain.AuthSession
 import pt.ismai.farol.domain.AuthUser
+import pt.ismai.farol.domain.DeletionState
 
 /**
  * Maps a Firebase failure to what the UI shows. Wrong email and wrong password give the same
@@ -28,9 +31,11 @@ fun authErrorFor(error: Throwable): AuthError = when (error) {
     // The weak-password exception is a subtype of the invalid-credentials one: keep it first.
     is FirebaseAuthWeakPasswordException -> AuthError.WEAK_PASSWORD
     is FirebaseAuthUserCollisionException -> AuthError.EMAIL_IN_USE
-    is FirebaseAuthInvalidCredentialsException,
-    is FirebaseAuthInvalidUserException,
-    -> AuthError.INVALID_CREDENTIALS
+    is FirebaseAuthInvalidCredentialsException ->
+        if (error.errorCode == "ERROR_INVALID_EMAIL") AuthError.INVALID_EMAIL else AuthError.INVALID_CREDENTIALS
+    is FirebaseAuthInvalidUserException ->
+        if (error.errorCode == "ERROR_USER_DISABLED") AuthError.USER_DISABLED else AuthError.INVALID_CREDENTIALS
+    is FirebaseTooManyRequestsException -> AuthError.TOO_MANY_REQUESTS
     is FirebaseAuthRecentLoginRequiredException -> AuthError.REQUIRES_RECENT_LOGIN
     is FirebaseNetworkException -> AuthError.NO_INTERNET
     else -> AuthError.UNKNOWN
@@ -57,6 +62,12 @@ internal class FirebaseAuthRepository(
 
     private val deletion = SingleRun<Result<Unit>>(scope)
 
+    override val deletionState = MutableStateFlow(DeletionState())
+
+    override fun dismissDeletionError() {
+        if (!deletionState.value.running) deletionState.value = DeletionState()
+    }
+
     override val session: Flow<AuthSession> = callbackFlow {
         val listener = FirebaseAuth.AuthStateListener { firebase ->
             val user = firebase.currentUser
@@ -69,14 +80,19 @@ internal class FirebaseAuthRepository(
     }
 
     override suspend fun register(email: String, password: String): Result<Unit> = call {
+        dismissDeletionError()
         auth.createUserWithEmailAndPassword(email.trim(), password).await()
     }
 
     override suspend fun signIn(email: String, password: String): Result<Unit> = call {
+        dismissDeletionError()
         auth.signInWithEmailAndPassword(email.trim(), password).await()
     }
 
-    override fun signOut() = auth.signOut()
+    override fun signOut() {
+        dismissDeletionError()
+        auth.signOut()
+    }
 
     override suspend fun resetPassword(email: String): Result<Unit> = call {
         try {
@@ -87,7 +103,8 @@ internal class FirebaseAuthRepository(
     }
 
     override suspend fun deleteAccount(password: String): Result<Unit> = deletion.run {
-        call {
+        deletionState.value = DeletionState(running = true)
+        val result = call {
             val user = auth.currentUser ?: return@call
             val email = user.email ?: throw AuthException(AuthError.UNKNOWN)
             if (password.isEmpty()) throw AuthException(AuthError.WRONG_PASSWORD)
@@ -111,6 +128,9 @@ internal class FirebaseAuthRepository(
                 erasureEnded()
             }
         }
+        val error = result.exceptionOrNull()?.let { (it as? AuthException)?.error ?: AuthError.UNKNOWN }
+        deletionState.value = DeletionState(error = error)
+        result
     }
 
     /** Like runCatching, but cancellation is not a failure and errors are already mapped. */

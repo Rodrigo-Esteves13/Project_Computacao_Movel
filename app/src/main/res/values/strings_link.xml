@@ -8,7 +8,7 @@
     <string name="link_open_in">Open in %1$s</string>
     <string name="link_not_opened">That browser could not open the link.</string>
     <string name="link_settings_title">Links in other apps</string>
-    <string name="link_settings_text">Make Farol your default app for links. When you tap one in Messages or another app, Farol asks first: analyze the site or go on to your browser. Links that apps open to sign you in also ask first; for those, choose your browser.</string>
+    <string name="link_settings_text">Farol can ask you before a link opens. Next, in Android, choose Farol as your default browser. You keep using your usual browser. Links that apps open to sign you in also ask first; for those, choose your browser. Links that open their own app, or inside another app, do not go through Farol.</string>
     <string name="link_settings_on">Farol asks before a link opens.</string>
     <string name="link_settings_enable">Set Farol as default</string>
     <!-- Android's own question says "browser". -->
@@ -17,4 +17,12 @@
     <string name="link_intro_later">Not now</string>
     <string name="link_intro_later_note">You can change this at any time in Settings, under Links in other apps.</string>
     <string name="link_settings_change">Change the default browser</string>
+    <string name="link_no_host">Farol cannot tell which site this link opens.</string>
+    <string name="link_userinfo_warning">The text before the @ sign is not the site. It can be there to mislead you.</string>
+    <!-- %1$s: the name of a browser. %2$s: its package name. -->
+    <string name="link_browser_package">%1$s (%2$s)</string>
+    <!-- %1$d: how many links of a shared or copied text are not offered. -->
+    <string name="link_ignored">Links left out: %1$d. Farol could not read them, or there are too many. A good result for one address says nothing about the others.</string>
+    <string name="link_pending_sign_in">Sign in to analyze %1$s.</string>
+    <string name="link_pending_expired">The link waited too long to be analyzed. Open it again.</string>
 </resources>

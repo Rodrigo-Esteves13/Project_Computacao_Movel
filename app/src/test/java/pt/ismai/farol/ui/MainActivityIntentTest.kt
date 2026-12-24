@@ -3,6 +3,7 @@ package pt.ismai.farol.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.os.Bundle
 import android.text.SpannableString
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -30,6 +31,7 @@ import org.robolectric.shadows.ShadowToast
 import pt.ismai.farol.EXTRA_OPEN_FAVORITES
 import pt.ismai.farol.FarolApp
 import pt.ismai.farol.MainActivity
+import pt.ismai.farol.ui.navigation.Routes
 
 /**
  * The real activity, started as another app or the notification would. Firebase is not initialised
@@ -144,6 +146,25 @@ class MainActivityIntentTest {
         }.use {
             waitFor("Analyze this address?")
             compose.onNodeWithText("selected.example", substring = true).assertIsDisplayed()
+        }
+    }
+
+    /** Another app can copy the extras Navigation uses for deep links: they must open nothing. */
+    @Test fun navigationExtrasFromAnotherApp_openNoResult() {
+        launch {
+            val ids = intArrayOf(0, "android-app://androidx.navigation/${Routes.RESULT}".hashCode())
+            putExtra("android-support-nav:controller:deepLinkIds", ids)
+            putExtra(
+                "android-support-nav:controller:deepLinkExtras",
+                Bundle().apply {
+                    putString(Routes.ARG_TARGET, "192.168.1.1")
+                    putLong(Routes.ARG_ANALYSIS_ID, Routes.NO_ANALYSIS)
+                },
+            )
+        }.use {
+            waitFor("Home")
+            compose.waitForIdle()
+            compose.onNodeWithText("192.168.1.1", substring = true).assertDoesNotExist()
         }
     }
 

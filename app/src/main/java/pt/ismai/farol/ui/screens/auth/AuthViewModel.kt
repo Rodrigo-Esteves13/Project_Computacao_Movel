@@ -40,6 +40,9 @@ fun AuthError.messageRes(): Int = when (this) {
     AuthError.REQUIRES_RECENT_LOGIN -> R.string.auth_error_recent_login
     AuthError.WRONG_PASSWORD -> R.string.auth_error_wrong_password
     AuthError.DELETION_INCOMPLETE -> R.string.auth_error_deletion_incomplete
+    AuthError.TOO_MANY_REQUESTS -> R.string.auth_error_too_many_requests
+    AuthError.INVALID_EMAIL -> R.string.auth_error_email_invalid
+    AuthError.USER_DISABLED -> R.string.auth_error_user_disabled
     AuthError.UNKNOWN -> R.string.auth_error_unknown
 }
 

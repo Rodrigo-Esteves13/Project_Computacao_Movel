@@ -8,6 +8,7 @@ import com.google.firebase.firestore.Source
 import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeout
 import pt.ismai.farol.data.repository.AnalysisStore
 import pt.ismai.farol.domain.model.AnalysisResult
 import pt.ismai.farol.domain.model.ErrorType
@@ -29,6 +31,7 @@ private const val FAVORITES = "favorites"
 private const val FIELD_ADDED_AT = "addedAt"
 private const val FIELD_TARGET = "target"
 private const val BATCH_LIMIT = 400
+private const val PAGE_TIMEOUT_MS = 30_000L
 
 private const val ID_SPREAD = 1000
 
@@ -48,6 +51,16 @@ internal fun canWrite(signedIn: String?, owner: String?, erasing: String? = null
     signedIn != null && signedIn == owner && owner != erasing
 
 /**
+ * Runs [page], which deletes up to [pageSize] documents and returns how many, until one comes back
+ * short. The time limit is for each page, so a long history does not run out of time.
+ */
+internal suspend fun deleteInPages(pageSize: Int, page: suspend () -> Int) {
+    do {
+        val deleted = withTimeout(PAGE_TIMEOUT_MS) { page() }
+    } while (deleted >= pageSize)
+}
+
+/**
  * History and favorites in Firestore, one private branch per account: users/{uid}/analyses and
  * users/{uid}/favorites (the security rules only let the owner touch it).
  *
@@ -65,6 +78,14 @@ internal class FirestoreAnalysisStore(
     /** The account whose data is being erased, until the deletion ends. */
     @Volatile var erasing: String? = null
         private set
+
+    private val refused = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    override val saveFailures: Flow<Unit> = refused
+
+    private fun refusal(message: String, error: Exception) {
+        Log.w(TAG, message, error)
+        refused.tryEmit(Unit)
+    }
 
     private fun user(uid: String) = db.collection(USERS).document(uid)
     private fun analysesOf(uid: String) = user(uid).collection(ANALYSES)
@@ -100,14 +121,14 @@ internal class FirestoreAnalysisStore(
         val id = newAnalysisId(result.date)
         analysesOf(owner).document(id.toString())
             .set(AnalysisMapper.toMap(result.copy(id = id)))
-            .addOnFailureListener { Log.w(TAG, "Could not save the analysis", it) }
+            .addOnFailureListener { refusal("Could not save the analysis", it) }
         return id
     }
 
     override suspend fun delete(id: Long) {
         val owner = uid.first() ?: return
         analysesOf(owner).document(id.toString()).delete()
-            .addOnFailureListener { Log.w(TAG, "Could not delete the analysis", it) }
+            .addOnFailureListener { refusal("Could not delete the analysis", it) }
     }
 
     override suspend fun clear() {
@@ -124,7 +145,7 @@ internal class FirestoreAnalysisStore(
         } else {
             doc.delete()
         }
-        task.addOnFailureListener { Log.w(TAG, "Could not update the favorite", it) }
+        task.addOnFailureListener { refusal("Could not update the favorite", it) }
     }
 
     /**
@@ -143,14 +164,32 @@ internal class FirestoreAnalysisStore(
         erasing = null
     }
 
+    /**
+     * Asks the server for the favorites, which refreshes the offline cache: without it a background
+     * check would see the list as it was when the app was last open.
+     */
+    suspend fun refreshFavorites() {
+        val owner = uid.first() ?: return
+        favoritesOf(owner).get(Source.SERVER).await()
+    }
+
     private suspend fun deleteAll(collection: Query, waitForServer: Boolean) {
-        val source = if (waitForServer) Source.SERVER else Source.DEFAULT
-        val documents = collection.get(source).await().documents
-        documents.chunked(BATCH_LIMIT).forEach { chunk ->
-            val batch = db.batch()
-            chunk.forEach { batch.delete(it.reference) }
-            val commit = batch.commit()
-            if (waitForServer) commit.await()
+        if (waitForServer) {
+            deleteInPages(BATCH_LIMIT) {
+                val documents = collection.limit(BATCH_LIMIT.toLong()).get(Source.SERVER).await().documents
+                if (documents.isNotEmpty()) {
+                    val batch = db.batch()
+                    documents.forEach { batch.delete(it.reference) }
+                    batch.commit().await()
+                }
+                documents.size
+            }
+        } else {
+            collection.get(Source.DEFAULT).await().documents.chunked(BATCH_LIMIT).forEach { chunk ->
+                val batch = db.batch()
+                chunk.forEach { batch.delete(it.reference) }
+                batch.commit().addOnFailureListener { refusal("Could not clear", it) }
+            }
         }
     }
 

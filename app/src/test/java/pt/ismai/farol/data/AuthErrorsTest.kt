@@ -1,6 +1,7 @@
 package pt.ismai.farol.data
 
 import com.google.firebase.FirebaseNetworkException
+import com.google.firebase.FirebaseTooManyRequestsException
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
 import com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException
@@ -31,6 +32,17 @@ class AuthErrorsTest {
     @Test fun aWrongPasswordWhenDeleting_isWrongPassword_andOtherErrorsKeepTheirMeaning() {
         assertEquals(AuthError.WRONG_PASSWORD, reauthErrorFor(FirebaseAuthInvalidCredentialsException("c", "m")))
         assertEquals(AuthError.NO_INTERNET, reauthErrorFor(FirebaseNetworkException("offline")))
+    }
+
+    @Test fun tooManyAttempts_aBadEmail_andADisabledAccount_haveTheirOwnAnswers() {
+        assertEquals(AuthError.TOO_MANY_REQUESTS, authErrorFor(FirebaseTooManyRequestsException("m")))
+        assertEquals(
+            AuthError.INVALID_EMAIL,
+            authErrorFor(FirebaseAuthInvalidCredentialsException("ERROR_INVALID_EMAIL", "m")),
+        )
+        val disabled = FirebaseAuthInvalidUserException("ERROR_USER_DISABLED", "m")
+        assertEquals(AuthError.USER_DISABLED, authErrorFor(disabled))
+        assertEquals("not a wrong password", AuthError.USER_DISABLED, reauthErrorFor(disabled))
     }
 
     @Test fun recentLogin_network_andFallback() {

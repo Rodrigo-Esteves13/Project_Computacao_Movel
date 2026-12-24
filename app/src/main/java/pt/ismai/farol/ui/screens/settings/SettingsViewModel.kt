@@ -44,7 +44,7 @@ data class DailyCheckView(val checked: Boolean, val blocked: Boolean)
 
 /**
  * [saved]: the stored choice, which the switch always shows so it can be turned off.
- * [notificationsAllowed]: NotificationManagerCompat.areNotificationsEnabled. [askedAndDenied]: the
+ * [notificationsAllowed]: favoriteAlertsAllowed. [askedAndDenied]: the
  * user just refused the permission. Without notifications nothing is checked: the explanation
  * appears once the user wants the check on.
  */
@@ -79,6 +79,16 @@ class SettingsViewModel(
 
     private val _deleting = MutableStateFlow(false)
     val deleting: StateFlow<Boolean> = _deleting.asStateFlow()
+
+    init {
+        // A deletion started by a screen that is gone is still shown by this one.
+        viewModelScope.launch(errorHandler) {
+            auth.deletionState.collect {
+                _deleting.value = it.running
+                _accountError.value = it.error
+            }
+        }
+    }
 
     /** The daily check belongs to the account: the next one to sign in on this device must not inherit it. */
     fun signOut() {
@@ -120,6 +130,7 @@ class SettingsViewModel(
     }
 
     fun dismissAccountError() {
+        auth.dismissDeletionError()
         _accountError.value = null
     }
 

@@ -3,17 +3,22 @@ package pt.ismai.farol
 import pt.ismai.farol.data.remote.CveDbApi
 import android.content.Context
 import android.util.Log
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.shareIn
+import pt.ismai.farol.data.auth.uidsAfterCleanup
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -55,6 +60,8 @@ import pt.ismai.farol.util.AndroidTexts
 
 private const val TAG = "Farol"
 private const val KEY_WAIT_MS = 3_000L
+private const val REFRESH_WAIT_MS = 15_000L
+private val LAST_UID_KEY = stringPreferencesKey("last_uid")
 
 private object NoApiKeys : ApiKeyRepository {
     override val virusTotalKey: Flow<String?> = flowOf("")
@@ -78,7 +85,7 @@ class AppContainer(context: Context) {
     val scoreSettings: ScoreSettingsRepository by lazy { settingsStore }
 
     private val settingsStore: SettingsRepositoryImpl by lazy {
-        val remote = if (firebaseConfigured) FirestoreRemoteSettings(FirebaseFirestore.getInstance(), signedInUid) { firestoreStore.erasing } else null
+        val remote = if (firebaseConfigured) FirestoreRemoteSettings(FirebaseFirestore.getInstance(), signedInUid, ::saveRefused) { firestoreStore.erasing } else null
         SettingsRepositoryImpl(appContext.farolDataStore, remote).also { repository ->
             if (remote != null) scope.launch { repository.sync() }
         }
@@ -105,9 +112,49 @@ class AppContainer(context: Context) {
         }
     }
 
-    /** The signed-in account's uid, or null; shared by everything stored per account. */
-    private val signedInUid by lazy {
-        auth.session.map { (it as? AuthSession.SignedIn)?.user?.uid }.distinctUntilChanged()
+    /**
+     * The signed-in account's uid, or null; shared by everything stored per account. It only changes
+     * after what the previous account left on the device is gone.
+     */
+    private val signedInUid: Flow<String?> by lazy {
+        auth.session.uidsAfterCleanup(
+            lastUid = { appContext.farolDataStore.data.first()[LAST_UID_KEY] },
+            clean = {
+                scoreSettings.forgetScoreSettings()
+                dailyCheck.disable()
+                settings.setDailyCheck(false)
+            },
+            remember = { uid ->
+                appContext.farolDataStore.edit { if (uid == null) it.remove(LAST_UID_KEY) else it[LAST_UID_KEY] = uid }
+            },
+        ).shareIn(scope, SharingStarted.Eagerly, replay = 1)
+    }
+
+    /** The signed-in uid once the session is known and the clean-up of another account is done. */
+    internal suspend fun currentUid(): String? {
+        if (!firebaseConfigured) return null
+        signedInUid.first()
+        val session = auth.session.first { it !is AuthSession.Loading }
+        return (session as? AuthSession.SignedIn)?.user?.uid
+    }
+
+    /** Brings the favorites up to date with the server, if it answers; otherwise the cache is used. */
+    internal suspend fun refreshFavorites() {
+        if (!firebaseConfigured) return
+        try {
+            withTimeoutOrNull(REFRESH_WAIT_MS) { firestoreStore.refreshFavorites() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not refresh the favorites", e)
+        }
+    }
+
+    /** Refused saves of the settings and the key; the store reports its own. */
+    private val refusedSaves = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    private fun saveRefused() {
+        refusedSaves.tryEmit(Unit)
     }
 
     private val firestoreStore: FirestoreAnalysisStore by lazy {
@@ -126,7 +173,7 @@ class AppContainer(context: Context) {
     /** The signed-in user's own VirusTotal key; without Firebase there is no account to keep one. */
     val apiKeys: ApiKeyRepository by lazy {
         if (firebaseConfigured) {
-            FirestoreApiKeyStore(FirebaseFirestore.getInstance(), signedInUid) { firestoreStore.erasing }
+            FirestoreApiKeyStore(FirebaseFirestore.getInstance(), signedInUid, ::saveRefused) { firestoreStore.erasing }
         } else {
             NoApiKeys
         }
@@ -147,7 +194,7 @@ class AppContainer(context: Context) {
     val analysisRepository: AnalysisRepository by lazy {
         val texts = AndroidDataTexts(appContext)
         val domainTexts = AndroidTexts(appContext)
-        AnalysisRepositoryImpl(
+        val repository = AnalysisRepositoryImpl(
             checkers = Checkers(
                 dns = createApi<DnsApi>(okHttp, DnsApi.BASE_URL),
                 internetDb = createApi<InternetDbApi>(okHttp, InternetDbApi.BASE_URL),
@@ -167,5 +214,13 @@ class AppContainer(context: Context) {
             domainTexts = domainTexts,
             scoreSettings = { scoreSettings.scoreSettings.first() },
         )
+        object : AnalysisRepository by repository {
+            override val saveFailures = merge(store.saveFailures, refusedSaves)
+        }
+    }
+
+    // Last, so everything above exists: the clean-up between accounts runs from the start.
+    init {
+        if (firebaseConfigured) signedInUid
     }
 }

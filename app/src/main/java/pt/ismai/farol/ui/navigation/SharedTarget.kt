@@ -10,6 +10,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -43,7 +44,12 @@ internal fun NavController.openShared(target: String) {
  * after either answer.
  */
 @Composable
-internal fun SharedTargetPrompt(nav: NavController, targets: List<String>, onHandled: () -> Unit) {
+internal fun SharedTargetPrompt(
+    nav: NavController,
+    targets: List<String>,
+    onHandled: () -> Unit,
+    ignoredLinks: Int = 0,
+) {
     var picked by rememberSaveable(targets) { mutableStateOf(targets.singleOrNull()) }
     val several = targets.size > 1
     AlertDialog(
@@ -52,10 +58,19 @@ internal fun SharedTargetPrompt(nav: NavController, targets: List<String>, onHan
             Text(stringResource(if (several) R.string.share_choose_title else R.string.share_confirm_title))
         },
         text = {
-            if (several) {
-                TargetChoice(targets, picked) { picked = it }
-            } else {
-                Text(stringResource(R.string.share_confirm_text, targets.first()))
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                if (ignoredLinks > 0) {
+                    Text(
+                        stringResource(R.string.link_ignored, ignoredLinks),
+                        Modifier.padding(bottom = 8.dp),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                if (several) {
+                    TargetChoice(targets, picked) { picked = it }
+                } else {
+                    Text(stringResource(R.string.share_confirm_text, targets.first()))
+                }
             }
         },
         confirmButton = {

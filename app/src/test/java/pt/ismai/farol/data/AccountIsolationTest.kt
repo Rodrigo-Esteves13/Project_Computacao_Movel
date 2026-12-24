@@ -1,11 +1,17 @@
 package pt.ismai.farol.data
 
 import kotlin.random.Random
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import pt.ismai.farol.data.auth.uidsAfterCleanup
+import pt.ismai.farol.domain.AuthSession
+import pt.ismai.farol.domain.AuthUser
 import pt.ismai.farol.data.firestore.canWrite
 import pt.ismai.farol.data.firestore.newAnalysisId
 import pt.ismai.farol.work.mayNotify
@@ -29,6 +35,28 @@ class AccountIsolationTest {
         assertNotEquals(first, second)
         // Still a plain number, as the security rules and the routes expect.
         assertEquals(first, first.toString().toLong())
+    }
+
+    /** The clean-ups made while the session takes [states], with [saved] left from before. */
+    private fun cleanUps(saved: String?, vararg states: AuthSession): Pair<Int, String?> = runBlocking {
+        var last = saved
+        var cleaned = 0
+        flowOf(*states).uidsAfterCleanup({ last }, { cleaned++ }, { last = it }).toList()
+        cleaned to last
+    }
+
+    private fun signedIn(uid: String) = AuthSession.SignedIn(AuthUser(uid, null))
+
+    @Test fun whatAnAccountLeftIsRemovedHoweverItsSessionEnded() {
+        assertEquals("signed out", 1 to null, cleanUps("A", AuthSession.SignedOut))
+        assertEquals("another account after the app was closed", 1 to "B", cleanUps("A", signedIn("B")))
+        assertEquals("out and in again", 1 to "B", cleanUps(null, signedIn("A"), AuthSession.SignedOut, signedIn("B")))
+    }
+
+    @Test fun nothingIsRemovedAtStartUp_norForTheSameAccount() {
+        assertEquals(0 to "A", cleanUps("A", AuthSession.Loading))
+        assertEquals(0 to "A", cleanUps("A", AuthSession.Loading, signedIn("A")))
+        assertEquals(0 to "A", cleanUps(null, AuthSession.SignedOut, signedIn("A")))
     }
 
     @Test fun theWorkerOnlyNotifiesTheAccountThatRanIt() {

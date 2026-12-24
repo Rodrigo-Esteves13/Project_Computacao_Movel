@@ -51,4 +51,22 @@ class SharedTextTest {
         // The second address must not hide behind the first because it has no "https://".
         assertEquals(listOf("dhl.com", "parcel.example"), SharedText.extractTargets("https://dhl.com/pt pay at parcel.example"))
     }
+
+    @Test fun wordsThatOnlyLookLikeDomainsAreLeftOut() {
+        assertNull(SharedText.extractTarget("obrigado.Clique aqui"))
+        assertNull(SharedText.extractTarget("Veja a fatura.pdf em anexo"))
+        assertEquals(listOf("ctt-pt.com"), SharedText.extractTargets("retida.Pague aqui https://ctt-pt.com/a"))
+    }
+
+    @Test fun punctuationAroundAnAddressIsDropped() {
+        assertEquals("ctt-pt.com", SharedText.extractTarget("Pague em:ctt-pt.com/x"))
+        assertEquals("ctt.pt", SharedText.extractTarget("ver \u201cctt.pt\u201d hoje"))
+        assertEquals("evil.com", SharedText.extractTarget("https://evil.com\u201d"))
+        assertEquals("ctt.pt", SharedText.extractTarget("https://ctt.pt.Obrigado"))
+    }
+
+    @Test fun linksLeftOutAreCounted() {
+        assertEquals(1, SharedText.ignoredLinks("https://real.pt e http://3232235777x/x"))
+        assertEquals(0, SharedText.ignoredLinks("https://real.pt"))
+    }
 }

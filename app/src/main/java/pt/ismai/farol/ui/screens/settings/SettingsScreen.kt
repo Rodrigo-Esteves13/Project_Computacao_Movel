@@ -1,5 +1,9 @@
 package pt.ismai.farol.ui.screens.settings
 
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.semantics.contentType
+import pt.ismai.farol.work.favoriteAlertsAllowed
 import androidx.compose.foundation.layout.heightIn
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import pt.ismai.farol.ui.components.setUiVibration
@@ -80,7 +84,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.semantics.semantics
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -131,6 +134,10 @@ fun SettingsScreen(
                 val ready = state as SettingsUiState.Ready
                 SettingsCard { LinksSection() }
                 SettingsCard { ThemeSection(ready.theme, vm::chooseTheme) }
+                // Before the advanced cards: most people who change anything here are after the key.
+                if (ready.session is AuthSession.SignedIn) {
+                    SettingsCard { VirusTotalSection(ready.hasVirusTotalKey, vm::saveVirusTotalKey) }
+                }
                 SettingsCard { TimeoutSection(ready.timeoutSeconds, vm::chooseTimeout) }
                 SettingsCard { ScoreSection(onScoreSettings) }
                 SettingsCard { SoundsSection() }
@@ -138,12 +145,11 @@ fun SettingsScreen(
                 if (ready.session is AuthSession.SignedIn) {
                     SettingsCard { DailyCheckSection(ready.dailyCheck, vm::chooseDailyCheck) }
                 }
-                if (ready.session is AuthSession.SignedIn) {
-                    SettingsCard { VirusTotalSection(ready.hasVirusTotalKey, vm::saveVirusTotalKey) }
-                }
                 (ready.session as? AuthSession.SignedIn)?.let {
                     SettingsCard { AccountSection(it.user.email.orEmpty(), vm) }
                 }
+            } else {
+                CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
             }
             SettingsCard { AboutPrivacy() }
         }
@@ -280,7 +286,7 @@ internal fun VirusTotalSection(hasKey: Boolean, onSave: (String) -> Unit) {
 @Composable
 private fun DailyCheckSection(saved: Boolean, onChoose: (Boolean) -> Unit) {
     val context = LocalContext.current
-    fun notificationsAllowed() = NotificationManagerCompat.from(context).areNotificationsEnabled()
+    fun notificationsAllowed() = favoriteAlertsAllowed(context)
     var allowed by remember { mutableStateOf(notificationsAllowed()) }
     var denied by rememberSaveable { mutableStateOf(false) }
     // The user can block the notifications in the system settings at any time: read again on return.
@@ -374,7 +380,7 @@ internal fun DeleteAccountDialog(onConfirm: (password: String) -> Unit, onCancel
         onDismissRequest = onCancel,
         title = { Text(stringResource(R.string.settings_delete_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.settings_delete_text))
                 OutlinedTextField(
                     value = password,
@@ -383,7 +389,7 @@ internal fun DeleteAccountDialog(onConfirm: (password: String) -> Unit, onCancel
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Password },
                 )
             }
         },
@@ -401,6 +407,12 @@ internal fun DeleteAccountDialog(onConfirm: (password: String) -> Unit, onCancel
 @Composable
 private fun AboutPrivacy() {
     SectionTitle(R.string.settings_about, Icons.Filled.Info)
+    AboutRows()
+}
+
+/** Also shown by the account screen, before there is an account. */
+@Composable
+internal fun AboutRows() {
     ABOUT_SECTIONS.forEach { AboutRow(it) }
 }
 

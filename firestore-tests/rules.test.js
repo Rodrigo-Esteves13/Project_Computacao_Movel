@@ -3,7 +3,9 @@
 import { readFileSync } from 'node:fs';
 import { after, before, beforeEach, test } from 'node:test';
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { deleteDoc, doc, getDoc, setDoc, setLogLevel } from 'firebase/firestore';
+import {
+  collection, collectionGroup, deleteDoc, doc, getDoc, getDocs, setDoc, setLogLevel,
+} from 'firebase/firestore';
 
 let env;
 let owner;
@@ -138,4 +140,42 @@ test('score settings are saved only in their encoded form', async () => {
   await assertFails(setDoc(ref, { score: '21.8,17.4,17.4,17.4,13.0,13.1,40,60,40,60' }, { merge: true }));
   await assertFails(setDoc(ref, { score: '21.8,17.4,17.4,17.4,13.0,13.0,101,60,40,60' }, { merge: true }));
   await assertFails(setDoc(ref, { score: 100 }, { merge: true }));
+});
+
+test('only the owner lists history, favorites and settings, and nobody across accounts', async () => {
+  await seed('users/alice/analyses/1', analysis);
+  for (const name of ['analyses', 'favorites', 'settings']) {
+    const path = `users/alice/${name}`;
+    await assertSucceeds(getDocs(collection(owner, path)));
+    await assertFails(getDocs(collection(stranger, path)));
+    await assertFails(getDocs(collection(anonymous, path)));
+    await assertFails(getDocs(collectionGroup(owner, name)));
+    await assertFails(getDocs(collectionGroup(stranger, name)));
+  }
+});
+
+test('the largest values the app can write are accepted', async () => {
+  // The app's ids have 16 digits (milliseconds times 1000); the rules allow up to 19.
+  for (const id of ['1700000000000999', '9'.repeat(19)]) {
+    await assertSucceeds(save(owner, `users/alice/analyses/${id}`, analysis));
+  }
+  await assertSucceeds(save(owner, 'users/alice/analyses/2', {
+    ...analysis, target: 'a'.repeat(253), type: 'IP', score: 100, resultJson: 'a'.repeat(100000),
+  }));
+  await assertSucceeds(save(owner, 'users/alice/analyses/3', { ...analysis, score: 0 }));
+  const name = 'a'.repeat(253);
+  await assertSucceeds(save(owner, `users/alice/favorites/${name}`, { ...favorite, target: name }));
+  await assertSucceeds(save(owner, 'users/alice/settings/virustotal', { key: 'a'.repeat(128) }));
+});
+
+test('the three preferences are saved together, at their limits', async () => {
+  const path = 'users/alice/settings/preferences';
+  const score = '100.0,0.0,0.0,0.0,0.0,0.0,100,100,100,100';
+  await assertSucceeds(save(owner, path, { theme: 'SYSTEM', timeoutSeconds: 1, score }));
+  await assertSucceeds(save(owner, path, { theme: 'DARK', timeoutSeconds: 120, score }));
+  for (let cap = 6; cap < 10; cap += 1) {
+    const parts = score.split(',');
+    parts[cap] = '101';
+    await assertFails(save(owner, path, { score: parts.join(',') }));
+  }
 });

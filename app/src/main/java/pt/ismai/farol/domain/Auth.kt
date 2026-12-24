@@ -1,6 +1,7 @@
 package pt.ismai.farol.domain
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
 data class AuthUser(val uid: String, val email: String?)
 
@@ -26,8 +27,15 @@ enum class AuthError {
     WRONG_PASSWORD,
     /** The deletion stopped after erasing started: some data may be gone, some may remain. */
     DELETION_INCOMPLETE,
+    TOO_MANY_REQUESTS,
+    /** The server refuses the email address itself. */
+    INVALID_EMAIL,
+    USER_DISABLED,
     UNKNOWN,
 }
+
+/** A deletion of the account: still [running], or ended with [error]. */
+data class DeletionState(val running: Boolean = false, val error: AuthError? = null)
 
 /** Failure of an account operation; [error] is what the UI turns into a message. */
 class AuthException(val error: AuthError, cause: Throwable? = null) : Exception(error.name, cause)
@@ -46,6 +54,11 @@ interface AuthRepository {
 
     /** Deletes the account and everything stored under it, after [password] is confirmed again. */
     suspend fun deleteAccount(password: String): Result<Unit>
+
+    /** Outlives the screen that asked for the deletion. */
+    val deletionState: Flow<DeletionState> get() = emptyFlow()
+
+    fun dismissDeletionError() = Unit
 }
 
 /** Local checks done before any request is made. */

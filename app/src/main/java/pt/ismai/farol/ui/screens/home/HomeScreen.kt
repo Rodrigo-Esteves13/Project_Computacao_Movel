@@ -1,5 +1,6 @@
 package pt.ismai.farol.ui.screens.home
 
+import androidx.compose.material3.TextButton
 import pt.ismai.farol.ui.components.rememberFeedback
 import pt.ismai.farol.ui.components.Cue
 import androidx.annotation.StringRes
@@ -10,7 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -48,6 +49,7 @@ import pt.ismai.farol.domain.model.CheckState
 
 private val SPACING = 16.dp
 private val EMPTY_HEIGHT = 220.dp
+private const val EXAMPLE = "example.com"
 
 @Composable
 fun HomeScreen(
@@ -126,7 +128,13 @@ private fun HomeContent(
             item { Box(Modifier.fillMaxWidth(), Alignment.Center) { CircularProgressIndicator() } }
         } else if (latest.isEmpty()) {
             item {
-                EmptyState(Icons.Filled.History, stringResource(R.string.home_no_analyses), Modifier.height(EMPTY_HEIGHT))
+                // A minimum: with large text the sentence needs more than the usual height.
+                EmptyState(Icons.Filled.History, stringResource(R.string.home_no_analyses), Modifier.heightIn(min = EMPTY_HEIGHT))
+            }
+            item {
+                TextButton(onClick = { onTextChange(EXAMPLE); onAnalyze() }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.home_try_example, EXAMPLE))
+                }
             }
         } else {
             items(latest, key = { it.id }) { AnalysisListItem(it) { onOpenAnalysis(it.id, it.target) } }

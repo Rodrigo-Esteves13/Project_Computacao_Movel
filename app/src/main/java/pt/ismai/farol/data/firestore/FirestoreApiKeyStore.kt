@@ -29,6 +29,8 @@ internal class FirestoreApiKeyStore(
     private val db: FirebaseFirestore,
     /** The signed-in account's uid, or null when nobody is signed in. */
     private val uid: Flow<String?>,
+    /** Called when the server refuses a save. */
+    private val onRefused: () -> Unit,
     /** The account being deleted, if any: nothing new is written for it. */
     private val erasing: () -> String?,
 ) : ApiKeyRepository {
@@ -64,6 +66,9 @@ internal class FirestoreApiKeyStore(
         if (owner == erasing()) return
         val clean = cleanApiKey(key)
         val task = if (clean.isEmpty()) document(owner).delete() else document(owner).set(mapOf(FIELD_KEY to clean))
-        task.addOnFailureListener { Log.w(TAG, "Could not save the key", it) }
+        task.addOnFailureListener {
+            Log.w(TAG, "Could not save the key", it)
+            onRefused()
+        }
     }
 }

@@ -11,6 +11,8 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -26,7 +28,8 @@ import pt.ismai.farol.EXTRA_OPEN_FAVORITES
 import pt.ismai.farol.FarolApp
 import pt.ismai.farol.MainActivity
 import pt.ismai.farol.R
-import pt.ismai.farol.domain.AuthSession
+import pt.ismai.farol.data.repository.farolDataStore
+import pt.ismai.farol.domain.AnalysisRepository
 import pt.ismai.farol.domain.FavoriteAlerts
 import pt.ismai.farol.domain.SettingsRepository
 import pt.ismai.farol.domain.model.ErrorType
@@ -41,7 +44,72 @@ private const val TIME_BUDGET_MS = 8 * 60 * 1000L
 /** The alert names the favorites of the account that ran the check: never show it to another one. */
 internal fun mayNotify(startUid: String?, currentUid: String?): Boolean = startUid != null && startUid == currentUid
 
-private fun AuthSession.uid(): String? = (this as? AuthSession.SignedIn)?.user?.uid
+private const val MAX_ATTEMPTS = 3
+
+/** A repeated round leaves alone what was analyzed this recently. */
+private const val SKIP_RECENT_MS = 6 * 60 * 60 * 1000L
+
+/** False when the alert could not be shown: notifications off, or only the channel of the favorites. */
+fun favoriteAlertsAllowed(context: Context): Boolean {
+    val manager = NotificationManagerCompat.from(context)
+    return manager.areNotificationsEnabled() &&
+        manager.getNotificationChannel(CHANNEL_ID)?.importance != NotificationManager.IMPORTANCE_NONE
+}
+
+/** What one run of the daily check decides, apart from Android, so it can be tested. */
+internal class DailyRound(
+    private val uid: suspend () -> String?,
+    private val settings: SettingsRepository,
+    private val job: DailyCheckJob,
+    private val repository: AnalysisRepository,
+    private val alertsAllowed: () -> Boolean,
+    private val refresh: suspend () -> Unit,
+    /** When the changes of this account were last looked at, or null. */
+    private val lastRound: suspend (uid: String) -> Long?,
+    private val saveLastRound: suspend (uid: String, time: Long) -> Unit,
+    private val alert: (changed: List<FavoriteInfo>, runId: Int) -> Unit,
+    private val now: () -> Long = System::currentTimeMillis,
+) {
+    /** [attempt] counts from 0. True to try again later. */
+    suspend fun run(attempt: Int): Boolean {
+        val account = uid()
+        if (account == null) {
+            // Favorites live in an account: without one the daily check has nothing to do.
+            stopDailyCheck(settings, job)
+            return false
+        }
+        if (!settings.dailyCheck.first() || !alertsAllowed()) return false
+
+        val startedAt = now()
+        // Saved at once the first time: a round cut short must not lose what it found.
+        val since = lastRound(account) ?: startedAt.also { saveLastRound(account, it) }
+        val mayRetry = attempt < MAX_ATTEMPTS - 1
+        var tryLater = false
+        refresh()
+        try {
+            // Android stops a job after ten minutes: stop earlier and leave the rest for the next run.
+            val skip = if (attempt > 0) startedAt - SKIP_RECENT_MS else null
+            withTimeoutOrNull(TIME_BUDGET_MS) { repository.recheckFavorites(skip).collect { } }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: FarolException) {
+            // No connection, rate limit or unreadable data: try again later with WorkManager's back-off.
+            tryLater = e.type == ErrorType.NO_INTERNET || e.type == ErrorType.RATE_LIMITED ||
+                e.type == ErrorType.DATA_UNAVAILABLE
+        }
+        // The account may have changed during the run: its favorites are not this account's alert.
+        if (!mayNotify(account, uid())) return false
+        // Also after a cut-short run: what was already found is told now.
+        val changed = try {
+            repository.changesSince(since)
+        } catch (e: FarolException) {
+            return mayRetry
+        }
+        if (changed.isNotEmpty()) alert(changed, startedAt.toInt())
+        saveLastRound(account, now())
+        return tryLater && mayRetry
+    }
+}
 
 /**
  * Re-checks the favorites of the signed-in account and notifies the user if any changed.
@@ -52,41 +120,20 @@ class FavoritesWorker(context: Context, params: WorkerParameters) : CoroutineWor
 
     override suspend fun doWork(): Result {
         val container = (applicationContext as FarolApp).container
-        val session = container.auth.session.first { it !is AuthSession.Loading }
-        val uid = session.uid()
-        if (uid == null) {
-            // Favorites live in an account: without one the daily check has nothing to do.
-            stopDailyCheck(container.settings, container.dailyCheck)
-            return Result.success()
-        }
-        if (!container.settings.dailyCheck.first()) return Result.success()
-        if (!NotificationManagerCompat.from(applicationContext).areNotificationsEnabled()) return Result.success()
-
-        val startedAt = System.currentTimeMillis()
-        val repository = container.analysisRepository
-        var tryLater = false
-        try {
-            // Android stops a job after ten minutes: stop earlier and leave the rest for the next run.
-            withTimeoutOrNull(TIME_BUDGET_MS) { repository.recheckFavorites().collect { } }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: FarolException) {
-            // No connection, rate limit or unreadable data: try again later with WorkManager's back-off.
-            tryLater = e.type == ErrorType.NO_INTERNET || e.type == ErrorType.RATE_LIMITED ||
-                e.type == ErrorType.DATA_UNAVAILABLE
-        }
-        // The account may have changed during the run: its favorites are not this account's alert.
-        val now = container.auth.session.first { it !is AuthSession.Loading }
-        if (!mayNotify(uid, now.uid())) return Result.success()
-        // Also after a cut-short run: what was already found would not show as new next time.
-        val favorites = try {
-            repository.favorites().first()
-        } catch (e: FarolException) {
-            return Result.retry()
-        }
-        val changed = FavoriteAlerts.changedSince(favorites, startedAt)
-        if (changed.isNotEmpty()) showFavoriteAlert(applicationContext, changed, runId = startedAt.toInt())
-        return if (tryLater) Result.retry() else Result.success()
+        val dataStore = applicationContext.farolDataStore
+        fun lastKey(uid: String) = longPreferencesKey("last_round_$uid")
+        val round = DailyRound(
+            uid = container::currentUid,
+            settings = container.settings,
+            job = container.dailyCheck,
+            repository = container.analysisRepository,
+            alertsAllowed = { favoriteAlertsAllowed(applicationContext) },
+            refresh = container::refreshFavorites,
+            lastRound = { dataStore.data.first()[lastKey(it)] },
+            saveLastRound = { uid, time -> dataStore.edit { it[lastKey(uid)] = time } },
+            alert = { changed, runId -> showFavoriteAlert(applicationContext, changed, runId) },
+        )
+        return if (round.run(runAttemptCount)) Result.retry() else Result.success()
     }
 }
 

@@ -20,6 +20,7 @@ import pt.ismai.farol.R
 import pt.ismai.farol.ui.components.Cue
 import pt.ismai.farol.ui.components.rememberFeedback
 import pt.ismai.farol.util.Browser
+import pt.ismai.farol.util.linkHost
 
 private const val LINK_LINES = 3
 
@@ -34,13 +35,22 @@ internal fun LinkDialog(
     onCancel: () -> Unit,
 ) {
     val feedback = rememberFeedback()
+    val parsed = linkHost(link)
+    val site = target ?: parsed.host
+    // Two apps with the same name: the package tells which is which.
+    val repeated = browsers.groupBy { it.name }.filterValues { it.size > 1 }.keys
     AlertDialog(
         onDismissRequest = onCancel,
         title = { Text(stringResource(R.string.link_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
-                target?.let {
-                    Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleLarge)
+                if (site != null) {
+                    Text(site, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleLarge)
+                } else {
+                    Text(stringResource(R.string.link_no_host), color = MaterialTheme.colorScheme.error)
+                }
+                if (parsed.hasUserInfo) {
+                    Text(stringResource(R.string.link_userinfo_warning), color = MaterialTheme.colorScheme.error)
                 }
                 Text(link, maxLines = LINK_LINES, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
                 Text(stringResource(if (target == null) R.string.link_no_target else R.string.link_text))
@@ -51,7 +61,12 @@ internal fun LinkDialog(
                 }
                 browsers.forEach { browser ->
                     OutlinedButton(onClick = { onBrowser(browser) }, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.link_open_in, browser.name))
+                        val name = if (browser.name in repeated) {
+                            stringResource(R.string.link_browser_package, browser.name, browser.packageName)
+                        } else {
+                            browser.name
+                        }
+                        Text(stringResource(R.string.link_open_in, name))
                     }
                 }
             }

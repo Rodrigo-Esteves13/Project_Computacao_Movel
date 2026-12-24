@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ActivityInfo
 import android.net.Uri
+import android.os.SystemClock
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -16,6 +17,7 @@ import androidx.lifecycle.Lifecycle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -26,6 +28,7 @@ import pt.ismai.farol.FarolApp
 import pt.ismai.farol.LinkActivity
 import pt.ismai.farol.MainActivity
 import pt.ismai.farol.util.browsers
+import pt.ismai.farol.util.linkHost
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -90,6 +93,32 @@ class LinkActivityTest {
             compose.onNodeWithText("Analyze with Farol").assertDoesNotExist()
             compose.onNodeWithText("Open in Other").assertIsDisplayed()
         }
+    }
+
+    @Test fun theRealHostIsReadEvenWhenFarolCannotAnalyzeIt() {
+        val trap = linkHost("https://www.paypal.com:login@my_host.evil.example/")
+        assertEquals("my_host.evil.example", trap.host)
+        assertTrue(trap.hasUserInfo)
+        assertEquals("2130706433", linkHost("https://a.com@2130706433/x").host)
+        assertEquals("[::1]", linkHost("http://[::1]:8080/").host)
+        assertEquals("evil.example", linkHost("https:\\\\evil.example\\@good.example").host)
+        assertEquals("xn--pypal-4ve.com", linkHost("https://p\u0430ypal.com/").host)
+        assertNull(linkHost("https://a b/").host)
+        assertFalse(linkHost("https://site.example/a@b").hasUserInfo)
+    }
+
+    @Test fun aTrickLink_showsItsHostAndAWarning() {
+        tap("https://www.paypal.com@my_host.evil.example/").use {
+            waitFor("my_host.evil.example")
+            compose.onNodeWithText("The text before the @ sign is not the site.", substring = true).assertIsDisplayed()
+        }
+    }
+
+    @Test fun anAcceptedSiteExpiresAfterAWhile() {
+        app.accept("a.example")
+        assertFalse(app.acceptedExpired())
+        assertTrue(app.acceptedExpired(SystemClock.elapsedRealtime() + 6 * 60 * 1000L))
+        app.clearAccepted()
     }
 
     @Test fun anythingButAWebLink_isIgnored() {

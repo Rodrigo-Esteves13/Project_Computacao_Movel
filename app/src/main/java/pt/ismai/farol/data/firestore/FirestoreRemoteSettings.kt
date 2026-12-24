@@ -2,6 +2,7 @@ package pt.ismai.farol.data.firestore
 
 import android.util.Log
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.awaitClose
@@ -29,6 +30,8 @@ internal class FirestoreRemoteSettings(
     private val db: FirebaseFirestore,
     /** The signed-in account's uid, or null when nobody is signed in. */
     private val uid: Flow<String?>,
+    /** Called when the server refuses a save. */
+    private val onRefused: () -> Unit,
     /** The account being deleted, if any: nothing new is written for it. */
     private val erasing: () -> String?,
 ) : RemoteSettings {
@@ -38,7 +41,8 @@ internal class FirestoreRemoteSettings(
     override fun observe(): Flow<SyncedSettings?> = uid.flatMapLatest { id ->
         if (id == null) emptyFlow() else callbackFlow {
             val snapshots = SettingsSnapshots()
-            val registration = document(id).addSnapshotListener { snapshot, error ->
+            // With metadata changes: a server that confirms "no document" changes nothing else.
+            val registration = document(id).addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
                 when {
                     error != null -> {
                         Log.w(TAG, "Listener failed", error)
@@ -68,6 +72,9 @@ internal class FirestoreRemoteSettings(
         val owner = uid.first() ?: return
         if (owner == erasing()) return
         document(owner).set(SettingsMapper.toMap(settings), SetOptions.merge())
-            .addOnFailureListener { Log.w(TAG, "Could not save the settings", it) }
+            .addOnFailureListener {
+                Log.w(TAG, "Could not save the settings", it)
+                onRefused()
+            }
     }
 }

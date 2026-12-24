@@ -1,5 +1,9 @@
 package pt.ismai.farol.ui.screens.auth
 
+import androidx.compose.material3.AlertDialog
+import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.semantics.contentType
+import pt.ismai.farol.ui.screens.settings.AboutRows
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -54,18 +58,19 @@ fun AuthScreen(viewModel: AuthViewModel) {
                 .verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         ) {
+            Text(stringResource(R.string.auth_subtitle), style = MaterialTheme.typography.bodyLarge)
             Text(
                 stringResource(if (ui.registering) R.string.auth_title_register else R.string.auth_title_sign_in),
                 modifier = Modifier.semantics { heading() },
                 style = MaterialTheme.typography.headlineMedium,
             )
-            Text(stringResource(R.string.auth_subtitle), style = MaterialTheme.typography.bodyMedium)
             AuthField(
                 label = R.string.auth_email,
                 value = ui.email,
                 onChange = viewModel::changeEmail,
                 error = ui.emailError,
                 keyboardType = KeyboardType.Email,
+                contentType = ContentType.EmailAddress,
                 imeAction = ImeAction.Next,
             )
             AuthField(
@@ -74,6 +79,7 @@ fun AuthScreen(viewModel: AuthViewModel) {
                 onChange = viewModel::changePassword,
                 error = ui.passwordError,
                 keyboardType = KeyboardType.Password,
+                contentType = if (ui.registering) ContentType.NewPassword else ContentType.Password,
                 imeAction = ImeAction.Done,
                 isPassword = true,
                 onDone = viewModel::submit,
@@ -109,7 +115,27 @@ fun AuthScreen(viewModel: AuthViewModel) {
                     ),
                 )
             }
+            AboutButton()
         }
+    }
+}
+
+/** The privacy information must be readable before an email is handed over. */
+@Composable
+private fun AboutButton() {
+    var open by rememberSaveable { mutableStateOf(false) }
+    TextButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.settings_about))
+    }
+    if (open) {
+        AlertDialog(
+            onDismissRequest = { open = false },
+            title = { Text(stringResource(R.string.settings_about)) },
+            text = { Column(Modifier.verticalScroll(rememberScrollState())) { AboutRows() } },
+            confirmButton = {
+                TextButton(onClick = { open = false }) { Text(stringResource(R.string.auth_about_close)) }
+            },
+        )
     }
 }
 
@@ -121,6 +147,7 @@ private fun AuthField(
     onChange: (String) -> Unit,
     @StringRes error: Int?,
     keyboardType: KeyboardType,
+    contentType: ContentType,
     imeAction: ImeAction,
     isPassword: Boolean = false,
     onDone: () -> Unit = {},
@@ -129,11 +156,14 @@ private fun AuthField(
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
-        modifier = Modifier.fillMaxWidth(),
+        // Tells the password manager what to fill in or save.
+        modifier = Modifier.fillMaxWidth().semantics { this.contentType = contentType },
         singleLine = true,
         label = { Text(stringResource(label)) },
         isError = error != null,
-        supportingText = error?.let { { Text(stringResource(it)) } },
+        supportingText = error?.let {
+            { Text(stringResource(it), Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+        },
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
         keyboardActions = KeyboardActions(onDone = { onDone() }),
         visualTransformation = if (isPassword && !visible) PasswordVisualTransformation() else VisualTransformation.None,

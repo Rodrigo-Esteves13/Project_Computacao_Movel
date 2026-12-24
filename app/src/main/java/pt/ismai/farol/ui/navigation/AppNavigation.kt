@@ -1,5 +1,6 @@
 package pt.ismai.farol.ui.navigation
 
+import android.widget.Toast
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.scaleOut
@@ -17,6 +18,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -32,6 +35,7 @@ import androidx.navigation.navArgument
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import pt.ismai.farol.AppContainer
+import pt.ismai.farol.R
 import pt.ismai.farol.domain.AnalysisRepository
 import pt.ismai.farol.domain.AuthSession
 import pt.ismai.farol.ui.screens.link.LinkIntro
@@ -68,6 +72,10 @@ fun MainProgram(
     /** The favorites notification was tapped; honoured once the user is past the sign-in screen. */
     openFavorites: Boolean = false,
     onFavoritesOpened: () -> Unit = {},
+    /** Links of the shared text that are not in [sharedTargets]. */
+    ignoredLinks: Int = 0,
+    /** [acceptedTarget] waited too long to be opened without asking. */
+    acceptedExpired: () -> Boolean = { false },
 ) {
     val session by container.auth.session.collectAsStateWithLifecycle(AuthSession.Loading)
     if (session is AuthSession.Loading) return
@@ -90,10 +98,24 @@ fun MainProgram(
             onFavoritesOpened()
         }
     }
+    val context = LocalContext.current
+    val resources = LocalResources.current
     LaunchedEffect(acceptedTarget, session) {
-        if (acceptedTarget != null && session !is AuthSession.SignedOut) {
-            navController.openShared(acceptedTarget)
+        if (acceptedTarget == null) return@LaunchedEffect
+        if (session is AuthSession.SignedOut) {
+            Toast.makeText(context, resources.getString(R.string.link_pending_sign_in, acceptedTarget), Toast.LENGTH_LONG).show()
+        } else {
+            if (acceptedExpired()) {
+                Toast.makeText(context, R.string.link_pending_expired, Toast.LENGTH_LONG).show()
+            } else {
+                navController.openShared(acceptedTarget)
+            }
             onAcceptedOpened()
+        }
+    }
+    LaunchedEffect(container) {
+        container.analysisRepository.saveFailures.collect {
+            Toast.makeText(context, R.string.error_save_failed, Toast.LENGTH_LONG).show()
         }
     }
     val entry by navController.currentBackStackEntryAsState()
@@ -109,7 +131,7 @@ fun MainProgram(
         }
     }
     if (sharedTargets.isNotEmpty() && session !is AuthSession.SignedOut) {
-        SharedTargetPrompt(navController, sharedTargets, onSharedHandled)
+        SharedTargetPrompt(navController, sharedTargets, onSharedHandled, ignoredLinks)
     }
     // On the home screen, so after the sign-in, and never over something the user came to do.
     LinkIntro(

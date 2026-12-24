@@ -26,6 +26,7 @@ import pt.ismai.farol.ui.theme.isDark
 
 private const val KEY_SHARED = "shared_target"
 private const val KEY_FAVORITES = "open_favorites"
+private const val KEY_IGNORED = "ignored_links"
 
 /** Set by the favorites notification: tapping it opens the Favorites screen. */
 const val EXTRA_OPEN_FAVORITES = "pt.ismai.farol.OPEN_FAVORITES"
@@ -33,6 +34,9 @@ const val EXTRA_OPEN_FAVORITES = "pt.ismai.farol.OPEN_FAVORITES"
 class MainActivity : ComponentActivity() {
     /** The domains or IP received from another app, waiting for the user to pick one or cancel. */
     private var sharedTargets by mutableStateOf<List<String>>(emptyList())
+
+    /** Links of that text that are not among [sharedTargets]. */
+    private var ignoredLinks by mutableStateOf(0)
 
     /** The favorites notification was tapped, waiting for the navigation to open the screen. */
     private var openFavorites by mutableStateOf(false)
@@ -47,7 +51,9 @@ class MainActivity : ComponentActivity() {
             // Still waiting, for example for a sign-in, when the screen was rotated.
             sharedTargets = savedInstanceState.getStringArrayList(KEY_SHARED).orEmpty()
             openFavorites = savedInstanceState.getBoolean(KEY_FAVORITES)
+            ignoredLinks = savedInstanceState.getInt(KEY_IGNORED)
         }
+        clearIntent()
         val app = applicationContext as FarolApp
         val container = app.container
         setContent {
@@ -66,10 +72,12 @@ class MainActivity : ComponentActivity() {
                         MainProgram(
                             container,
                             sharedTargets = sharedTargets,
+                            ignoredLinks = ignoredLinks,
                             onSharedHandled = { sharedTargets = emptyList() },
                             onCheckCopied = ::readCopied,
                             acceptedTarget = accepted,
-                            onAcceptedOpened = { app.acceptedTarget.value = null },
+                            onAcceptedOpened = app::clearAccepted,
+                            acceptedExpired = app::acceptedExpired,
                             openFavorites = openFavorites,
                             onFavoritesOpened = { openFavorites = false },
                         )
@@ -83,16 +91,31 @@ class MainActivity : ComponentActivity() {
         super.onSaveInstanceState(outState)
         outState.putStringArrayList(KEY_SHARED, ArrayList(sharedTargets))
         outState.putBoolean(KEY_FAVORITES, openFavorites)
+        outState.putInt(KEY_IGNORED, ignoredLinks)
     }
 
     /** The app is already open and the user shares another link to it, or taps the notification. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        setIntent(intent)
         readIntent(intent)
+        clearIntent()
+    }
+
+    /**
+     * Navigation reads the activity's intent by itself and follows its internal extras, which any app
+     * can send to open a result and start an analysis. It only ever sees one without extras or data.
+     * Action and type stay: the test tools recognise the activity by them.
+     */
+    private fun clearIntent() {
+        setIntent(Intent(this, MainActivity::class.java).setAction(intent.action).setType(intent.type))
     }
 
     private fun readIntent(intent: Intent) {
+        // Before Android 13, an extra of a class Farol does not have makes every read throw.
+        runCatching { readExtras(intent) }
+    }
+
+    private fun readExtras(intent: Intent) {
         if (intent.getBooleanExtra(EXTRA_OPEN_FAVORITES, false)) openFavorites = true
         readShared(intent)
     }
@@ -130,6 +153,7 @@ class MainActivity : ComponentActivity() {
             Toast.makeText(this, R.string.share_no_target, Toast.LENGTH_LONG).show()
         } else {
             sharedTargets = targets
+            ignoredLinks = SharedText.ignoredLinks(text.orEmpty())
         }
     }
 }

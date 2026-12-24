@@ -2,11 +2,12 @@
 <resources>
     <string name="home_subtitle">Look before you click.</string>
     <string name="home_analyze">Analyze</string>
-    <string name="home_error_invalid">Enter a domain (e.g. example.com) or a valid IPv4 address.</string>
+    <string name="home_error_invalid">Enter a web address, like example.com, or an IP address.</string>
     <string name="home_shortcut_network">My network</string>
     <string name="home_shortcut_copied">Check a copied message</string>
     <string name="home_shortcut_copied_how">In the message, touch and hold, choose Copy, then tap here.</string>
     <string name="home_latest">Latest analyses</string>
-    <string name="home_no_analyses">You have not analyzed anything yet. Type a domain or IP to get started.</string>
+    <string name="home_no_analyses">Nothing analyzed yet. Copy a message with a link and tap Check a copied message above, or try an example.</string>
+    <string name="home_try_example">Try %1$s</string>
     <string name="home_score_value">%1$d/100</string>
 </resources>
