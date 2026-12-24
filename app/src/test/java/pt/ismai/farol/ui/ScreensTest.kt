@@ -104,9 +104,9 @@ class ScreensTest {
         val auth = FakeAuth()
         val viewModel = AuthViewModel(auth, SavedStateHandle()) // outside the composable: it must not be rebuilt on recomposition
         compose.setContent { FarolTheme { AuthScreen(viewModel) } }
-        compose.onNode(signInButton()).performClick()
-        compose.onNodeWithText("Enter a valid email address.").assertIsDisplayed()
-        compose.onNodeWithText("The password needs at least 6 characters.").assertIsDisplayed()
+        compose.onNode(signInButton()).performScrollTo().performClick()
+        compose.onNodeWithText("Enter a valid email address.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("The password needs at least 6 characters.").performScrollTo().assertIsDisplayed()
         assertEquals(0, auth.signIns)
     }
 
@@ -116,7 +116,7 @@ class ScreensTest {
         compose.setContent { FarolTheme { AuthScreen(viewModel) } }
         compose.onNodeWithText("Email").performTextInput("a@b.com")
         compose.onNodeWithText("Password").performTextInput("secret123")
-        compose.onNode(signInButton()).performClick()
+        compose.onNode(signInButton()).performScrollTo().performClick()
         compose.waitForIdle()
         assertEquals(1, auth.signIns)
         assertEquals("a@b.com", auth.lastEmail)
@@ -125,9 +125,19 @@ class ScreensTest {
     @Test fun authScreen_switchToRegister_changesTheTitle() {
         val viewModel = AuthViewModel(FakeAuth(), SavedStateHandle()) // outside the composable: it must not be rebuilt on recomposition
         compose.setContent { FarolTheme { AuthScreen(viewModel) } }
-        compose.onNodeWithText("No account yet? Create one").performClick()
-        compose.onNodeWithText("Already have an account? Sign in").assertIsDisplayed()
+        compose.onNodeWithText("No account yet? Create one").performScrollTo().performClick()
+        compose.onNodeWithText("Already have an account? Sign in").performScrollTo().assertIsDisplayed()
         assertTrue(compose.onAllCreateAccountNodes() >= 2) // title and button
+    }
+
+    @Test fun authScreen_privacyCanBeReadBeforeThereIsAnAccount() {
+        val viewModel = AuthViewModel(FakeAuth(), SavedStateHandle())
+        compose.setContent { FarolTheme { AuthScreen(viewModel) } }
+        compose.onNodeWithText("Farol checks a link before you open it.", substring = true).assertExists()
+        compose.onNodeWithText("About and privacy").performScrollTo().performClick()
+        compose.onNodeWithText("Who receives your searches").assertExists()
+        compose.onNodeWithText("Close").performClick()
+        compose.onNodeWithText("Who receives your searches").assertDoesNotExist()
     }
 
     private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.onAllCreateAccountNodes(): Int =
@@ -211,7 +221,7 @@ class ScreensTest {
         compose.setContent { FarolTheme { AuthScreen(viewModel) } }
         compose.onNodeWithText("Email").performTextInput("a@b.com")
         compose.onNodeWithText("Password").performTextInput("secret123")
-        compose.onNode(signInButton()).performClick()
+        compose.onNode(signInButton()).performScrollTo().performClick()
         compose.onNodeWithText("No account yet? Create one").assertIsNotEnabled()
         gate.complete(Unit)
     }

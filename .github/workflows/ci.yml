@@ -43,12 +43,9 @@ jobs:
 
       # No google-services.json here on purpose: the app builds without Firebase, and
       # the file with the API key must never be in the repository.
-      # The first attempt may fail only because the Robolectric download failed (network);
-      # a second attempt reuses what was already downloaded. A real test failure fails both.
+      # One attempt only: a second run would hide a test that fails now and then.
       - name: Unit tests, lint and builds (the release APK is left unsigned)
-        run: |
-          ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease \
-            || ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease
+        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease
 
       - name: Upload test report on failure
         if: failure()

@@ -1,5 +1,11 @@
 package pt.ismai.farol.ui.screens.history
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import pt.ismai.farol.ui.screens.common.ConfirmDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,8 +66,18 @@ fun HistoryScreen(
     val state by vm.state.collectAsStateWithLifecycle()
     var confirmDeleteAll by rememberSaveable { mutableStateOf(false) }
     val hasItems = (state as? HistoryUiState.Ready)?.items?.isNotEmpty() == true
+    val deleteFailed by vm.deleteFailed.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    val failedMessage = stringResource(R.string.history_delete_failed)
+    LaunchedEffect(deleteFailed) {
+        if (deleteFailed) {
+            snackbar.showSnackbar(failedMessage)
+            vm.onDeleteFailedShown()
+        }
+    }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             BackTopBar(stringResource(R.string.history_title), onBack) {
                 if (hasItems) {
@@ -94,6 +110,8 @@ internal fun HistoryBody(
     onRetry: () -> Unit = {},
 ) {
     var showArchived by rememberSaveable { mutableStateOf(false) }
+    // Held here, not by the list item: an item that is not composed would lose the open dialog.
+    var deletingId by rememberSaveable { mutableStateOf<Long?>(null) }
     when (state) {
         HistoryUiState.Loading -> Box(modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
         is HistoryUiState.Error -> ErrorWithRetry(state.message, onRetry, modifier.padding(horizontal = 16.dp))
@@ -106,7 +124,7 @@ internal fun HistoryBody(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(state.recent, key = { it.id }) { item ->
-                    HistoryItem(item, { onOpen(item.id, item.target) }, { onDelete(item.id) })
+                    HistoryItem(item, { onOpen(item.id, item.target) }, { deletingId = item.id })
                 }
                 if (state.archived.isNotEmpty()) {
                     item(key = ARCHIVE_KEY) {
@@ -114,12 +132,23 @@ internal fun HistoryBody(
                     }
                     if (showArchived) {
                         items(state.archived, key = { it.id }) { item ->
-                            HistoryItem(item, { onOpen(item.id, item.target) }, { onDelete(item.id) })
+                            HistoryItem(item, { onOpen(item.id, item.target) }, { deletingId = item.id })
                         }
                     }
                 }
             }
         }
+    }
+    (state as? HistoryUiState.Ready)?.items?.firstOrNull { it.id == deletingId }?.let { item ->
+        ConfirmDialog(
+            title = R.string.confirm_delete_analysis,
+            target = item.target,
+            onConfirm = {
+                deletingId = null
+                onDelete(item.id)
+            },
+            onCancel = { deletingId = null },
+        )
     }
 }
 
@@ -145,7 +174,6 @@ private fun ArchiveHeader(count: Int, open: Boolean, onToggle: () -> Unit) {
 
 @Composable
 private fun HistoryItem(item: AnalysisSummary, onOpen: () -> Unit, onDelete: () -> Unit) {
-    var confirming by rememberSaveable { mutableStateOf(false) }
     Card(onClick = onOpen, modifier = Modifier.fillMaxWidth().neonEdge()) {
         Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -153,21 +181,10 @@ private fun HistoryItem(item: AnalysisSummary, onOpen: () -> Unit, onDelete: () 
                 Text(formatDate(item.date), style = MaterialTheme.typography.bodyMedium)
             }
             CompactScore(item.score)
-            IconButton(onClick = { confirming = true }) {
+            IconButton(onClick = onDelete) {
                 Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.history_delete_one))
             }
         }
-    }
-    if (confirming) {
-        ConfirmDialog(
-            title = R.string.confirm_delete_analysis,
-            target = item.target,
-            onConfirm = {
-                confirming = false
-                onDelete()
-            },
-            onCancel = { confirming = false },
-        )
     }
 }
 
@@ -176,7 +193,7 @@ private fun DeleteAllDialog(onConfirm: () -> Unit, onCancel: () -> Unit) {
     AlertDialog(
         onDismissRequest = onCancel,
         title = { Text(stringResource(R.string.history_dialog_title)) },
-        text = { Text(stringResource(R.string.history_dialog_text)) },
+        text = { Text(stringResource(R.string.history_dialog_text), Modifier.verticalScroll(rememberScrollState())) },
         confirmButton = {
             TextButton(onClick = onConfirm) { Text(stringResource(R.string.history_dialog_confirm)) }
         },

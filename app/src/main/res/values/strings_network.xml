@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="network_title">My network</string>
-    <string name="network_description">Find out the public IP address of your connection and what public databases say about its ports and vulnerabilities.</string>
+    <string name="network_description">See the public address of your connection and what public databases know about it.</string>
     <string name="network_button">Check my network</string>
     <string name="network_button_retry">Try again</string>
     <string name="network_checking">Checking…</string>
@@ -10,7 +10,7 @@
     <string name="network_ports">Exposed ports</string>
     <string name="network_port">Port %1$d</string>
     <string name="network_no_ports">No known ports</string>
-    <string name="network_cves">Possible vulnerabilities (CVE)</string>
+    <string name="network_cves">Possible security flaws (CVE)</string>
     <string name="network_no_cves">None</string>
     <string name="network_type_wifi">Wi-Fi</string>
     <string name="network_type_mobile">Mobile data</string>

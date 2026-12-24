@@ -1,5 +1,6 @@
 package pt.ismai.farol.ui.screens.history
 
+import kotlinx.coroutines.flow.asStateFlow
 import android.util.Log
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
@@ -49,13 +50,22 @@ class HistoryViewModel(private val repository: AnalysisRepository) : ViewModel()
                 .map<List<AnalysisSummary>, HistoryUiState> { list ->
                     HistoryUiState.Ready(list.sortedByDescending { it.date })
                 }
-                .onStart { emit(HistoryUiState.Loading) }
+                // Not on every resubscription: Loading over a shown list would lose its scroll position.
+                .onStart { if (state.value is HistoryUiState.Error) emit(HistoryUiState.Loading) }
                 .catch { emit(HistoryUiState.Error(it.messageRes())) }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_TIMEOUT_MS), HistoryUiState.Loading)
 
     private val errorHandler = CoroutineExceptionHandler { _, error ->
         Log.e("Farol", "Error in history", error)
+        _deleteFailed.value = true
+    }
+
+    private val _deleteFailed = MutableStateFlow(false)
+    val deleteFailed: StateFlow<Boolean> = _deleteFailed.asStateFlow()
+
+    fun onDeleteFailedShown() {
+        _deleteFailed.value = false
     }
 
     fun retry() {

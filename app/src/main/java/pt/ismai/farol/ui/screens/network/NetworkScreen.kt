@@ -1,5 +1,9 @@
 package pt.ismai.farol.ui.screens.network
 
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import pt.ismai.farol.ui.theme.STATE_TINT
 import pt.ismai.farol.domain.model.Check
 import androidx.compose.material3.CardDefaults
 import pt.ismai.farol.domain.model.CheckState
@@ -134,7 +138,11 @@ private fun NetworkData(r: NetworkResult, onCve: (String) -> Unit) {
             PortsSection(emptyList())
             // Only the device's own address has a connection type.
             val reason = if (r.connectionType != null) R.string.network_no_record else R.string.network_no_record_other
-            Text(stringResource(reason), style = MaterialTheme.typography.bodyMedium)
+            Text(
+                stringResource(reason),
+                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                style = MaterialTheme.typography.bodyMedium,
+            )
         }
     }
 }
@@ -160,11 +168,16 @@ private fun VerdictBanner(check: Check) {
         CheckState.WARNING -> R.string.network_verdict_warning
         CheckState.FAIL -> R.string.network_verdict_fail
         CheckState.UNAVAILABLE -> {
-            CheckCard(check, onClick = null)
+            CheckCard(check, onClick = null, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             return
         }
     }
-    Card(Modifier.fillMaxWidth().neonEdge(state.color()), colors = CardDefaults.cardColors(containerColor = state.color().copy(alpha = 0.14f))) {
+    // Merged and live: TalkBack reads the answer when it arrives.
+    Card(
+        Modifier.fillMaxWidth().neonEdge(state.color())
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        colors = CardDefaults.cardColors(containerColor = state.color().copy(alpha = STATE_TINT)),
+    ) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             StateIcon(state, Modifier.size(40.dp), withDescription = false)
             Column(Modifier.padding(start = 16.dp)) {

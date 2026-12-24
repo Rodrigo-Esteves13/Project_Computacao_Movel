@@ -21,3 +21,13 @@ keystore.properties
 # Personal study documents stay out of the repository
 docs/
 .kotlin/
+
+# Secrets and build output that must not be committed by accident
+google-services*.json
+*serviceAccount*.json
+*firebase-adminsdk*.json
+.env*
+*.p12
+*.pem
+*.aab
+*.log
