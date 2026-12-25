@@ -69,15 +69,12 @@ object ScoreWeights {
     // Security headers (they add up to 20).
     const val HEADER_HSTS = 6
     const val HEADER_HSTS_WEAK = 3
-    /** HSTS shorter than 180 days (in seconds) protects too briefly to count in full. */
-    const val HSTS_MIN_MAX_AGE_S = 15_552_000L
     /** HSTS shorter than this protects too briefly to count in full. */
     const val HSTS_MIN_DAYS = 180
     const val HEADER_CSP = 5
     const val HEADER_CONTENT_TYPE = 3
     const val HEADER_FRAME = 3
     const val HEADER_REFERRER = 3
-    const val HEADERS_THRESHOLD_OK = 16
     /** Share of the header points from which the check reads as fine (16 of 20). */
     const val HEADERS_OK_PERCENT = 80
 

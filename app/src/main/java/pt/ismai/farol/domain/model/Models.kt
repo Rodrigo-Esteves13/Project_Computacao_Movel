@@ -1,5 +1,6 @@
 package pt.ismai.farol.domain.model
 
+
 /** State of a check. It is never conveyed by color alone: see StateIcon. */
 enum class CheckState { OK, WARNING, FAIL, UNAVAILABLE }
 
@@ -41,6 +42,8 @@ data class Check(
         const val FLAG_HTTP_DOWNGRADE = "http_downgrade"
         const val FLAG_SHARED_HOST = "shared_host"
         const val FLAG_SHORTENER = "shortener"
+        const val FLAG_FEW_ENGINES = "few_engines"
+        const val FLAG_SUSPICIOUS = "suspicious"
     }
 }
 

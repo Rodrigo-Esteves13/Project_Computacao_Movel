@@ -28,7 +28,7 @@
     <string name="cert_expires_summary">Expires in %1$s</string>
     <string name="cert_expires_detail">The certificate is valid but about to expire. If it is not renewed in time, the site will start showing a danger warning.</string>
     <string name="cert_valid_expires_summary">Valid, expires in %1$s</string>
-    <string name="cert_month_detail">The certificate is valid but expires within a month. It should be renewed soon.</string>
+    <string name="cert_month_detail">The certificate is valid but expires soon. It should be renewed.</string>
     <string name="cert_safe_detail">The certificate is valid for another %1$s.</string>
     <string name="cert_error_expired_reason">The certificate is no longer valid because it expired.</string>
     <string name="cert_error_name_summary">The certificate does not match the site</string>
@@ -76,7 +76,7 @@
     <string name="email_tls_rpt_present">TLS-RPT: present (delivery failures are reported).</string>
     <string name="email_tls_rpt_not_set">TLS-RPT: not set.</string>
 
-    <string name="exposure_explanation">This data comes from a public database (Shodan InternetDB); the app does not run scans. Every open port is a possible entry point. Ports 22 (SSH), 80, 443, 8080 and 8443 are normal for a website, and Cloudflare uses a few more.</string>
+    <string name="exposure_explanation">This data comes from a public database (Shodan InternetDB); the app does not run scans. Every open port is a possible entry point. Ports that count as normal here: %1$s.</string>
     <string name="exposure_summary_no_ports">No known open ports</string>
     <string name="exposure_summary_web_only">Only the ports a website needs</string>
     <string name="exposure_flaws_detail">Possible flaws (CVE) for this address: %1$s. The database deduces them from the software version the server announces, so some may already be fixed. This does not mean the link is a scam.</string>
@@ -93,7 +93,7 @@
     <string name="headers_missing_title">Missing or ineffective:</string>
     <string name="headers_missing_line">- %1$s: used for %2$s.</string>
     <string name="headers_weak_title">Present but weak:</string>
-    <string name="headers_weak_line">- %1$s: it is valid for less than six months.</string>
+    <string name="headers_weak_line">- %1$s: it is valid for less than %2$d days.</string>
     <string name="headers_all_present">The site uses all the protections checked.</string>
 
     <string name="ip_owner_explanation">Public information from the IP address registry (RDAP). It says which organization manages this address; it does not count toward the score.</string>

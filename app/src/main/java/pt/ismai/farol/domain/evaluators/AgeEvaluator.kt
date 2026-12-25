@@ -1,5 +1,7 @@
 package pt.ismai.farol.domain.evaluators
 
+import pt.ismai.farol.domain.ScoreRule
+import pt.ismai.farol.domain.ScoreRules
 import pt.ismai.farol.domain.ScoreWeights
 import pt.ismai.farol.domain.Checks
 import pt.ismai.farol.domain.model.CheckState
@@ -13,11 +15,11 @@ import pt.ismai.farol.domain.Texts
 /** Weight 20. null = no registration date (UNAVAILABLE). >365 = 20; 90..365 = 12; 30..89 = 6; <30 = 0. */
 class AgeEvaluator(private val texts: Texts) {
     /** [daysToExpiry] is informative only: it adds a line to the detail and never changes the points. */
-    fun evaluate(daysSinceRegistration: Long?, daysToExpiry: Long? = null): Check {
+    fun evaluate(daysSinceRegistration: Long?, daysToExpiry: Long? = null, rules: ScoreRules = ScoreRules.DEFAULT): Check {
         val days = daysSinceRegistration
             ?: return Checks.unavailable(texts, ID, texts.get(R.string.age_no_date))
         val summary = texts.get(R.string.age_summary, duration(days))
-        val check = evaluateAge(days, summary)
+        val check = evaluateAge(days, summary, rules)
         val expiry = daysToExpiry?.let(::expiryLine) ?: return check
         val explanation = texts.get(R.string.age_explanation)
         return check.copy(detail = check.detail.replace("\n\n$explanation", "\n$expiry\n\n$explanation"))
@@ -41,20 +43,30 @@ class AgeEvaluator(private val texts: Texts) {
         else -> texts.get(R.string.age_expires_later, duration(days))
     }
 
-    private fun evaluateAge(days: Long, summary: String): Check {
+    private fun evaluateAge(days: Long, summary: String, rules: ScoreRules): Check {
+        val old = rules[ScoreRule.AGE_DAYS_OLD]
+        val medium = rules[ScoreRule.AGE_DAYS_MEDIUM]
+        val young = rules[ScoreRule.AGE_DAYS_YOUNG]
+        // The usual sentences speak of a year and of months: other days need the number itself.
+        val usual = old == ScoreRule.AGE_DAYS_OLD.default && medium == ScoreRule.AGE_DAYS_MEDIUM.default &&
+            young == ScoreRule.AGE_DAYS_YOUNG.default
+        fun detail(@StringRes text: Int, @StringRes own: Int, vararg days: Int) =
+            if (usual) texts.get(text) else texts.get(own, *days.toTypedArray())
         return when {
-            days > ScoreWeights.AGE_DAYS_OLD -> create(
-                CheckState.OK, WEIGHT, summary, R.string.age_detail_old,
+            days > old -> create(
+                CheckState.OK, WEIGHT, summary, detail(R.string.age_detail_old, R.string.age_detail_own_old, old),
             )
-            days >= ScoreWeights.AGE_DAYS_MEDIUM -> create(
-                CheckState.WARNING, ScoreWeights.AGE_POINTS_MEDIUM, summary, R.string.age_detail_medium,
+            days >= medium -> create(
+                CheckState.WARNING, rules[ScoreRule.AGE_POINTS_MEDIUM], summary,
+                detail(R.string.age_detail_medium, R.string.age_detail_own_medium, medium, old),
             )
-            days >= ScoreWeights.AGE_DAYS_YOUNG -> create(
-                CheckState.WARNING, ScoreWeights.AGE_POINTS_YOUNG, summary, R.string.age_detail_young,
+            days >= young -> create(
+                CheckState.WARNING, rules[ScoreRule.AGE_POINTS_YOUNG], summary,
+                detail(R.string.age_detail_young, R.string.age_detail_own_young, medium),
             )
             else -> create(
                 CheckState.FAIL, 0, texts.get(R.string.age_summary_recent, duration(days)),
-                R.string.age_detail_recent,
+                detail(R.string.age_detail_recent, R.string.age_detail_own_recent, young),
             )
         }
     }
@@ -71,12 +83,12 @@ class AgeEvaluator(private val texts: Texts) {
 
     private fun pluralize(@PluralsRes id: Int, n: Long): String = texts.plural(id, n.toInt(), n)
 
-    private fun create(state: CheckState, points: Int, summary: String, @StringRes detail: Int) = Check(
+    private fun create(state: CheckState, points: Int, summary: String, detail: String) = Check(
         id = ID,
         title = Checks.title(texts, ID),
         state = state,
         summary = summary,
-        detail = texts.get(detail) + "\n\n" + texts.get(R.string.age_explanation),
+        detail = detail + "\n\n" + texts.get(R.string.age_explanation),
         points = points,
         weight = WEIGHT,
     )

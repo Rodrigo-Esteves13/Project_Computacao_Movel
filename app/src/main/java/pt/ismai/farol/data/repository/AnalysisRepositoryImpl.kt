@@ -29,6 +29,7 @@ import pt.ismai.farol.domain.CveNames
 import pt.ismai.farol.domain.FavoriteAlerts
 import pt.ismai.farol.domain.KnownHosts
 import pt.ismai.farol.domain.ScoreCalculator
+import pt.ismai.farol.domain.ScoreRules
 import pt.ismai.farol.domain.ScoreSettings
 import pt.ismai.farol.domain.ScoreWeights
 import pt.ismai.farol.domain.SoftwareNames
@@ -95,11 +96,13 @@ internal class AnalysisRepositoryImpl(
             return@channelFlow
         }
         if (!connectivity.hasInternet()) throw FarolException(ErrorType.NO_INTERNET)
+        // Read once, so the whole analysis uses the same parameters.
+        val settings = scoreSettings()
         val tasks = when (target.type) {
-            TargetType.DOMAIN -> domainTasks(target.value)
-            TargetType.IP -> ipTasks(target.value)
+            TargetType.DOMAIN -> domainTasks(target.value, settings.rules)
+            TargetType.IP -> ipTasks(target.value, settings.rules)
         }
-        execute(target, tasks, startedBy)
+        execute(target, tasks, startedBy, settings.stored())
     }.flowOn(Dispatchers.IO)
 
     /** A history that cannot be read (listener error) only means there is no cache: analyze. */
@@ -115,7 +118,7 @@ internal class AnalysisRepositoryImpl(
         // Under other rules the score may be different now.
         if (r.rulesVersion != ScoreWeights.RULES_VERSION) return null
         // A cached score computed with other parameters would look like the new ones did nothing.
-        if (r.scoreSettings != currentScoreSettings()) return null
+        if (r.scoreSettings != scoreSettings().stored()) return null
         return AnalysisProgress(
             target = r.target, type = r.type, completed = r.checks, pending = emptyList(),
             score = r.score, finished = true, fromCache = true, analysisId = r.id,
@@ -124,10 +127,9 @@ internal class AnalysisRepositoryImpl(
     }
 
     /** The user's parameters as stored in a result: null while they are the recommended ones. */
-    private suspend fun currentScoreSettings(): String? =
-        scoreSettings().takeIf { it != ScoreSettings.RECOMMENDED }?.encode()
+    private fun ScoreSettings.stored(): String? = takeIf { it != ScoreSettings.RECOMMENDED }?.encode()
 
-    private suspend fun domainTasks(domain: String): List<Task> {
+    private suspend fun domainTasks(domain: String, rules: ScoreRules): List<Task> {
         // Resolving first makes a missing domain abort the whole analysis (DOMAIN_NOT_FOUND).
         val resolved = try {
             checkers.resolve(domain)
@@ -139,34 +141,37 @@ internal class AnalysisRepositoryImpl(
         val shortener = KnownHosts.isShortener(domain)
         val checks = listOf(
             Task(listOf(CheckId.CERTIFICATE, CheckId.HEADERS)) {
-                val site = checkers.certificateAndHeaders(domain, resolved)
+                val site = checkers.certificateAndHeaders(domain, resolved, rules)
                 // Where the front page of a shortener goes is not where its links go.
                 if (shortener) site.filterNot { it.id == CheckId.REDIRECT } else site
             },
-            Task(listOf(CheckId.AGE)) { listOf(checkers.age(domain)) },
-            Task(listOf(CheckId.EMAIL)) { listOf(checkers.email(domain)) },
-            Task(listOf(CheckId.EXPOSURE)) { listOf(checkers.exposure(resolved.ipv4, resolved.answered)) },
-            Task(listOf(CheckId.REPUTATION)) { listOf(checkers.reputation(domain)) },
+            Task(listOf(CheckId.AGE)) { listOf(checkers.age(domain, rules)) },
+            Task(listOf(CheckId.EMAIL)) { listOf(checkers.email(domain, rules)) },
+            Task(listOf(CheckId.EXPOSURE)) { listOf(checkers.exposure(resolved.ipv4, resolved.answered, rules)) },
+            Task(listOf(CheckId.REPUTATION)) { listOf(checkers.reputation(domain, rules)) },
             Task(listOf(CheckId.DNS_SIGNALS)) { listOf(checkers.dnsSignals(domain, resolved.dnssec)) },
         )
         return if (shortener) checks + Task(listOf(CheckId.REDIRECT)) { listOf(checkers.shortener()) } else checks
     }
 
-    private fun ipTasks(ip: String): List<Task> = listOf(
-        Task(listOf(CheckId.EXPOSURE)) { listOf(checkers.exposure(ip)) },
+    private fun ipTasks(ip: String, rules: ScoreRules): List<Task> = listOf(
+        Task(listOf(CheckId.EXPOSURE)) { listOf(checkers.exposure(ip, rules = rules)) },
         Task(listOf(CheckId.IP_OWNER)) { listOf(checkers.ipOwner(ip)) },
     )
 
     /** Runs the tasks in parallel, emitting progress on each completion; saves at the end. */
-    private suspend fun ProducerScope<AnalysisProgress>.execute(target: Target, tasks: List<Task>, owner: String?) {
+    private suspend fun ProducerScope<AnalysisProgress>.execute(
+        target: Target,
+        tasks: List<Task>,
+        owner: String?,
+        parameters: String?,
+    ) {
         val order = tasks.flatMap { it.ids }
         val completed = mutableListOf<Check>()
         val pending = order.toMutableList()
         val mutex = Mutex()
         // A check that no task announced (Redirect) goes last.
         fun position(check: Check) = order.indexOf(check.id).let { if (it < 0) order.size else it }
-        // Read once, so the whole analysis uses the same parameters.
-        val parameters = currentScoreSettings()
         fun partial(score: Int? = null, finished: Boolean = false, id: Long? = null) = AnalysisProgress(
             target = target.value, type = target.type,
             completed = completed.sortedBy(::position),

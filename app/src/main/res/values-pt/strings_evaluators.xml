@@ -28,7 +28,7 @@
     <string name="cert_expires_summary">Expira daqui a %1$s</string>
     <string name="cert_expires_detail">O certificado é válido mas está quase a expirar. Se não for renovado a tempo, o site começa a mostrar um aviso de perigo.</string>
     <string name="cert_valid_expires_summary">Válido, expira daqui a %1$s</string>
-    <string name="cert_month_detail">O certificado é válido mas expira dentro de um mês. Deve ser renovado em breve.</string>
+    <string name="cert_month_detail">O certificado é válido mas expira em breve. Deve ser renovado.</string>
     <string name="cert_safe_detail">O certificado ainda é válido por %1$s.</string>
     <string name="cert_error_expired_reason">O certificado já não é válido porque expirou.</string>
     <string name="cert_error_name_summary">O certificado não corresponde ao site</string>
@@ -76,7 +76,7 @@
     <string name="email_tls_rpt_present">TLS-RPT: presente (as falhas de entrega são comunicadas).</string>
     <string name="email_tls_rpt_not_set">TLS-RPT: não definido.</string>
 
-    <string name="exposure_explanation">Estes dados vêm de uma base de dados pública (Shodan InternetDB); a aplicação não faz varrimentos. Cada porta aberta é uma possível entrada. As portas 22 (SSH), 80, 443, 8080 e 8443 são normais num site, e a Cloudflare usa mais algumas.</string>
+    <string name="exposure_explanation">Estes dados vêm de uma base de dados pública (Shodan InternetDB); a aplicação não faz varrimentos. Cada porta aberta é uma possível entrada. Portas que aqui contam como normais: %1$s.</string>
     <string name="exposure_summary_no_ports">Sem portas abertas conhecidas</string>
     <string name="exposure_summary_web_only">Só as portas de que um site precisa</string>
     <string name="exposure_flaws_detail">Possíveis falhas (CVE) deste endereço: %1$s. A base de dados deduz-as da versão de software que o servidor anuncia, por isso algumas podem já estar corrigidas. Isto não quer dizer que o link seja uma burla.</string>
@@ -93,7 +93,7 @@
     <string name="headers_missing_title">Em falta ou sem efeito:</string>
     <string name="headers_missing_line">- %1$s: serve para %2$s.</string>
     <string name="headers_weak_title">Presentes mas fracas:</string>
-    <string name="headers_weak_line">- %1$s: é válido por menos de seis meses.</string>
+    <string name="headers_weak_line">- %1$s: é válido por menos de %2$d dias.</string>
     <string name="headers_all_present">O site usa todas as proteções verificadas.</string>
 
     <string name="ip_owner_explanation">Informação pública do registo de endereços IP (RDAP). Diz que organização gere este endereço; não conta para a pontuação.</string>

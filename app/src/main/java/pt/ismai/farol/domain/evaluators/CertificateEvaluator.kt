@@ -1,5 +1,7 @@
 package pt.ismai.farol.domain.evaluators
 
+import pt.ismai.farol.domain.ScoreRule
+import pt.ismai.farol.domain.ScoreRules
 import pt.ismai.farol.domain.ScoreWeights
 import pt.ismai.farol.domain.Checks
 import pt.ismai.farol.domain.model.CheckState
@@ -28,16 +30,17 @@ class CertificateEvaluator(private val texts: Texts) {
         tlsVersion: String? = null,
         /** Days the certificate is valid for in total, when known. */
         lifetimeDays: Long? = null,
+        rules: ScoreRules = ScoreRules.DEFAULT,
     ): Check {
-        val base = base(httpsOk, daysRemaining, issuer, sslError, lifetimeDays)
-        val adjusted = if (downgradedToHttp && base.state != CheckState.FAIL) downgrade(base) else base
+        val base = base(httpsOk, daysRemaining, issuer, sslError, lifetimeDays, rules)
+        val adjusted = if (downgradedToHttp && base.state != CheckState.FAIL) downgrade(base, rules) else base
         if (tlsVersion.isNullOrBlank()) return adjusted
         return adjusted.copy(detail = adjusted.detail + "\n" + texts.get(R.string.cert_protocol, tlsVersion))
     }
 
-    private fun downgrade(base: Check): Check = base.copy(
+    private fun downgrade(base: Check, rules: ScoreRules): Check = base.copy(
         state = CheckState.WARNING,
-        points = minOf(base.points, ScoreWeights.CERT_POINTS_MEDIUM),
+        points = minOf(base.points, rules[ScoreRule.CERT_POINTS_MEDIUM]),
         summary = texts.get(R.string.cert_downgrade_summary),
         detail = texts.get(R.string.cert_downgrade_detail) + "\n\n" + base.detail,
         flag = Check.FLAG_HTTP_DOWNGRADE,
@@ -49,6 +52,7 @@ class CertificateEvaluator(private val texts: Texts) {
         issuer: String?,
         sslError: String?,
         lifetimeDays: Long?,
+        rules: ScoreRules,
     ): Check = when {
         sslError != null -> fromError(sslError)
         !httpsOk -> create(
@@ -59,27 +63,27 @@ class CertificateEvaluator(private val texts: Texts) {
             CheckState.OK, WEIGHT, texts.get(R.string.cert_valid_summary),
             texts.get(R.string.cert_valid_detail) + issuedBy(issuer),
         )
-        else -> byDays(daysRemaining, issuer, lifetimeDays)
+        else -> byDays(daysRemaining, issuer, lifetimeDays, rules)
     }
 
-    private fun byDays(days: Long, issuer: String?, lifetimeDays: Long?): Check {
+    private fun byDays(days: Long, issuer: String?, lifetimeDays: Long?, rules: ScoreRules): Check {
         val issuedNote = issuedBy(issuer)
         // A 6-day certificate is renewed every few days: fixed limits would always call it short.
         val life = lifetimeDays?.takeIf { it > 0 }
-        val critical = minOf(ScoreWeights.CERT_DAYS_CRITICAL.toLong(), life?.div(CRITICAL_FRACTION) ?: Long.MAX_VALUE)
-        val safe = minOf(ScoreWeights.CERT_DAYS_SAFE.toLong(), life?.div(SAFE_FRACTION) ?: Long.MAX_VALUE)
+        val critical = minOf(rules[ScoreRule.CERT_DAYS_CRITICAL].toLong(), life?.div(CRITICAL_FRACTION) ?: Long.MAX_VALUE)
+        val safe = minOf(rules[ScoreRule.CERT_DAYS_SAFE].toLong(), life?.div(SAFE_FRACTION) ?: Long.MAX_VALUE)
         return when {
             days < 0 -> create(
                 CheckState.FAIL, 0, texts.get(R.string.cert_expired_summary),
                 texts.get(R.string.cert_expired_detail, duration(-days)) + issuedNote,
             )
             days <= critical -> create(
-                CheckState.WARNING, ScoreWeights.CERT_POINTS_CRITICAL,
+                CheckState.WARNING, rules[ScoreRule.CERT_POINTS_CRITICAL],
                 texts.get(R.string.cert_expires_summary, duration(days)),
                 texts.get(R.string.cert_expires_detail) + issuedNote,
             )
             days <= safe -> create(
-                CheckState.WARNING, ScoreWeights.CERT_POINTS_MEDIUM,
+                CheckState.WARNING, rules[ScoreRule.CERT_POINTS_MEDIUM],
                 texts.get(R.string.cert_valid_expires_summary, duration(days)),
                 texts.get(R.string.cert_month_detail) + issuedNote,
             )

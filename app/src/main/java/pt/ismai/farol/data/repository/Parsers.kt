@@ -12,6 +12,7 @@ import pt.ismai.farol.data.remote.dto.RdapEntity
 import pt.ismai.farol.data.remote.dto.RdapEvent
 import pt.ismai.farol.domain.Lookalike
 import pt.ismai.farol.domain.ScoreCalculator
+import pt.ismai.farol.domain.ScoreRules
 import pt.ismai.farol.domain.ScoreSettings
 import pt.ismai.farol.domain.cleanTxt
 import pt.ismai.farol.domain.model.AnalysisResult
@@ -210,7 +211,7 @@ private fun onlyTimePassed(before: Check, now: Check): Boolean = before.flag == 
  * the same answers only the checks answered by both are compared.
  */
 fun resultChanged(previous: AnalysisResult?, latest: AnalysisResult): Boolean {
-    if (previous == null || previous.rulesVersion != latest.rulesVersion) return false
+    if (previous == null || !sameRules(previous, latest)) return false
     if (changedChecks(previous, latest).isNotEmpty()) return true
     val before = answered(previous).keys
     val after = answered(latest).keys
@@ -225,12 +226,22 @@ fun resultChanged(previous: AnalysisResult?, latest: AnalysisResult): Boolean {
     return redirectChanged || commonScore(previous) != commonScore(latest)
 }
 
+/** Results of other rules, Farol's or the user's own, are not compared. */
+private fun sameRules(a: AnalysisResult, b: AnalysisResult): Boolean = a.rulesVersion == b.rulesVersion && sameEvaluation(a, b)
+
+private fun sameEvaluation(a: AnalysisResult, b: AnalysisResult): Boolean {
+    fun rules(r: AnalysisResult) = ScoreSettings.decode(r.scoreSettings)?.rules ?: ScoreRules.DEFAULT
+    return a.scoreSettings == b.scoreSettings || rules(a).sameEvaluation(rules(b))
+}
+
 /**
  * The score of [previous] with the parameters of [latest]: when the user changed them in between,
- * the difference in score says nothing about the site.
+ * the difference in score says nothing about the site. Null if each check followed other rules, because
+ * its points cannot be computed again.
  */
 fun comparableScore(previous: AnalysisResult, latest: AnalysisResult): Int? = when {
     previous.scoreSettings == latest.scoreSettings -> previous.score
+    !sameEvaluation(previous, latest) -> null
     else -> ScoreCalculator.calculate(
         previous.checks, ScoreSettings.decode(latest.scoreSettings), imitates(previous.target, previous.type),
     )
@@ -241,7 +252,7 @@ fun comparableScore(previous: AnalysisResult, latest: AnalysisResult): Int? = wh
  * goes somewhere else.
  */
 fun changedChecks(previous: AnalysisResult?, latest: AnalysisResult): List<String> {
-    if (previous == null || previous.rulesVersion != latest.rulesVersion) return emptyList()
+    if (previous == null || !sameRules(previous, latest)) return emptyList()
     val before = answered(previous)
     return answered(latest).values
         .filter { check ->

@@ -1,6 +1,7 @@
 package pt.ismai.farol.domain.evaluators
 
-import pt.ismai.farol.domain.ScoreWeights
+import pt.ismai.farol.domain.ScoreRule
+import pt.ismai.farol.domain.ScoreRules
 import pt.ismai.farol.domain.Checks
 import pt.ismai.farol.domain.model.CheckState
 import pt.ismai.farol.domain.model.CheckId
@@ -15,71 +16,83 @@ import pt.ismai.farol.domain.Texts
  * X-Content-Type-Options 3, X-Frame-Options (or frame-ancestors in the CSP) 3, Referrer-Policy 3.
  * A header only counts if its value really protects: a useless value earns nothing.
  * >=16 OK, otherwise WARNING: missing headers make a site less protected, never dangerous.
+ * The user may change these numbers: the weight is then the sum of the points of the five headers.
  */
 class HeadersEvaluator(private val texts: Texts) {
-    /** [earned] is how many of [points] the site gets: 0 when missing or useless, less than [points] when weak. */
+    private enum class Level { MISSING, WEAK, FULL }
+
+    /** [level]: missing also means present but useless. [points] are what the full header earns. */
     private class Rule(
         val name: String,
-        val points: Int,
+        val points: ScoreRule,
         @StringRes val purpose: Int,
-        val earned: (Map<String, String>) -> Int,
+        val level: (headers: Map<String, String>, rules: ScoreRules) -> Level,
     )
 
     private val rules = listOf(
-        Rule("Strict-Transport-Security (HSTS)", ScoreWeights.HEADER_HSTS,
-            R.string.headers_purpose_hsts) { hstsPoints(it[HSTS]) },
-        Rule("Content-Security-Policy (CSP)", ScoreWeights.HEADER_CSP,
-            R.string.headers_purpose_csp) {
-            full(restrictsScripts(it[CSP]), ScoreWeights.HEADER_CSP)
+        Rule("Strict-Transport-Security (HSTS)", ScoreRule.HEADER_HSTS,
+            R.string.headers_purpose_hsts) { headers, rules -> hstsLevel(headers[HSTS], rules[ScoreRule.HSTS_DAYS]) },
+        Rule("Content-Security-Policy (CSP)", ScoreRule.HEADER_CSP,
+            R.string.headers_purpose_csp) { headers, _ ->
+            full(restrictsScripts(headers[CSP]))
         },
-        Rule("X-Content-Type-Options", ScoreWeights.HEADER_CONTENT_TYPE,
-            R.string.headers_purpose_content_type) {
-            full(tokens(it["x-content-type-options"]).firstOrNull() == "nosniff", ScoreWeights.HEADER_CONTENT_TYPE)
+        Rule("X-Content-Type-Options", ScoreRule.HEADER_CONTENT_TYPE,
+            R.string.headers_purpose_content_type) { headers, _ ->
+            full(tokens(headers["x-content-type-options"]).firstOrNull() == "nosniff")
         },
-        Rule("X-Frame-Options", ScoreWeights.HEADER_FRAME,
-            R.string.headers_purpose_frame) {
-            full(restrictsFraming(it), ScoreWeights.HEADER_FRAME)
+        Rule("X-Frame-Options", ScoreRule.HEADER_FRAME,
+            R.string.headers_purpose_frame) { headers, _ ->
+            full(restrictsFraming(headers))
         },
-        Rule("Referrer-Policy", ScoreWeights.HEADER_REFERRER,
-            R.string.headers_purpose_referrer) {
-            full(restrictsReferrer(it["referrer-policy"]), ScoreWeights.HEADER_REFERRER)
+        Rule("Referrer-Policy", ScoreRule.HEADER_REFERRER,
+            R.string.headers_purpose_referrer) { headers, _ ->
+            full(restrictsReferrer(headers["referrer-policy"]))
         },
     )
 
-    fun evaluate(headers: Map<String, String>): Check {
+    fun evaluate(headers: Map<String, String>, userRules: ScoreRules = ScoreRules.DEFAULT): Check {
         val normalized = headers.entries.associate { (k, v) -> k.lowercase(Locale.ROOT).trim() to v.lowercase(Locale.ROOT) }
-        val earned = rules.map { it to it.earned(normalized) }
-        val points = earned.sumOf { it.second }
-        val state = if (points >= ScoreWeights.HEADERS_THRESHOLD_OK) CheckState.OK else CheckState.WARNING
+        val found = rules.map { it to it.level(normalized, userRules) }
+        val points = found.sumOf { (rule, level) ->
+            when (level) {
+                Level.FULL -> userRules[rule.points]
+                Level.WEAK -> userRules[ScoreRule.HEADER_HSTS_WEAK] // only HSTS has a weak form
+                Level.MISSING -> 0
+            }
+        }
+        val weight = userRules.headerPoints
+        val fine = points * PERCENT >= userRules[ScoreRule.HEADERS_OK_PERCENT] * weight
+        val state = if (fine) CheckState.OK else CheckState.WARNING
         return Check(
             id = ID,
             title = Checks.title(texts, ID),
             state = state,
-            summary = texts.get(R.string.headers_summary, earned.count { it.second > 0 }, rules.size),
+            summary = texts.get(R.string.headers_summary, found.count { it.second != Level.MISSING }, rules.size),
             detail = detail(
-                missing = earned.filter { it.second == 0 }.map { it.first },
-                weak = earned.filter { it.second in 1 until it.first.points }.map { it.first },
+                missing = found.filter { it.second == Level.MISSING }.map { it.first },
+                weak = found.filter { it.second == Level.WEAK }.map { it.first },
+                hstsDays = userRules[ScoreRule.HSTS_DAYS],
             ),
             points = points,
-            weight = WEIGHT,
+            weight = weight,
         )
     }
 
     /**
-     * HSTS only protects for as long as its max-age: under 6 months it is weak, 0 switches it off,
+     * HSTS only protects for as long as its max-age: under [minDays] it is weak, 0 switches it off,
      * and without a readable max-age the browser ignores the header.
      */
-    private fun hstsPoints(value: String?): Int {
-        if (value.isNullOrBlank()) return 0
-        val seconds = MAX_AGE.find(value)?.groupValues?.get(1)?.toLongOrNull() ?: return 0
+    private fun hstsLevel(value: String?, minDays: Int): Level {
+        if (value.isNullOrBlank()) return Level.MISSING
+        val seconds = MAX_AGE.find(value)?.groupValues?.get(1)?.toLongOrNull() ?: return Level.MISSING
         return when {
-            seconds <= 0 -> 0
-            seconds < ScoreWeights.HSTS_MIN_MAX_AGE_S -> ScoreWeights.HEADER_HSTS_WEAK
-            else -> ScoreWeights.HEADER_HSTS
+            seconds <= 0 -> Level.MISSING
+            seconds < minDays * SECONDS_PER_DAY -> Level.WEAK
+            else -> Level.FULL
         }
     }
 
-    private fun detail(missing: List<Rule>, weak: List<Rule>): String {
+    private fun detail(missing: List<Rule>, weak: List<Rule>, hstsDays: Int): String {
         val parts = mutableListOf<String>()
         if (missing.isNotEmpty()) {
             parts += texts.get(R.string.headers_missing_title) + "\n" + missing.joinToString("\n") {
@@ -88,13 +101,13 @@ class HeadersEvaluator(private val texts: Texts) {
         }
         if (weak.isNotEmpty()) {
             parts += texts.get(R.string.headers_weak_title) + "\n" +
-                weak.joinToString("\n") { texts.get(R.string.headers_weak_line, it.name) }
+                weak.joinToString("\n") { texts.get(R.string.headers_weak_line, it.name, hstsDays) }
         }
         if (parts.isEmpty()) parts += texts.get(R.string.headers_all_present)
         return parts.joinToString("\n\n") + "\n\n" + texts.get(R.string.headers_explanation)
     }
 
-    private fun full(present: Boolean, points: Int): Int = if (present) points else 0
+    private fun full(present: Boolean): Level = if (present) Level.FULL else Level.MISSING
 
     /** A CSP protects scripts if some policy limits them with script-src, or with default-src when there is none. */
     private fun restrictsScripts(csp: String?): Boolean = policies(csp).any { policy ->
@@ -136,7 +149,8 @@ class HeadersEvaluator(private val texts: Texts) {
 
     private companion object {
         const val ID = CheckId.HEADERS
-        const val WEIGHT = ScoreWeights.HEADERS
+        const val PERCENT = 100
+        const val SECONDS_PER_DAY = 86_400L
         const val CSP = "content-security-policy"
         const val HSTS = "strict-transport-security"
         val MAX_AGE = Regex("max-age\\s*=\\s*\"?(\\d+)")

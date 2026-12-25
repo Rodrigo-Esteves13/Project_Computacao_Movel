@@ -27,7 +27,7 @@ import pt.ismai.farol.data.remote.VirusTotalApi
 import pt.ismai.farol.data.remote.describeError
 import pt.ismai.farol.domain.Cloudflare
 import pt.ismai.farol.domain.KnownHosts
-import pt.ismai.farol.domain.ScoreWeights
+import pt.ismai.farol.domain.ScoreRules
 import pt.ismai.farol.data.remote.dto.DnsResponse
 import pt.ismai.farol.domain.Checks
 import pt.ismai.farol.domain.evaluators.AgeEvaluator
@@ -97,8 +97,6 @@ internal class Checkers(
     private val emailEvaluator = EmailEvaluator(domainTexts)
     private val emailExtras = EmailExtras(domainTexts)
     private val exposureEvaluator = ExposureEvaluator(domainTexts)
-    private val cloudflareEvaluator =
-        ExposureEvaluator(domainTexts, ScoreWeights.EXPECTED_PORTS + Cloudflare.WEB_PORTS)
     private val headersEvaluator = HeadersEvaluator(domainTexts)
     private val ipOwnerEvaluator = IpOwnerEvaluator(domainTexts)
     private val redirectEvaluator = RedirectEvaluator(domainTexts)
@@ -134,7 +132,11 @@ internal class Checkers(
     }
 
     /** The HTTPS request(s) -> [Certificate, Headers], plus Redirect when the site sends visitors elsewhere. */
-    suspend fun certificateAndHeaders(domain: String, resolved: Resolution? = null): List<Check> {
+    suspend fun certificateAndHeaders(
+        domain: String,
+        resolved: Resolution? = null,
+        rules: ScoreRules = ScoreRules.DEFAULT,
+    ): List<Check> {
         val r = try {
             http.check(domain)
         } catch (e: BlockedAddressException) {
@@ -157,7 +159,7 @@ internal class Checkers(
         val days = daysRemaining(r.expiresAt, now())
         val lifetime = r.issuedAt?.let { daysRemaining(r.expiresAt, it) }
         val cert = certificateEvaluator.evaluate(
-            r.certValid, days, issuerName(r.issuer), r.sslError, r.downgradedToHttp, r.tlsVersion, lifetime,
+            r.certValid, days, issuerName(r.issuer), r.sslError, r.downgradedToHttp, r.tlsVersion, lifetime, rules,
         )
         val unreadable = when {
             !r.certValid -> texts.noHeaders
@@ -167,7 +169,7 @@ internal class Checkers(
             else -> null
         }
         val headers = if (unreadable == null) {
-            headersEvaluator.evaluate(r.headers)
+            headersEvaluator.evaluate(r.headers, rules)
         } else {
             Checks.unavailable(domainTexts, CheckId.HEADERS, unreadable)
         }
@@ -206,7 +208,7 @@ internal class Checkers(
      * A page on a free host is not asked about: the date would be the provider's.
      * No date -> UNAVAILABLE, saying whether the registry publishes none or did not answer.
      */
-    suspend fun age(domain: String): Check {
+    suspend fun age(domain: String, rules: ScoreRules = ScoreRules.DEFAULT): Check {
         if (KnownHosts.isFreeHost(domain)) return ageEvaluator.sharedHost()
         var down = false
         val found = try {
@@ -219,7 +221,7 @@ internal class Checkers(
         return if (found == null) {
             Checks.unavailable(domainTexts, CheckId.AGE, if (down) texts.registryDown else texts.noRdap)
         } else {
-            ageEvaluator.evaluate(found.first, found.second)
+            ageEvaluator.evaluate(found.first, found.second, rules)
         }
     }
 
@@ -273,7 +275,7 @@ internal class Checkers(
      * else of the registered domain, plus the MX: without mail servers a missing SPF costs less.
      * If a TXT query fails, the result is UNAVAILABLE (no penalty).
      */
-    suspend fun email(domain: String): Check = try {
+    suspend fun email(domain: String, rules: ScoreRules = ScoreRules.DEFAULT): Check = try {
         coroutineScope {
             val site = domain.removePrefix("www.").takeIf { '.' in it } ?: domain
             val spf = async { findTxt(listOf(site), SPF_RECORD, "") }
@@ -285,7 +287,7 @@ internal class Checkers(
             val found = dmarc.await()
             combineEmail(
                 spf.await(), found, found.host != null && found.host != site, mx.await(),
-                emailExtras.note(mtaSts.await(), tlsRpt.await()),
+                emailExtras.note(mtaSts.await(), tlsRpt.await()), rules,
             )
         }
     } catch (e: FarolException) {
@@ -298,6 +300,7 @@ internal class Checkers(
         dmarcInherited: Boolean,
         mx: List<String>?,
         extras: String?,
+        rules: ScoreRules,
     ): Check {
         if (spf.records.isEmpty() && spf.failed || dmarc.records.isEmpty() && dmarc.failed) {
             return Checks.unavailable(domainTexts, CheckId.EMAIL, texts.noDns)
@@ -306,7 +309,7 @@ internal class Checkers(
         val evaluated = emailEvaluator.evaluate(
             spf.records.singleOrNull(), dmarc.records.singleOrNull(), dmarcInherited,
             spfDuplicated = spf.records.size > 1, dmarcDuplicated = dmarc.records.size > 1,
-            noMail = mx?.isEmpty() == true,
+            noMail = mx?.isEmpty() == true, rules = rules,
         )
         val base = if (extras == null) evaluated else evaluated.copy(detail = evaluated.detail + "\n" + extras)
         val note = when {
@@ -378,7 +381,7 @@ internal class Checkers(
      * No record of the address and InternetDB errors (5xx, 403, 429) make only this check
      * UNAVAILABLE: an unknown address is not a safe one.
      */
-    suspend fun exposure(ip: String?, dnsAnswered: Boolean = true): Check {
+    suspend fun exposure(ip: String?, dnsAnswered: Boolean = true, rules: ScoreRules = ScoreRules.DEFAULT): Check {
         if (ip == null) {
             val reason = if (dnsAnswered) texts.noIp else texts.noDns
             return Checks.unavailable(domainTexts, CheckId.EXPOSURE, reason)
@@ -387,8 +390,8 @@ internal class Checkers(
         return try {
             val record = knownRecord(ip)
                 ?: return Checks.unavailable(domainTexts, CheckId.EXPOSURE, texts.noExposureData)
-            val evaluator = if (Cloudflare.owns(ip)) cloudflareEvaluator else exposureEvaluator
-            evaluator.evaluate(record.ports.orEmpty(), record.vulns.orEmpty())
+            val expected = if (Cloudflare.owns(ip)) rules.ports + Cloudflare.WEB_PORTS else rules.ports
+            exposureEvaluator.evaluate(record.ports.orEmpty(), record.vulns.orEmpty(), rules, expected)
         } catch (e: FarolException) {
             val reason = if (e.type == ErrorType.RATE_LIMITED) texts.rateLimited else texts.error
             Checks.unavailable(domainTexts, CheckId.EXPOSURE, reason)
@@ -399,7 +402,7 @@ internal class Checkers(
      * What the VirusTotal engines say about the domain. No key, a rejected key (401), an unknown
      * domain (404) or an exhausted quota (429) make only this check UNAVAILABLE, each with its reason.
      */
-    suspend fun reputation(domain: String): Check {
+    suspend fun reputation(domain: String, rules: ScoreRules = ScoreRules.DEFAULT): Check {
         val key = virusTotalKey()
         if (key.isBlank()) return Checks.unavailable(domainTexts, CheckId.REPUTATION, texts.noReputationKey)
         return try {
@@ -415,7 +418,7 @@ internal class Checkers(
             }
             val stats = response.bodyOrNull()?.data?.attributes?.stats
                 ?: return Checks.unavailable(domainTexts, CheckId.REPUTATION, texts.error)
-            reputationEvaluator.evaluate(stats.malicious, stats.suspicious)
+            reputationEvaluator.evaluate(stats.malicious, stats.suspicious, rules)
         } catch (e: FarolException) {
             Checks.unavailable(domainTexts, CheckId.REPUTATION, texts.error)
         }

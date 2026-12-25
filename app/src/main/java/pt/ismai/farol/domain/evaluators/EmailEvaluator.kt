@@ -1,5 +1,7 @@
 package pt.ismai.farol.domain.evaluators
 
+import pt.ismai.farol.domain.ScoreRule
+import pt.ismai.farol.domain.ScoreRules
 import pt.ismai.farol.domain.ScoreWeights
 import pt.ismai.farol.domain.Checks
 import pt.ismai.farol.domain.model.CheckId
@@ -29,11 +31,13 @@ class EmailEvaluator(private val texts: Texts) {
         spfDuplicated: Boolean = false,
         dmarcDuplicated: Boolean = false,
         noMail: Boolean = false,
+        rules: ScoreRules = ScoreRules.DEFAULT,
     ): Check {
+        val weight = rules.emailPoints
         val hasSpf = !spfDuplicated && beginsWith(spf, "v=spf1")
         val qualifier = allQualifier(spf.orEmpty())
         val noRule = qualifier == null && !hasRedirect(spf.orEmpty())
-        val spfPoints = if (hasSpf) spfPoints(qualifier, noRule) else 0
+        val spfPoints = if (hasSpf) spfPoints(qualifier, noRule, rules) else 0
         val policy = tags(dmarc.orEmpty())
         val hasDmarc = !dmarcDuplicated && policy["v"] == "dmarc1"
         val inherited = if (dmarcInherited) policy["sp"] else null
@@ -43,13 +47,13 @@ class EmailEvaluator(private val texts: Texts) {
         val partial = strong && pct < ScoreWeights.DMARC_FULL_PCT
         val policyPoints = when {
             !strong -> 0
-            partial -> ScoreWeights.EMAIL_DMARC_POLICY_PARTIAL
-            else -> ScoreWeights.EMAIL_DMARC_POLICY
+            partial -> rules[ScoreRule.EMAIL_POLICY_PARTIAL]
+            else -> rules[ScoreRule.EMAIL_POLICY]
         }
-        val earned = spfPoints + (if (hasDmarc) ScoreWeights.EMAIL_DMARC else 0) + policyPoints
+        val earned = spfPoints + (if (hasDmarc) rules[ScoreRule.EMAIL_DMARC] else 0) + policyPoints
         // A wrong SPF is a mistake of its own. A missing one is excused, and "-all" is the right one here.
         val excused = noMail && !spfDuplicated && (!hasSpf || qualifier == '-')
-        val points = if (excused) earned.coerceAtLeast(ScoreWeights.EMAIL_NO_MAIL_MIN) else earned
+        val points = if (excused) maxOf(earned, minOf(rules[ScoreRule.EMAIL_NO_MAIL], weight)) else earned
         val spfText = if (spfDuplicated) {
             texts.get(R.string.email_spf_duplicated)
         } else {
@@ -63,11 +67,11 @@ class EmailEvaluator(private val texts: Texts) {
         return Check(
             id = ID,
             title = Checks.title(texts, ID),
-            state = stateForPoints(points, WEIGHT),
+            state = stateForPoints(points, weight),
             summary = texts.get(if (excused && !hasDmarc) R.string.email_summary_no_mail else summary(points, spfPoints, strong)),
             detail = "$spfText\n$dmarcText\n\n" + texts.get(R.string.email_explanation),
             points = points,
-            weight = WEIGHT,
+            weight = weight,
         )
     }
 
@@ -83,10 +87,10 @@ class EmailEvaluator(private val texts: Texts) {
         spf.trim().lowercase(Locale.ROOT).split(Regex("\\s+")).any { it.startsWith("redirect=") }
 
     /** [noRule]: the record has no "all" term and no "redirect=", so it is neutral. */
-    private fun spfPoints(qualifier: Char?, noRule: Boolean): Int = when {
+    private fun spfPoints(qualifier: Char?, noRule: Boolean, rules: ScoreRules): Int = when {
         qualifier == '+' -> 0
-        qualifier == '?' || noRule -> ScoreWeights.EMAIL_SPF_NEUTRAL
-        else -> ScoreWeights.EMAIL_SPF // -all, ~all, or a record with redirect=
+        qualifier == '?' || noRule -> rules[ScoreRule.EMAIL_SPF_NEUTRAL]
+        else -> rules[ScoreRule.EMAIL_SPF] // -all, ~all, or a record with redirect=
     }
 
     @StringRes
@@ -128,7 +132,6 @@ class EmailEvaluator(private val texts: Texts) {
 
     private companion object {
         const val ID = CheckId.EMAIL
-        const val WEIGHT = ScoreWeights.EMAIL
         val STRONG_POLICIES = setOf("quarantine", "reject")
     }
 }
