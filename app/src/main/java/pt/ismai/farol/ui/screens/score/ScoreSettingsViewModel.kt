@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import pt.ismai.farol.AppContainer
+import pt.ismai.farol.domain.ScoreRule
 import pt.ismai.farol.domain.ScoreSettings
 import pt.ismai.farol.domain.ScoreSettingsRepository
 
@@ -61,6 +62,12 @@ class ScoreSettingsViewModel(
         edit { it.withCap(id, value) }
     }
 
+    fun setRule(rule: ScoreRule, value: Int) = edit { it.copy(rules = it.rules.with(rule, value)) }
+
+    fun setPorts(ports: Set<Int>) = edit { it.copy(rules = it.rules.copy(ports = ports)) }
+
+    fun setLimitsOn(on: Boolean) = edit { it.copy(rules = it.rules.copy(limitsOn = on)) }
+
     fun applyPreset(preset: ScoreSettings) {
         lastMovedWeightId = null
         edit { preset }
@@ -83,12 +90,12 @@ class ScoreSettingsViewModel(
     private fun edit(change: (ScoreSettings) -> ScoreSettings) {
         _draft.update(change)
         val draft = _draft.value
-        savedState[KEY_DRAFT] = if (draft == _saved.value) null else (draft.weights + draft.caps).toIntArray()
+        savedState[KEY_DRAFT] = if (draft == _saved.value) null else draft.toNumbers()
     }
 
     private fun restoredDraft(): ScoreSettings? {
         val v = savedState.get<IntArray>(KEY_DRAFT) ?: return null
-        return ScoreSettings(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9])
+        return ScoreSettings.ofNumbers(v.toList())
     }
 
     fun save() {

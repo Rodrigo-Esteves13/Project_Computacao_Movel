@@ -65,7 +65,12 @@ import pt.ismai.farol.AppContainer
 import pt.ismai.farol.R
 import pt.ismai.farol.ui.components.neonEdge
 import pt.ismai.farol.domain.Checks
+import pt.ismai.farol.domain.RuleGroup
+import pt.ismai.farol.domain.ScoreRule
 import pt.ismai.farol.domain.ScoreSettings
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Switch
+import androidx.compose.ui.semantics.Role
 import pt.ismai.farol.domain.model.CheckId
 import pt.ismai.farol.ui.screens.common.BackTopBar
 import pt.ismai.farol.ui.screens.common.ConfirmDialog
@@ -92,6 +97,7 @@ private data class WeightSliderSpec(
     val id: String,
     @StringRes val label: Int,
     @StringRes val note: Int,
+    val group: RuleGroup,
     val value: (ScoreSettings) -> Int,
 )
 
@@ -100,31 +106,37 @@ private val WEIGHT_SLIDERS = listOf(
         CheckId.CERTIFICATE,
         Checks.titleRes(CheckId.CERTIFICATE) ?: R.string.score_settings_title,
         R.string.score_note_certificate,
+        RuleGroup.CERTIFICATE,
     ) { it.certificate },
     WeightSliderSpec(
         CheckId.AGE,
         Checks.titleRes(CheckId.AGE) ?: R.string.score_settings_title,
         R.string.score_note_age,
+        RuleGroup.AGE,
     ) { it.age },
     WeightSliderSpec(
         CheckId.HEADERS,
         Checks.titleRes(CheckId.HEADERS) ?: R.string.score_settings_title,
         R.string.score_note_headers,
+        RuleGroup.HEADERS,
     ) { it.headers },
     WeightSliderSpec(
         CheckId.EMAIL,
         Checks.titleRes(CheckId.EMAIL) ?: R.string.score_settings_title,
         R.string.score_note_email,
+        RuleGroup.EMAIL,
     ) { it.email },
     WeightSliderSpec(
         CheckId.EXPOSURE,
         Checks.titleRes(CheckId.EXPOSURE) ?: R.string.score_settings_title,
         R.string.score_note_exposure,
+        RuleGroup.EXPOSURE,
     ) { it.exposure },
     WeightSliderSpec(
         CheckId.REPUTATION,
         Checks.titleRes(CheckId.REPUTATION) ?: R.string.score_settings_title,
         R.string.score_note_reputation,
+        RuleGroup.REPUTATION,
     ) { it.reputation },
 )
 
@@ -198,7 +210,7 @@ fun ScoreSettingsScreen(container: AppContainer, onBack: () -> Unit) {
             draft = draft,
             canSave = draft.isValid && draft != saved,
             onRebalance = { feedback.play(Cue.TAP); vm.rebalance() },
-            onSave = { if (draft.hasRaisedCaps()) confirmingCaps = true else vm.save() },
+            onSave = { if (draft.isMoreLenient) confirmingCaps = true else vm.save() },
         )
     }
 
@@ -227,8 +239,9 @@ fun ScoreSettingsScreen(container: AppContainer, onBack: () -> Unit) {
             ) {
                 PresetsSection(draft) { feedback.play(Cue.TAP); vm.applyPreset(it) }
                 WhyRecommendedCard()
-                WeightsSection(draft, vm::setWeight)
-                CriticalLimitsSection(draft, vm::setCap)
+                WeightsSection(draft, vm::setWeight) { group -> CheckRules(draft.rules, group, vm::setRule, vm::setPorts) }
+                LevelsSection(draft.rules, vm::setRule)
+                CriticalLimitsSection(draft, vm::setCap, vm::setRule) { feedback.play(Cue.TAP); vm.setLimitsOn(it) }
                 if (short) bottomBar()
             }
         }
@@ -299,7 +312,11 @@ private fun WhyRecommendedCard() {
 }
 
 @Composable
-private fun WeightsSection(draft: ScoreSettings, onWeightChange: (String, Int) -> Unit) {
+private fun WeightsSection(
+    draft: ScoreSettings,
+    onWeightChange: (String, Int) -> Unit,
+    rulesOf: @Composable (RuleGroup) -> Unit,
+) {
     SectionTitle(R.string.score_weights_title)
     WEIGHT_SLIDERS.forEach { spec ->
         val value = spec.value(draft)
@@ -327,7 +344,7 @@ private fun WeightsSection(draft: ScoreSettings, onWeightChange: (String, Int) -
                 contentDescription = contentDesc,
                 stateDescription = stateDesc,
             )
-            Text(stringResource(spec.note), style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(spec.note, *noteNumbers(draft.rules, spec.group)), style = MaterialTheme.typography.bodySmall)
             if (value == 0) {
                 Text(
                     stringResource(R.string.score_weight_zero_warning),
@@ -335,12 +352,18 @@ private fun WeightsSection(draft: ScoreSettings, onWeightChange: (String, Int) -
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
+            rulesOf(spec.group)
         }
     }
 }
 
 @Composable
-private fun CriticalLimitsSection(draft: ScoreSettings, onCapChange: (String, Int) -> Unit) {
+private fun CriticalLimitsSection(
+    draft: ScoreSettings,
+    onCapChange: (String, Int) -> Unit,
+    onRuleChange: (ScoreRule, Int) -> Unit,
+    onLimitsOn: (Boolean) -> Unit,
+) {
     SectionTitle(R.string.score_caps_title)
     Text(stringResource(R.string.score_caps_description), style = MaterialTheme.typography.bodyMedium)
     Card(
@@ -360,46 +383,65 @@ private fun CriticalLimitsSection(draft: ScoreSettings, onCapChange: (String, In
             )
         }
     }
+    val on = draft.rules.limitsOn
+    Row(
+        Modifier.fillMaxWidth().toggleable(on, role = Role.Switch, onValueChange = onLimitsOn).padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(R.string.score_limits_on), Modifier.weight(1f).padding(end = 8.dp), style = MaterialTheme.typography.titleSmall)
+        Switch(checked = on, onCheckedChange = null)
+    }
+    if (!on) {
+        Text(
+            stringResource(R.string.score_limits_off_warning),
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        return
+    }
     CAP_SLIDERS.forEach { spec ->
-        val value = spec.value(draft)
-        val label = stringResource(spec.label)
-        val contentDesc = stringResource(R.string.score_cap_slider_cd, label)
-        val stateDesc = if (value == ScoreSettings.MAX_CAP) {
-            stringResource(R.string.score_cap_slider_state_off)
-        } else {
-            stringResource(R.string.score_cap_slider_state, value)
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            SliderHeader(label) {
-                NumberField(
-                    value = value,
-                    format = Int::toString,
-                    parse = String::toIntOrNull,
-                    max = ScoreSettings.MAX_CAP,
-                    allowDecimal = false,
-                    suffix = "",
-                    contentDescription = stringResource(R.string.score_value_field_cd, label),
-                    onValueChange = { onCapChange(spec.id, it) },
-                )
-            }
-            if (value == ScoreSettings.MAX_CAP) {
-                Text(stringResource(R.string.score_cap_value_off), style = MaterialTheme.typography.bodySmall)
-            }
-            SteppedSlider(
+        CapSlider(stringResource(spec.label), spec.value(draft), spec.recommended) { onCapChange(spec.id, it) }
+    }
+    ScoreRule.entries.filter { it.group == RuleGroup.LIMITS }.forEach { rule ->
+        CapSlider(stringResource(rule.label), draft.rules[rule], rule.default) { onRuleChange(rule, it) }
+    }
+}
+
+@Composable
+private fun CapSlider(label: String, value: Int, recommended: Int, onValueChange: (Int) -> Unit) {
+    val off = value == ScoreSettings.MAX_CAP
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        SliderHeader(label) {
+            NumberField(
                 value = value,
+                format = Int::toString,
+                parse = String::toIntOrNull,
                 max = ScoreSettings.MAX_CAP,
-                step = CAP_DRAG_STEP,
-                onValueChange = { onCapChange(spec.id, it) },
-                contentDescription = contentDesc,
-                stateDescription = stateDesc,
+                allowDecimal = false,
+                suffix = "",
+                contentDescription = stringResource(R.string.score_value_field_cd, label),
+                onValueChange = onValueChange,
             )
-            if (value > spec.recommended) {
-                Text(
-                    stringResource(R.string.score_cap_above_recommended, spec.recommended),
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
+        }
+        if (off) Text(stringResource(R.string.score_cap_value_off), style = MaterialTheme.typography.bodySmall)
+        SteppedSlider(
+            value = value,
+            max = ScoreSettings.MAX_CAP,
+            step = CAP_DRAG_STEP,
+            onValueChange = onValueChange,
+            contentDescription = stringResource(R.string.score_cap_slider_cd, label),
+            stateDescription = if (off) {
+                stringResource(R.string.score_cap_slider_state_off)
+            } else {
+                stringResource(R.string.score_cap_slider_state, value)
+            },
+        )
+        if (value > recommended) {
+            Text(
+                stringResource(R.string.score_cap_above_recommended, recommended),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
     }
 }
@@ -449,6 +491,7 @@ private fun ScoreBottomBar(
                     Text(stringResource(R.string.score_rebalance))
                 }
             }
+            RulesProblem(draft.rules)
             Button(onClick = onSave, enabled = canSave, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.score_save))
             }
@@ -457,7 +500,7 @@ private fun ScoreBottomBar(
 }
 
 @Composable
-private fun SliderHeader(name: String, field: @Composable () -> Unit) {
+internal fun SliderHeader(name: String, field: @Composable () -> Unit) {
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -470,7 +513,7 @@ private fun SliderHeader(name: String, field: @Composable () -> Unit) {
 
 /** The value written by hand. Only what [parse] accepts, up to [max], can be typed. */
 @Composable
-private fun NumberField(
+internal fun NumberField(
     value: Int,
     format: (Int) -> String,
     parse: (String) -> Int?,
@@ -509,24 +552,25 @@ private fun NumberField(
 }
 
 @Composable
-private fun SteppedSlider(
+internal fun SteppedSlider(
     value: Int,
     max: Int,
     step: Int,
     onValueChange: (Int) -> Unit,
     contentDescription: String,
     stateDescription: String,
+    min: Int = 0,
 ) {
     val feedback = rememberFeedback()
     Slider(
-        value = value.toFloat(),
+        value = value.coerceIn(min, max).toFloat(),
         // Snapped here rather than with `steps`, which would draw hundreds of tick marks.
         onValueChange = {
-            val snapped = (it / step).roundToInt() * step
+            val snapped = ((it / step).roundToInt() * step).coerceIn(min, max)
             if (snapped != value) feedback.play(Cue.TICK)
             onValueChange(snapped)
         },
-        valueRange = 0f..max.toFloat(),
+        valueRange = min.toFloat()..max.toFloat(),
         modifier = Modifier
             .fillMaxWidth()
             .semantics {
@@ -537,19 +581,11 @@ private fun SteppedSlider(
 }
 
 @Composable
-private fun SectionTitle(@StringRes title: Int) {
+internal fun SectionTitle(@StringRes title: Int) {
     Text(
         stringResource(title),
         Modifier.semantics { heading() },
         style = MaterialTheme.typography.titleMedium,
         color = MaterialTheme.colorScheme.primary,
     )
-}
-
-private fun ScoreSettings.hasRaisedCaps(): Boolean {
-    val recommended = ScoreSettings.RECOMMENDED
-    return capCertificate > recommended.capCertificate ||
-        capExposure > recommended.capExposure ||
-        capReputation > recommended.capReputation ||
-        capRedirect > recommended.capRedirect
 }

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="score_settings_section">Score settings</string>
-    <string name="score_settings_summary">Change how much each check weighs in the score and adjust critical limits.</string>
+    <string name="score_settings_summary">Change how much each check weighs, the limits, the levels and the rules of the score.</string>
     <string name="score_settings_open">Customize score</string>
 
     <string name="score_settings_title">Score settings</string>
@@ -29,14 +29,14 @@
     <string name="score_weight_slider_cd">%1$s weight</string>
     <string name="score_weight_slider_state">%1$s percent</string>
 
-    <string name="score_note_certificate">Full points if valid for more than 30 days; part if 8 to 30 days left; little if 7 days or less; zero if expired, invalid or without HTTPS.</string>
-    <string name="score_note_age">Full points if older than 365 days; part from 90 to 365 days; little from 30 to 89 days; zero under 30 days.</string>
-    <string name="score_note_headers">HSTS (6 of 20 points, half if shorter than 180 days), Content-Security-Policy (5), X-Content-Type-Options (3), X-Frame-Options (3), Referrer-Policy (3).</string>
-    <string name="score_note_email">SPF (8 of 20, half if neutral, zero if +all), a DMARC record (6), and a strong DMARC policy (6, half if applied to only part of the mail). A domain without mail servers and without SPF gets at least 10.</string>
-    <string name="score_note_exposure">Starts full and loses a fifth (3 of 15) for each open port other than 22, 80, 443, 8080 and 8443, or drops to zero if possible vulnerabilities (CVE) are listed.</string>
-    <string name="score_note_reputation">Full points if no engine flags it; about half if only suspicious; low if 1 or 2 engines say malicious; zero if more than 2. Needs your own VirusTotal key.</string>
+    <string name="score_note_certificate">Full points if valid for more than %1$d days; %3$d of 25 if it expires sooner; %4$d of 25 with %2$d days left or less; zero if expired, invalid or without HTTPS.</string>
+    <string name="score_note_age">Full points if older than %1$d days; %4$d of 20 from %2$d days; %5$d of 20 from %3$d days; zero below that.</string>
+    <string name="score_note_headers">HSTS (%1$d points, or %2$d if shorter than %3$d days), Content-Security-Policy (%4$d), X-Content-Type-Options (%5$d), X-Frame-Options (%6$d), Referrer-Policy (%7$d).</string>
+    <string name="score_note_email">SPF (%1$d points, %2$d if neutral, zero if +all), a DMARC record (%3$d), and a strong DMARC policy (%4$d, or %5$d if applied to only part of the mail). A domain without mail servers and without SPF gets at least %6$d.</string>
+    <string name="score_note_exposure">Starts at 15 points and loses %1$d for each open port that is not normal for a website, or drops to zero with possible vulnerabilities (CVE listed: %2$d or more).</string>
+    <string name="score_note_reputation">Full points if no engine flags it; %1$d of 15 if only suspicious; %2$d of 15 if engines say malicious but no more than %3$d; zero if more. Needs your own VirusTotal key.</string>
 
-    <string name="score_caps_title">Critical limits (advanced)</string>
+    <string name="score_caps_title">Critical limits</string>
     <string name="score_caps_description">The highest score allowed when that problem appears; 100 means the limit is off.</string>
     <string name="score_caps_warning_title">Careful when raising limits</string>
     <string name="score_caps_warning_body">Raising these can make a dangerous site look safe.</string>
@@ -49,8 +49,8 @@
     <string name="score_cap_slider_state">Maximum score %1$d</string>
     <string name="score_cap_slider_state_off">Limit off, 100</string>
     <string name="score_cap_above_recommended">Above the recommended limit (%1$d). A dangerous site with this issue could look safer than it is.</string>
-    <string name="score_cap_confirm_title">Save raised limits?</string>
-    <string name="score_cap_confirm_text">One or more critical limits are above Farol\'s recommendation. Raising them can make a dangerous site look safe. Save these settings anyway?</string>
+    <string name="score_cap_confirm_title">Save these settings?</string>
+    <string name="score_cap_confirm_text">They are more lenient than Farol recommends: a limit is higher or off, or a level is lower. A dangerous site can look safe. Save them anyway?</string>
     <string name="score_leave_title">Leave without saving?</string>
     <string name="score_leave_text">Your changes to the score settings are not saved and will be lost.</string>
     <string name="score_leave_confirm">Discard</string>

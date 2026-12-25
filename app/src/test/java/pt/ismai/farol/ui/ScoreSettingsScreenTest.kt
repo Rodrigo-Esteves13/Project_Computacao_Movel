@@ -11,6 +11,7 @@ import android.app.Application
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -73,6 +74,37 @@ class ScoreSettingsScreenTest {
         compose.onNodeWithText("Technical").assertIsNotSelected().performScrollTo().performClick()
         compose.onNodeWithText("Technical").assertIsSelected()
         compose.onNodeWithText("Farol recommended").assertIsNotSelected()
+    }
+
+    @Test
+    fun theLimitsCanBeSwitchedOffAfterAWarning() {
+        val container = AppContainer(ApplicationProvider.getApplicationContext<Application>())
+        compose.setContent { ScoreSettingsScreen(container, onBack = {}) }
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Save")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Limits are off", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Limit the score when there is a serious problem").performScrollTo().performClick()
+        compose.onNodeWithText("Limits are off", substring = true).assertExists()
+        compose.onNodeWithText("Very recent domain").assertDoesNotExist()
+        compose.onNodeWithText("Save").performClick()
+        compose.onNodeWithText("Save these settings?").assertExists()
+    }
+
+    @Test
+    fun aRuleThatContradictsAnotherBlocksSaving() {
+        val container = AppContainer(ApplicationProvider.getApplicationContext<Application>())
+        compose.setContent { ScoreSettingsScreen(container, onBack = {}) }
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Save")).fetchSemanticsNodes().isNotEmpty() }
+        val good = compose.onNode(stateContains("value") and stateContains("\"Good\" from"))
+        good.performScrollTo().performTextReplacement("40")
+        compose.onAllNodes(hasText("cannot be higher than", substring = true)).assertCountEquals(2)
+        compose.onNodeWithText("Save").assertIsNotEnabled()
+        good.performTextReplacement("90")
+        compose.onNodeWithText("Save").assertIsEnabled()
+        compose.onNodeWithText("Farol recommends 80.").assertExists()
+        // The rules of a check are out of the way until asked for.
+        compose.onNodeWithText("Ports that are normal for a website").assertDoesNotExist()
+        compose.onAllNodes(hasText("Adjust the rules of this check"))[4].performScrollTo().performClick()
+        compose.onNodeWithText("Ports that are normal for a website").assertExists()
     }
 
     @Test

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="score_settings_section">Definições da pontuação</string>
-    <string name="score_settings_summary">Mude o peso de cada verificação na pontuação e ajuste os limites críticos.</string>
+    <string name="score_settings_summary">Mude o peso de cada verificação, os limites, os níveis e as regras da pontuação.</string>
     <string name="score_settings_open">Personalizar pontuação</string>
 
     <string name="score_settings_title">Definições da pontuação</string>
@@ -29,14 +29,14 @@
     <string name="score_weight_slider_cd">Peso de %1$s</string>
     <string name="score_weight_slider_state">%1$s por cento</string>
 
-    <string name="score_note_certificate">Pontos todos se for válido por mais de 30 dias; parte se faltarem 8 a 30 dias; poucos se faltarem 7 dias ou menos; zero se estiver expirado, inválido ou sem HTTPS.</string>
-    <string name="score_note_age">Pontos todos se tiver mais de 365 dias; parte entre 90 e 365 dias; poucos entre 30 e 89 dias; zero com menos de 30 dias.</string>
-    <string name="score_note_headers">HSTS (6 de 20 pontos, metade se durar menos de 180 dias), Content-Security-Policy (5), X-Content-Type-Options (3), X-Frame-Options (3), Referrer-Policy (3).</string>
-    <string name="score_note_email">SPF (8 de 20, metade se for neutro, zero se for +all), um registo DMARC (6) e uma política DMARC forte (6, metade se só se aplicar a parte do email). Um domínio sem servidores de email e sem SPF tem pelo menos 10.</string>
-    <string name="score_note_exposure">Começa com tudo e perde um quinto (3 de 15) por cada porta aberta que não seja 22, 80, 443, 8080 ou 8443; passa a zero se houver possíveis vulnerabilidades (CVE).</string>
-    <string name="score_note_reputation">Pontos todos se nenhum motor o assinalar; cerca de metade se for só suspeito; poucos se 1 ou 2 motores disserem que é malicioso; zero se forem mais de 2. Precisa da sua própria chave do VirusTotal.</string>
+    <string name="score_note_certificate">Pontos todos se for válido por mais de %1$d dias; %3$d de 25 se expirar antes; %4$d de 25 se faltarem %2$d dias ou menos; zero se estiver expirado, inválido ou sem HTTPS.</string>
+    <string name="score_note_age">Pontos todos se tiver mais de %1$d dias; %4$d de 20 a partir de %2$d dias; %5$d de 20 a partir de %3$d dias; zero abaixo disso.</string>
+    <string name="score_note_headers">HSTS (%1$d pontos, ou %2$d se durar menos de %3$d dias), Content-Security-Policy (%4$d), X-Content-Type-Options (%5$d), X-Frame-Options (%6$d), Referrer-Policy (%7$d).</string>
+    <string name="score_note_email">SPF (%1$d pontos, %2$d se for neutro, zero se for +all), um registo DMARC (%3$d) e uma política DMARC forte (%4$d, ou %5$d se só se aplicar a parte do email). Um domínio sem servidores de email e sem SPF tem pelo menos %6$d.</string>
+    <string name="score_note_exposure">Começa com 15 pontos e perde %1$d por cada porta aberta que não seja normal num site; passa a zero com possíveis vulnerabilidades (CVE listados: %2$d ou mais).</string>
+    <string name="score_note_reputation">Pontos todos se nenhum motor o assinalar; %1$d de 15 se for só suspeito; %2$d de 15 se houver motores a dizer que é malicioso, mas não mais de %3$d; zero se forem mais. Precisa da sua própria chave do VirusTotal.</string>
 
-    <string name="score_caps_title">Limites críticos (avançado)</string>
+    <string name="score_caps_title">Limites críticos</string>
     <string name="score_caps_description">A pontuação máxima permitida quando esse problema aparece; 100 quer dizer que o limite está desligado.</string>
     <string name="score_caps_warning_title">Cuidado ao subir os limites</string>
     <string name="score_caps_warning_body">Subi-los pode fazer um site perigoso parecer seguro.</string>
@@ -49,8 +49,8 @@
     <string name="score_cap_slider_state">Pontuação máxima %1$d</string>
     <string name="score_cap_slider_state_off">Limite desligado, 100</string>
     <string name="score_cap_above_recommended">Acima do limite recomendado (%1$d). Um site perigoso com este problema pode parecer mais seguro do que é.</string>
-    <string name="score_cap_confirm_title">Guardar limites mais altos?</string>
-    <string name="score_cap_confirm_text">Um ou mais limites críticos estão acima da recomendação do Farol. Subi-los pode fazer um site perigoso parecer seguro. Guardar mesmo assim?</string>
+    <string name="score_cap_confirm_title">Guardar estas definições?</string>
+    <string name="score_cap_confirm_text">São mais permissivas do que o Farol recomenda: há um limite mais alto ou desligado, ou um nível mais baixo. Um site perigoso pode parecer seguro. Guardar mesmo assim?</string>
     <string name="score_leave_title">Sair sem guardar?</string>
     <string name="score_leave_text">As alterações às definições da pontuação não estão guardadas e vão perder-se.</string>
     <string name="score_leave_confirm">Descartar</string>
