@@ -238,7 +238,7 @@ internal class AnalysisRepositoryImpl(
             if (saved.rulesVersion >= ScoreWeights.RULES_VERSION) {
                 saved
             } else {
-                saved.copy(checks = saved.checks.map { it.copy(beforeLimits = true) })
+                saved.copy(checks = saved.checks.map { it.copy(rulesVersion = saved.rulesVersion) })
             }
         }
 

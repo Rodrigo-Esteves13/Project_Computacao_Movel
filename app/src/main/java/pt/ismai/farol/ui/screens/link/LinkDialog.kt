@@ -29,6 +29,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import pt.ismai.farol.R
+import pt.ismai.farol.domain.KnownHosts
+import pt.ismai.farol.domain.Lookalike
+import pt.ismai.farol.ui.screens.common.lookalikeReason
 import pt.ismai.farol.ui.components.Cue
 import pt.ismai.farol.ui.components.rememberFeedback
 import pt.ismai.farol.ui.screens.common.ConfirmDialog
@@ -68,6 +71,7 @@ internal fun LinkDialog(
                 }
                 Text(link, maxLines = LINK_LINES, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
                 if (critical) Text(stringResource(R.string.link_known_critical), color = MaterialTheme.colorScheme.error)
+                if (site != null) NameWarning(site)
                 Text(stringResource(if (target == null) R.string.link_no_target else R.string.link_text))
                 if (target != null) {
                     Button(onClick = { feedback.play(Cue.TAP); onAnalyze() }, modifier = Modifier.fillMaxWidth()) {
@@ -79,6 +83,20 @@ internal fun LinkDialog(
         },
         confirmButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.share_confirm_cancel)) } },
     )
+}
+
+/** What the name alone already says, before anything is contacted. */
+@Composable
+private fun NameWarning(site: String) {
+    val lookalike = remember(site) { Lookalike.detect(site) }
+    val text = when {
+        lookalike != null -> stringResource(R.string.lookalike_title) + ". " + lookalikeReason(lookalike)
+        KnownHosts.isShortener(site) -> stringResource(R.string.link_name_shortener)
+        KnownHosts.isFreeHost(site) -> stringResource(R.string.link_name_free_host)
+        site.all { it.isDigit() || it == '.' } -> stringResource(R.string.link_name_ip)
+        else -> return
+    }
+    Text(text, color = MaterialTheme.colorScheme.error)
 }
 
 @Composable

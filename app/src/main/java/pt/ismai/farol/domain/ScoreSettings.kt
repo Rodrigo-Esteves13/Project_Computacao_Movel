@@ -43,9 +43,9 @@ data class ScoreSettings(
     val isMoreLenient: Boolean
         get() = !rules.limitsOn || caps.zip(RECOMMENDED.caps).any { (mine, recommended) -> mine > recommended } ||
             ScoreRule.entries.any { rule ->
-                when (rule.group) {
-                    RuleGroup.LIMITS -> rules[rule] > rule.default
-                    RuleGroup.LEVELS -> rules[rule] < rule.default
+                when {
+                    rule.group == RuleGroup.LIMITS || rule == ScoreRule.FLOOR -> rules[rule] > rule.default
+                    rule.group == RuleGroup.LEVELS -> rules[rule] < rule.default
                     else -> false
                 }
             }
@@ -135,11 +135,104 @@ data class ScoreSettings(
          */
         val RECOMMENDED = ScoreSettings(218, 174, 174, 174, 130, 130)
 
-        /** For a security professional: threat intelligence and exposed services weigh more. */
-        val TECHNICAL = ScoreSettings(200, 100, 100, 100, 200, 300)
+        /**
+         * For a security professional: threat intelligence and exposed services weigh more, only the
+         * basic ports are normal, and a longer HSTS and more answers are expected.
+         */
+        val TECHNICAL = ScoreSettings(
+            200, 100, 100, 100, 200, 300, capCertificate = 40, capExposure = 50, capReputation = 30, capRedirect = 60,
+            rules = ScoreRules.of(
+                ScoreRule.CAP_HTTP to 50,
+                ScoreRule.GOOD_FROM to 85,
+                ScoreRule.MIN_CHECKS to 4,
+                ScoreRule.FLOOR to 0,
+                ScoreRule.HSTS_DAYS to 365,
+                ScoreRule.HEADER_CSP to 8,
+                ScoreRule.PORT_PENALTY to 5,
+                ScoreRule.REPUTATION_SUSPICIOUS to 6,
+                ScoreRule.REPUTATION_FEW to 2,
+            ).copy(ports = setOf(22, 80, 443)),
+        )
 
-        /** For an everyday user: the certificate is what matters most. */
-        val SIMPLE = ScoreSettings(450, 150, 50, 50, 100, 200)
+        /**
+         * For an everyday user: the certificate is what matters most. A valid certificate is free, so a
+         * domain under six months gets 60 at most and a single detection is already critical. A
+         * server that only may have flaws says little to this user, so it takes several to count.
+         */
+        val SIMPLE = ScoreSettings(
+            450, 150, 50, 50, 100, 200, capCertificate = 30, capExposure = 60, capReputation = 30, capRedirect = 60,
+            rules = ScoreRules.of(
+                ScoreRule.CAP_FEW_ENGINES to 45,
+                ScoreRule.GOOD_FROM to 85,
+                ScoreRule.AGE_DAYS_MEDIUM to 180,
+                ScoreRule.AGE_DAYS_YOUNG to 180,
+                ScoreRule.CRITICAL_CVES to 5,
+            ),
+        )
+
+        /** For who prefers a false alarm to a missed one: every limit is lower and every rule harder. */
+        val STRICT = ScoreSettings(
+            200, 250, 100, 100, 100, 250, capCertificate = 20, capExposure = 40, capReputation = 20, capRedirect = 45,
+            rules = ScoreRules.of(
+                ScoreRule.CAP_RECENT to 30,
+                ScoreRule.CAP_YOUNG to 70,
+                ScoreRule.CAP_AGE_UNKNOWN to 80,
+                ScoreRule.CAP_SHARED_HOST to 45,
+                ScoreRule.CAP_IP to 45,
+                ScoreRule.CAP_FEW_ENGINES to 30,
+                ScoreRule.CAP_HTTP to 40,
+                ScoreRule.CAP_IMITATION to 45,
+                ScoreRule.GOOD_FROM to 90,
+                ScoreRule.WARNING_FROM to 60,
+                ScoreRule.MIN_CHECKS to 4,
+                ScoreRule.FLOOR to 0,
+                ScoreRule.CERT_POINTS_MEDIUM to 12,
+                ScoreRule.CERT_POINTS_CRITICAL to 3,
+                ScoreRule.AGE_DAYS_OLD to 730,
+                ScoreRule.AGE_DAYS_MEDIUM to 365,
+                ScoreRule.AGE_DAYS_YOUNG to 90,
+                ScoreRule.AGE_POINTS_MEDIUM to 10,
+                ScoreRule.AGE_POINTS_YOUNG to 3,
+                ScoreRule.HSTS_DAYS to 365,
+                ScoreRule.HEADERS_OK_PERCENT to 90,
+                ScoreRule.EMAIL_NO_MAIL to 8,
+                ScoreRule.PORT_PENALTY to 5,
+                ScoreRule.REPUTATION_SUSPICIOUS to 4,
+                ScoreRule.REPUTATION_FEW to 0,
+                ScoreRule.REPUTATION_FEW_ENGINES to 0,
+            ).copy(ports = setOf(22, 80, 443)),
+        )
+
+        /**
+         * The plain average: nothing holds the score down and the rules are softer. The result still
+         * shows the score of the recommended settings (see [ScoreCalculator.reference]).
+         */
+        val NO_LIMITS = ScoreSettings(
+            218, 174, 174, 174, 130, 130, capCertificate = MAX_CAP, capExposure = MAX_CAP, capReputation = MAX_CAP, capRedirect = MAX_CAP,
+            rules = ScoreRules.of(
+                ScoreRule.CAP_RECENT to MAX_CAP,
+                ScoreRule.CAP_YOUNG to MAX_CAP,
+                ScoreRule.CAP_IP to MAX_CAP,
+                ScoreRule.CAP_SHARED_HOST to MAX_CAP,
+                ScoreRule.CAP_FEW_ENGINES to MAX_CAP,
+                ScoreRule.CAP_HTTP to MAX_CAP,
+                ScoreRule.CAP_IMITATION to MAX_CAP,
+                ScoreRule.GOOD_FROM to 70,
+                ScoreRule.WARNING_FROM to 40,
+                ScoreRule.MIN_CHECKS to 1,
+                ScoreRule.FLOOR to 0,
+                ScoreRule.CERT_DAYS_SAFE to 14,
+                ScoreRule.CERT_DAYS_CRITICAL to 3,
+                ScoreRule.AGE_DAYS_OLD to 180,
+                ScoreRule.AGE_DAYS_MEDIUM to 60,
+                ScoreRule.AGE_DAYS_YOUNG to 7,
+                ScoreRule.HSTS_DAYS to 30,
+                ScoreRule.HEADERS_OK_PERCENT to 60,
+                ScoreRule.PORT_PENALTY to 1,
+                ScoreRule.CRITICAL_CVES to 20,
+                ScoreRule.REPUTATION_FEW_ENGINES to 5,
+            ).copy(limitsOn = false),
+        )
 
         private val WEIGHT_TEXT = Regex("([0-9]{1,3})(?:\\.([0-9]))?")
 

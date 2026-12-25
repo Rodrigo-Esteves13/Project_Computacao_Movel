@@ -55,4 +55,10 @@
     <string name="age_detail_own_medium">O domínio tem entre %1$d e %2$d dias.</string>
     <string name="age_detail_own_young">O domínio tem menos de %1$d dias.</string>
     <string name="age_detail_own_recent">O domínio foi registado há menos de %1$d dias.</string>
+    <string name="rule_cap_young">Domínio que ainda não é antigo</string>
+    <string name="rule_cap_age_unknown">Domínio de idade desconhecida</string>
+    <string name="rule_cap_ip">Endereço IP em vez de um nome</string>
+    <string name="rule_floor">Pontuação mínima de um domínio antigo quando só a configuração é fraca (0 desliga)</string>
+    <string name="score_cap_below_good">Abaixo de 100, também impede a pontuação de chegar a Bom.</string>
+    <string name="score_raised">Pontuação mantida em %1$d: a configuração do site é fraca, mas o domínio é antigo e não há sinais de burla.</string>
 </resources>

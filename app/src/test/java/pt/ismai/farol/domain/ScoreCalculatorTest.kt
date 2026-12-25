@@ -185,8 +185,8 @@ class ScoreCalculatorTest {
             exposureEvaluator.evaluate(listOf(53, 443), emptyList()),
             ipOwnerEvaluator.evaluate("Google LLC", "US"),
         )
-        // 12 / 15 = 80
-        assertEquals(80, ScoreCalculator.calculate(list))
+        // 12 / 15 = 80, but an address without a name is 60 at most
+        assertEquals(60, ScoreCalculator.calculate(list))
     }
 
     private val others = listOf(full(CheckId.CERTIFICATE, 25), full(CheckId.HEADERS, 20), full(CheckId.EMAIL, 20))
@@ -238,7 +238,7 @@ class ScoreCalculatorTest {
 
     @Test
     fun resultsSavedUnderOlderRulesKeepTheirExplanation() {
-        val old = (others + ageEvaluator.evaluate(1)).map { it.copy(beforeLimits = true) }
+        val old = (others + ageEvaluator.evaluate(1)).map { it.copy(rulesVersion = 0) }
         assertNull(ScoreCalculator.cap(old, imitation = true))
     }
 

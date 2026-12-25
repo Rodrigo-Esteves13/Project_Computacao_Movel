@@ -14,14 +14,19 @@ enum class RuleGroup { LIMITS, LEVELS, CERTIFICATE, AGE, HEADERS, EMAIL, EXPOSUR
  */
 enum class ScoreRule(val group: RuleGroup, val default: Int, val min: Int, val max: Int, @StringRes val label: Int) {
     CAP_RECENT(RuleGroup.LIMITS, ScoreWeights.CAP_AGE_RECENT, 0, 100, R.string.rule_cap_recent),
+    CAP_YOUNG(RuleGroup.LIMITS, ScoreWeights.CAP_AGE_YOUNG, 0, 100, R.string.rule_cap_young),
+    CAP_AGE_UNKNOWN(RuleGroup.LIMITS, ScoreWeights.CAP_AGE_UNKNOWN, 0, 100, R.string.rule_cap_age_unknown),
     CAP_SHARED_HOST(RuleGroup.LIMITS, ScoreWeights.CAP_SHARED_HOST, 0, 100, R.string.rule_cap_shared_host),
     CAP_FEW_ENGINES(RuleGroup.LIMITS, ScoreWeights.CAP_FEW_MALICIOUS, 0, 100, R.string.rule_cap_few_engines),
     CAP_HTTP(RuleGroup.LIMITS, ScoreWeights.CAP_HTTP_DOWNGRADE, 0, 100, R.string.rule_cap_http),
+    CAP_IP(RuleGroup.LIMITS, ScoreWeights.CAP_IP, 0, 100, R.string.rule_cap_ip),
     CAP_IMITATION(RuleGroup.LIMITS, ScoreWeights.CAP_IMITATION, 0, 100, R.string.rule_cap_imitation),
 
     GOOD_FROM(RuleGroup.LEVELS, Verdict.GOOD_FROM, 1, 100, R.string.rule_good_from),
     WARNING_FROM(RuleGroup.LEVELS, Verdict.WARNING_FROM, 0, 100, R.string.rule_warning_from),
     MIN_CHECKS(RuleGroup.LEVELS, ScoreWeights.MIN_ANSWERED_CHECKS, 1, 6, R.string.rule_min_checks),
+    /** The only rule that raises a score; 0 switches it off. */
+    FLOOR(RuleGroup.LEVELS, ScoreWeights.CONFIGURATION_FLOOR, 0, 100, R.string.rule_floor),
 
     CERT_DAYS_SAFE(RuleGroup.CERTIFICATE, ScoreWeights.CERT_DAYS_SAFE, 0, 398, R.string.rule_cert_days_safe),
     CERT_DAYS_CRITICAL(RuleGroup.CERTIFICATE, ScoreWeights.CERT_DAYS_CRITICAL, 0, 398, R.string.rule_cert_days_critical),
@@ -70,6 +75,9 @@ enum class ScoreRule(val group: RuleGroup, val default: Int, val min: Int, val m
             EMAIL_POLICY_PARTIAL to EMAIL_POLICY,
         )
 
+        /** Limits that also stay under the user's own "Good" while they are on. */
+        val BELOW_GOOD = setOf(CAP_YOUNG, CAP_IMITATION)
+
         /** What each of these two checks can earn is the sum of its parts, which cannot be zero. */
         val HEADER_PARTS = listOf(HEADER_HSTS, HEADER_CSP, HEADER_CONTENT_TYPE, HEADER_FRAME, HEADER_REFERRER)
         val EMAIL_PARTS = listOf(EMAIL_SPF, EMAIL_DMARC, EMAIL_POLICY)
@@ -94,6 +102,13 @@ data class ScoreRules(
     val headerPoints: Int get() = ScoreRule.HEADER_PARTS.sumOf { get(it) }
     val emailPoints: Int get() = ScoreRule.EMAIL_PARTS.sumOf { get(it) }
 
+    /** The limit [rule] sets; those in [ScoreRule.BELOW_GOOD] never let a score reach "Good". */
+    fun limit(rule: ScoreRule): Int {
+        val limit = get(rule)
+        val follows = rule in ScoreRule.BELOW_GOOD && limit < ScoreSettings.MAX_CAP
+        return if (follows) minOf(limit, levels.goodFrom - 1) else limit
+    }
+
     val levels: VerdictLevels get() = VerdictLevels(get(ScoreRule.GOOD_FROM), get(ScoreRule.WARNING_FROM))
 
     /** The rules that cannot be saved as they are. */
@@ -115,6 +130,11 @@ data class ScoreRules(
 
     companion object {
         val DEFAULT = ScoreRules()
+
+        /** The recommended rules with some changed. */
+        fun of(vararg changes: Pair<ScoreRule, Int>): ScoreRules =
+            changes.fold(DEFAULT) { rules, (rule, value) -> rules.with(rule, value) }
+
         const val MAX_PORTS = 30
         val PORT_RANGE = 1..65_535
 

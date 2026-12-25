@@ -27,6 +27,9 @@
     <string name="link_known_critical">O Farol já analisou este site e encontrou problemas graves. Não o abra.</string>
     <string name="link_critical_open">Quero abrir mesmo assim</string>
     <string name="link_critical_title">Tem a certeza?</string>
-    <string name="link_critical_text">O Farol encontrou problemas graves neste site. Pode tentar roubar palavras-passe, dados do cartão ou dinheiro. Continue só se souber de quem é.</string>
+    <string name="link_critical_text">O Farol recomenda não abrir este site. Se for falso, pode roubar palavras-passe, dados do cartão ou dinheiro. Continue só se souber de quem é.</string>
     <string name="link_critical_confirm">Tenho a certeza</string>
+    <string name="link_name_shortener">É um link curto: esconde o destino.</string>
+    <string name="link_name_free_host">Qualquer pessoa pode publicar uma página neste endereço, de graça.</string>
+    <string name="link_name_ip">Este link tem um endereço IP em vez de um nome. Os sites honestos raramente enviam links assim.</string>
 </resources>

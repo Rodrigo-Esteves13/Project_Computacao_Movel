@@ -36,11 +36,23 @@ object ScoreWeights {
     const val CAP_SHARED_HOST = 60
     const val CAP_FEW_MALICIOUS = 60
     const val CAP_HTTP_DOWNGRADE = 60
+    /** A domain that is not old yet never reads as "Good": everything else a scam can set up for free. */
+    const val CAP_AGE_YOUNG = Verdict.GOOD_FROM - 1
+    /** Off (100) by default: many honest country registries publish no dates. */
+    const val CAP_AGE_UNKNOWN = 100
+    /** Nobody signs a bare IP address, and only its open ports are known. */
+    const val CAP_IP = 60
     /** An imitated name never reads as "Good". */
     const val CAP_IMITATION = Verdict.GOOD_FROM - 1
 
+    /** A site on an old domain with weak settings but no sign of a scam is not "Critical": the score stops here. */
+    const val CONFIGURATION_FLOOR = Verdict.WARNING_FROM
+
     /** Version of the rules that produced a result; results of different versions are not compared. */
-    const val RULES_VERSION = 12
+    const val RULES_VERSION = 13
+    /** The versions that brought new limits: they do not apply to results saved before them. */
+    const val LIMITS_1_2 = 12
+    const val LIMITS_2_0 = 13
 
     /** A domain needs its certificate and at least this many scored checks to get a number. */
     const val MIN_ANSWERED_CHECKS = 3

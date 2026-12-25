@@ -13,8 +13,8 @@ android {
         applicationId = "pt.ismai.farol"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "2.0"
     }
 
     // Release signing comes from keystore.properties in the project root (never committed, see README).

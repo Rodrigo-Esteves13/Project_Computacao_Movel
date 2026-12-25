@@ -51,7 +51,7 @@ import pt.ismai.farol.MainActivity
 import pt.ismai.farol.R
 import pt.ismai.farol.domain.Checks
 import pt.ismai.farol.domain.Lookalike
-import pt.ismai.farol.domain.LookalikeKind
+import pt.ismai.farol.ui.screens.common.lookalikeReason
 import pt.ismai.farol.domain.LookalikeWarning
 import pt.ismai.farol.domain.ScoreCalculator
 import pt.ismai.farol.domain.ScoreCapText
@@ -204,7 +204,7 @@ private fun ResultList(
     ) {
         item {
             ScoreGauge(progress.score, Modifier.fillMaxWidth(), analyzing = !progress.finished) {
-                if (progress.finished) Conclusion(progress.score, lookalike != null, settings, reference)
+                if (progress.finished) Conclusion(progress.score, lookalike != null, settings, reference, progress.completed)
             }
         }
         lookalike?.let { warning -> item { LookalikeCard(warning) } }
@@ -242,12 +242,12 @@ private fun LazyListScope.checks(
 
 /** What the number means for someone about to open the address, and its limit. */
 @Composable
-private fun Conclusion(score: Int?, imitation: Boolean, settings: ScoreSettings?, reference: Int?) {
+private fun Conclusion(score: Int?, imitation: Boolean, settings: ScoreSettings?, reference: Int?, checks: List<Check>) {
     // Next to the number, because it changes what the number means.
     if (score != null && settings != null) {
         val own = stringResource(R.string.result_custom_weights)
         Text(
-            if (reference == null) own else own + " " + stringResource(ReferenceText.of(settings), reference),
+            if (reference == null) own else own + " " + stringResource(ReferenceText.of(settings, checks), reference),
             modifier = Modifier.padding(top = 8.dp),
             textAlign = TextAlign.Center,
             color = if (reference != null && reference < score) MaterialTheme.colorScheme.error else Color.Unspecified,
@@ -277,14 +277,10 @@ private fun SavedDataNote(date: Long, offline: Boolean) {
     Text(stringResource(text, formatDate(date)), style = MaterialTheme.typography.bodyMedium)
 }
 
-/** A hint, not a verdict: the name may be imitating a known one. It does not change the score. */
+/** A hint, not a verdict: the name may be imitating a known one. The score is then never "Good". */
 @Composable
 private fun LookalikeCard(warning: LookalikeWarning) {
-    val reason = when (warning.kind) {
-        LookalikeKind.MIXED_ALPHABETS -> stringResource(R.string.lookalike_mixed, warning.shown)
-        LookalikeKind.OTHER_ALPHABET -> stringResource(R.string.lookalike_other, warning.shown)
-        LookalikeKind.SIMILAR_TO_BRAND -> stringResource(R.string.lookalike_brand, warning.brand.orEmpty())
-    }
+    val reason = lookalikeReason(warning)
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
@@ -342,6 +338,9 @@ private fun ScoreBasis(
             stringResource(R.string.result_basis, coverage.available, coverage.total),
             style = MaterialTheme.typography.bodyMedium,
         )
+        ScoreCalculator.raisedTo(checks, settings, imitation)?.let {
+            Text(stringResource(R.string.score_raised, it), style = MaterialTheme.typography.bodyMedium)
+        }
         ScoreCalculator.cap(checks, settings, imitation = imitation)?.let { cap ->
             Text(stringResource(ScoreCapText.of(cap), cap.limit), style = MaterialTheme.typography.bodyMedium)
         }

@@ -55,4 +55,10 @@
     <string name="age_detail_own_medium">The domain is between %1$d and %2$d days old.</string>
     <string name="age_detail_own_young">The domain is less than %1$d days old.</string>
     <string name="age_detail_own_recent">The domain was registered less than %1$d days ago.</string>
+    <string name="rule_cap_young">Domain that is not old yet</string>
+    <string name="rule_cap_age_unknown">Domain of unknown age</string>
+    <string name="rule_cap_ip">IP address instead of a name</string>
+    <string name="rule_floor">Lowest score of an old domain when only its settings are weak (0 is off)</string>
+    <string name="score_cap_below_good">Under 100 it also keeps the score below Good.</string>
+    <string name="score_raised">Score kept at %1$d: the settings of the site are weak, but the domain is old and there is no sign of a scam.</string>
 </resources>

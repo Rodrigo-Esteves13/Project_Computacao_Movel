@@ -12,6 +12,9 @@ object ScoreCapText {
         CapReason.REPUTATION -> R.string.cap_reputation
         CapReason.REDIRECT -> R.string.cap_redirect
         CapReason.RECENT_DOMAIN -> R.string.cap_age_recent
+        CapReason.YOUNG_DOMAIN -> R.string.cap_age_young
+        CapReason.UNKNOWN_AGE -> R.string.cap_age_unknown
+        CapReason.IP_ADDRESS -> R.string.cap_ip
         CapReason.SHARED_HOST -> R.string.cap_shared_host
         CapReason.FEW_ENGINES -> R.string.cap_few_engines
         CapReason.HTTP_DOWNGRADE -> R.string.cap_http_downgrade

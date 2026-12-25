@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -84,13 +85,16 @@ private const val SHORT_SCREEN_DP = 450
 
 private data class PresetOption(
     @StringRes val label: Int,
+    @StringRes val about: Int,
     val settings: ScoreSettings,
 )
 
 private val PRESET_OPTIONS = listOf(
-    PresetOption(R.string.score_preset_recommended, ScoreSettings.RECOMMENDED),
-    PresetOption(R.string.score_preset_technical, ScoreSettings.TECHNICAL),
-    PresetOption(R.string.score_preset_simple, ScoreSettings.SIMPLE),
+    PresetOption(R.string.score_preset_recommended, R.string.score_preset_recommended_about, ScoreSettings.RECOMMENDED),
+    PresetOption(R.string.score_preset_simple, R.string.score_preset_simple_about, ScoreSettings.SIMPLE),
+    PresetOption(R.string.score_preset_technical, R.string.score_preset_technical_about, ScoreSettings.TECHNICAL),
+    PresetOption(R.string.score_preset_strict, R.string.score_preset_strict_about, ScoreSettings.STRICT),
+    PresetOption(R.string.score_preset_no_limits, R.string.score_preset_no_limits_about, ScoreSettings.NO_LIMITS),
 )
 
 private data class WeightSliderSpec(
@@ -285,16 +289,24 @@ private fun PresetsSection(draft: ScoreSettings, onApply: (ScoreSettings) -> Uni
             if (isSelected) {
                 FilledTonalButton(onClick = { onApply(preset.settings) }, modifier = modifier) {
                     Icon(Icons.Filled.Check, contentDescription = null, Modifier.padding(end = 8.dp))
-                    Text(stringResource(preset.label))
+                    PresetText(preset)
                 }
             } else {
                 OutlinedButton(onClick = { onApply(preset.settings) }, modifier = modifier) {
-                    Text(stringResource(preset.label))
+                    PresetText(preset)
                 }
             }
         }
     }
     Text(stringResource(R.string.score_presets_note), style = MaterialTheme.typography.bodyMedium)
+}
+
+@Composable
+private fun RowScope.PresetText(preset: PresetOption) {
+    Column(Modifier.weight(1f)) {
+        Text(stringResource(preset.label))
+        Text(stringResource(preset.about), style = MaterialTheme.typography.bodySmall)
+    }
 }
 
 @Composable
@@ -403,12 +415,21 @@ private fun CriticalLimitsSection(
         CapSlider(stringResource(spec.label), spec.value(draft), spec.recommended) { onCapChange(spec.id, it) }
     }
     ScoreRule.entries.filter { it.group == RuleGroup.LIMITS }.forEach { rule ->
-        CapSlider(stringResource(rule.label), draft.rules[rule], rule.default) { onRuleChange(rule, it) }
+        CapSlider(
+            stringResource(rule.label), draft.rules[rule], rule.default,
+            note = if (rule in ScoreRule.BELOW_GOOD) R.string.score_cap_below_good else null,
+        ) { onRuleChange(rule, it) }
     }
 }
 
 @Composable
-private fun CapSlider(label: String, value: Int, recommended: Int, onValueChange: (Int) -> Unit) {
+private fun CapSlider(
+    label: String,
+    value: Int,
+    recommended: Int,
+    @StringRes note: Int? = null,
+    onValueChange: (Int) -> Unit,
+) {
     val off = value == ScoreSettings.MAX_CAP
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         SliderHeader(label) {
@@ -424,6 +445,7 @@ private fun CapSlider(label: String, value: Int, recommended: Int, onValueChange
             )
         }
         if (off) Text(stringResource(R.string.score_cap_value_off), style = MaterialTheme.typography.bodySmall)
+        if (note != null && !off) Text(stringResource(note), style = MaterialTheme.typography.bodySmall)
         SteppedSlider(
             value = value,
             max = ScoreSettings.MAX_CAP,

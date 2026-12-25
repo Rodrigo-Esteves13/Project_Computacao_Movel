@@ -9,4 +9,7 @@
     <string name="cap_few_engines">Pontuação limitada a %1$d porque pelo menos um motor de segurança do VirusTotal assinala este site como malicioso.</string>
     <string name="cap_http_downgrade">Pontuação limitada a %1$d porque o site envia os visitantes para uma página sem encriptação.</string>
     <string name="cap_imitation">Pontuação limitada a %1$d porque o nome é parecido com um nome conhecido.</string>
+    <string name="cap_age_young">Pontuação limitada a %1$d porque o domínio ainda é recente.</string>
+    <string name="cap_age_unknown">Pontuação limitada a %1$d porque não se sabe a idade do domínio.</string>
+    <string name="cap_ip">Pontuação limitada a %1$d porque um endereço IP não diz de quem é o site.</string>
 </resources>

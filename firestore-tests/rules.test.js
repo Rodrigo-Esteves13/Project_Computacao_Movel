@@ -145,7 +145,7 @@ test('score settings are saved only in their encoded form', async () => {
 test('the rules of the calculation may follow the score settings', async () => {
   const path = 'users/alice/settings/preferences';
   const base = '21.8,17.4,17.4,17.4,13.0,13.0,40,60,40,60';
-  const rules = '60,60,60,60,79,80,50,3,30,7,15,5,365,90,30,12,6,6,3,180,5,3,3,3,80,8,4,6,6,3,10,3,1,8,3,2';
+  const rules = '60,79,100,60,60,60,60,79,80,50,3,50,30,7,15,5,365,90,30,12,6,6,3,180,5,3,3,3,80,8,4,6,6,3,10,3,1,8,3,2';
   const ports = '22;80;443;8080;8443';
   const withRules = (limits, values, open) => save(owner, path, { score: `${base},${limits},${values},${open}` });
   await assertSucceeds(withRules(1, rules, ports));

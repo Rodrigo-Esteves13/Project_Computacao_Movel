@@ -46,6 +46,8 @@ import pt.ismai.farol.data.repository.FAVORITE_GAP_MS
 import pt.ismai.farol.domain.ScoreSettings
 import pt.ismai.farol.data.repository.InMemoryAnalysisStore
 import pt.ismai.farol.domain.ANALYSES_PER_TARGET
+import pt.ismai.farol.domain.ScoreCalculator
+import pt.ismai.farol.data.firestore.AnalysisMapper
 import pt.ismai.farol.domain.VerdictLevels
 import pt.ismai.farol.domain.wasCritical
 import pt.ismai.farol.domain.model.AnalysisResult
@@ -732,6 +734,21 @@ class AnalysisRepositoryTest {
         s.repo.analyze("8.8.8.8").last()
         settings = ScoreSettings.TECHNICAL
         assertFalse(s.repo.analyze("8.8.8.8").last().fromCache)
+    }
+
+    /** The same data, analyzed with each profile, always says what the recommended settings give. */
+    @Test fun withAnyProfile_theScoreFarolWouldGive_isTheOneItGives() = runTest {
+        fun data(s: Setup) {
+            s.fakes.internetDb = { Response.success(InternetDbResponse(ports = listOf(21, 443), vulns = listOf("CVE-2020-0001"))) }
+        }
+        val farol = setup().also(::data).repo.analyze("example.com").last().score!!
+        listOf(ScoreSettings.TECHNICAL, ScoreSettings.SIMPLE, ScoreSettings.STRICT, ScoreSettings.NO_LIMITS).forEach { profile ->
+            val s = setup(scoreSettings = { profile }).also(::data)
+            val last = s.repo.analyze("example.com").last()
+            assertEquals(farol, ScoreCalculator.reference(last.completed, profile, imitation = false))
+            val map = AnalysisMapper.toMap(s.repo.getAnalysis(last.analysisId!!)!!)
+            assertEquals(farol, ScoreCalculator.reference(AnalysisMapper.fromMap(1L, map)!!.checks, profile, imitation = false))
+        }
     }
 
     @Test fun recheckFavorites_skipsWhatWasJustAnalyzed() = runTest {

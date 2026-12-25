@@ -19,7 +19,14 @@
     <string name="score_preset_recommended">Farol recommended</string>
     <string name="score_preset_technical">Technical</string>
     <string name="score_preset_simple">Everyday user</string>
-    <string name="score_presets_note">Recommended balances trust, setup and threats; Technical favours VirusTotal and exposure; Everyday user focuses on the certificate. Nothing changes until you tap Save.</string>
+    <string name="score_presets_note">A profile changes everything: weights, limits, levels and the rules of each check. Then change what you want. Nothing changes until you tap Save.</string>
+    <string name="score_preset_recommended_about">Balances trust, setup and threats.</string>
+    <string name="score_preset_technical_about">VirusTotal and open ports weigh more. Only ports 22, 80 and 443 are normal. Good from 85.</string>
+    <string name="score_preset_simple_about">The certificate weighs most. A domain under six months gets 60 at most, and one VirusTotal detection is already Critical.</string>
+    <string name="score_preset_strict">Strict</string>
+    <string name="score_preset_strict_about">Lower limits and harder rules. Good from 90. Honest sites get more warnings.</string>
+    <string name="score_preset_no_limits">No limits</string>
+    <string name="score_preset_no_limits_about">Only the average, with softer rules. A dangerous site can get a high score.</string>
 
     <string name="score_why_title">Why Farol recommends these values</string>
     <string name="score_why_body">Certificate weighs most because without a valid certificate the connection cannot be trusted. Domain age, headers and email protection come next. Exposure and VirusTotal weigh less in the average because their serious results already limit the whole score.\n\nNew settings apply to new analyses only; history keeps its old scores. A check that did not answer is left out and the others are rescaled.</string>

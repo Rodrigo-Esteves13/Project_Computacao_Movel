@@ -19,7 +19,14 @@
     <string name="score_preset_recommended">Recomendado Farol</string>
     <string name="score_preset_technical">Técnico</string>
     <string name="score_preset_simple">Utilizador comum</string>
-    <string name="score_presets_note">O Recomendado equilibra confiança, configuração e ameaças; o Técnico dá mais peso ao VirusTotal e à exposição; o Utilizador comum foca-se no certificado. Nada muda até tocar em Guardar.</string>
+    <string name="score_presets_note">Um perfil muda tudo: pesos, limites, níveis e as regras de cada verificação. Depois ajuste o que quiser. Nada muda até tocar em Guardar.</string>
+    <string name="score_preset_recommended_about">Equilibra confiança, configuração e ameaças.</string>
+    <string name="score_preset_technical_about">O VirusTotal e as portas abertas pesam mais. Só as portas 22, 80 e 443 são normais. Bom a partir de 85.</string>
+    <string name="score_preset_simple_about">O certificado é o que pesa mais. Um domínio com menos de seis meses tem no máximo 60, e uma deteção do VirusTotal já é Crítico.</string>
+    <string name="score_preset_strict">Rigoroso</string>
+    <string name="score_preset_strict_about">Limites mais baixos e regras mais duras. Bom a partir de 90. Sites honestos recebem mais avisos.</string>
+    <string name="score_preset_no_limits">Sem limites</string>
+    <string name="score_preset_no_limits_about">Só a média, com regras mais suaves. Um site perigoso pode ter uma pontuação alta.</string>
 
     <string name="score_why_title">Porque recomenda o Farol estes valores</string>
     <string name="score_why_body">O certificado é o que pesa mais, porque sem um certificado válido não se pode confiar na ligação. Seguem-se a idade do domínio, os cabeçalhos e a proteção do email. A exposição e o VirusTotal pesam menos na média porque os seus resultados graves já limitam a pontuação toda.\n\nAs novas definições só se aplicam a novas análises; o histórico mantém as pontuações antigas. Uma verificação sem resposta fica de fora e as outras são reajustadas.</string>

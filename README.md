@@ -4,15 +4,30 @@
 
 Android app (Kotlin + Jetpack Compose) for non-intrusive reconnaissance of domains and IPs. It uses public data only (DNS, RDAP, the .PT registry over WHOIS, InternetDB, a normal HTTPS request to the site). It does not do port scanning.
 
-Current version: **1.2** (Android 8.0 or later). Signed APKs of releases are on the GitHub Releases page.
+Current version: **2.0** (Android 8.0 or later). Signed APKs of releases are on the GitHub Releases page.
 
 ## Features
-- A score from 0 to 100 for a domain or IPv4 address, with a sentence that says what it means and a plain explanation of each check: secure connection, browser protections, domain age, fake email protection, server exposure and reputation. A link shortener gets no number.
-- **Your own score settings:** six weights that add up to 100%, three presets and four critical limits. Other limits are fixed (very recent domain, free hosting, one or two VirusTotal detections, redirect to HTTP, imitated name).
+- A score from 0 to 100 for a domain or IPv4 address (for an IPv4 address it rests only on the server exposure and is 60 at most), with a sentence that says what it means and a plain explanation of each check: secure connection, browser protections, domain age, fake email protection, server exposure and reputation. A link shortener gets no number.
+- **Your own score settings:** six weights that add up to 100%, five profiles that set everything at once (recommended, everyday user, technical, strict, no limits), all the limits, the levels of Good and Warning and the rules of each check (days, points, normal ports, detections). The limits can also be switched off. The result then shows the score Farol's own settings would give, and Farol still asks before opening a site it considers critical.
 - **Ask before a link opens:** make Farol your default app for links (Settings > Links in other apps). When you tap a link in another app, Farol shows the real domain first: analyze it, open it in your browser, or cancel. Farol offers this once, on the first use.
 - **Check a copied message:** copy a message, then tap the card on Home. You can also share text with Farol or pick "Open with Farol" in the text selection menu. If the text has several addresses, you choose one.
-- History, favorites with an optional daily re-check, and "My network" for your public IP.
+- Works without an account. With one, Farol keeps your history (the last 20 analyses of each address) and favorites with an optional daily re-check.
+- "My network" for your public IP.
 - Sounds and vibration, each with its own switch.
+
+### New in 2.0
+- An account is optional: the app opens on the home screen. Without one, the analyses are kept in memory and are gone when the app closes. They are not moved to an account.
+- The link you came from is offered again under the result: go back without opening it, or open it in your browser. Farol asks again unless the result was good. After a critical result no browser is offered until you say you are sure, also when you tap a link to that site again.
+- The history keeps the last 20 analyses of each address and deletes the older ones.
+- The result shows first what matters to someone about to open a link. Headers, email protection, server exposure and DNS are folded under "Technical details"; possible known flaws in the server are always shown.
+- A button in the result leads to the VirusTotal key when there is none.
+- The app is in English and European Portuguese. It follows the phone, or the language chosen for Farol in Android 13 or later.
+- Every number of the score can be changed: all the limits (or none at all), the levels of Good, Warning and Critical, and the days and points of each check. The recommended values stay the default.
+- Fairer scores: a domain under a year is never Good (79 at most), a bare IP address gets 60 at most, and weak settings alone (headers, email, ports) no longer make a site on an old domain Critical.
+- More Portuguese names are watched for imitation (`ctt-entrega.com`), and the question about a tapped link already warns about an imitated name, a short link, a free host or an IP address.
+- A new account gets an email with a link that confirms the address. Nothing is blocked without it.
+- A known name under an ending it does not use, like `paypal.top`, is reported as a possible imitation.
+- On wide screens the tabs are beside the content. The icon follows the themed icons of Android 13, and each browser is offered with its icon.
 
 ### New in 1.2
 - A verdict sentence under the score, also in the shared report.
@@ -25,7 +40,7 @@ Current version: **1.2** (Android 8.0 or later). Signed APKs of releases are on 
 
 ## Requirements
 - Android Studio **Quail 3 | 2026.1.3** (or newer, but the project is pinned to this version)
-- JDK: Android Studio's **Embedded JDK (JBR)** (*Settings → Build Tools → Gradle → Gradle JDK*). The project does not require a specific JDK version. It was compiled with Java 25 for 1.2 and not verified with Java 21 (the CI is set to JDK 21)
+- JDK: Android Studio's **Embedded JDK (JBR)** (*Settings → Build Tools → Gradle → Gradle JDK*). The project does not require a specific JDK version. It was compiled with Java 25 here and with JDK 21 in the CI
 - Versions pinned in `gradle/libs.versions.toml`: AGP 9.3.0, Gradle 9.5.0 (wrapper), Kotlin 2.4.10
 - `minSdk` 26, `compileSdk`/`targetSdk` 36 (install the Android 36 platform in the SDK Manager)
 - Needs internet access. No API keys are required to build or run; the reputation check needs your own VirusTotal key (see below).
@@ -62,7 +77,7 @@ Debug APK: `./gradlew :app:assembleDebug` (output in `app/build/outputs/apk/debu
 - Searched targets are sent to third parties: Google (DNS), Shodan (InternetDB), RDAP registries, DNS.PT (.pt domains only, over WHOIS, which is not encrypted), VirusTotal (only if you save your own key), the analyzed site itself, Shodan CVEDB (a CVE you open) and your device's DNS resolver. ipify sees your public IP in "My network". With an account, history, favorites and settings are kept in Firebase. The app has no server of its own.
 - The clipboard is read only when you tap "Check a copied message". A link tapped in another app is not contacted until you answer.
 - Accounts (email and password) are handled by Firebase Authentication in the United States; the account can be deleted in Settings.
-- History, favorites and settings are stored per account in Cloud Firestore (EU region). Other users cannot read them (`firestore.rules`), but whoever manages the Firebase project can. They are removed when the account is deleted.
+- Without an account, the analyses stay in the memory of the phone. With one, history, favorites and settings are stored per account in Cloud Firestore (EU region). Other users cannot read them (`firestore.rules`), but whoever manages the Firebase project can. They are removed when the account is deleted.
 - A high score does not guarantee that a site is legitimate.
 
 ## Architecture

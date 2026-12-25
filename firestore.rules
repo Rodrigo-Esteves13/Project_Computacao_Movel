@@ -16,11 +16,11 @@ service cloud.firestore {
     match /users/{uid} {
 
       // After the six weights and the four main limits may come the user's own rules: the limits
-      // switch (0 or 1), 36 whole numbers (see ScoreRule in the app) and up to 30 ports.
+      // switch (0 or 1), 40 whole numbers (see ScoreRule in the app) and up to 30 ports.
       function validScore(text) {
         return text is string
           && text.size() <= 500
-          && text.matches('^([0-9]{1,3}[.][0-9],){6}([0-9]{1,3},){3}[0-9]{1,3}(,[01](,[0-9]{1,4}){36},([0-9]{1,5}(;[0-9]{1,5}){0,29})?)?$')
+          && text.matches('^([0-9]{1,3}[.][0-9],){6}([0-9]{1,3},){3}[0-9]{1,3}(,[01](,[0-9]{1,4}){40},([0-9]{1,5}(;[0-9]{1,5}){0,29})?)?$')
           && int(text.split(',')[0].replace('[.]', ''))
             + int(text.split(',')[1].replace('[.]', ''))
             + int(text.split(',')[2].replace('[.]', ''))
@@ -34,7 +34,7 @@ service cloud.firestore {
           && (text.split(',').size() == 10 || validLimits(text.split(',')));
       }
 
-      // The other limits and "Good" are scores too, and Warning is not above Good.
+      // The other limits, "Good" and the lowest score are scores too, and Warning is not above Good.
       function validLimits(parts) {
         return int(parts[11]) <= 100
           && int(parts[12]) <= 100
@@ -42,7 +42,11 @@ service cloud.firestore {
           && int(parts[14]) <= 100
           && int(parts[15]) <= 100
           && int(parts[16]) <= 100
-          && int(parts[17]) <= int(parts[16]);
+          && int(parts[17]) <= 100
+          && int(parts[18]) <= 100
+          && int(parts[19]) <= 100
+          && int(parts[22]) <= 100
+          && int(parts[20]) <= int(parts[19]);
       }
 
       function isOwner() {

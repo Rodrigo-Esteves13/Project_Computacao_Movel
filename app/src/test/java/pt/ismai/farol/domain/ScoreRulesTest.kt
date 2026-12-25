@@ -185,6 +185,98 @@ class ScoreRulesTest {
         assertFalse(resultChanged(before, limits))
     }
 
+    @Test fun aWellConfiguredScamOnARecentDomainIsNotGood() {
+        fun site(days: Long?) = flagged(0).map { if (it.id == CheckId.AGE) AgeEvaluator(TestTexts).evaluate(days) else it }
+        assertEquals(79, ScoreCalculator.calculate(site(40)))
+        assertEquals(CapReason.YOUNG_DOMAIN, ScoreCalculator.cap(site(40))?.reason)
+        assertEquals(100, ScoreCalculator.calculate(site(366)))
+        // The date is often not published: off unless the user wants it.
+        assertEquals(100, ScoreCalculator.calculate(site(null)))
+        assertEquals(70, ScoreCalculator.calculate(site(null), settings(rules(ScoreRule.CAP_AGE_UNKNOWN to 70))))
+        // Results saved by 1.2 keep the score they had.
+        val saved = site(40).map { it.copy(rulesVersion = ScoreWeights.LIMITS_1_2) }
+        assertTrue(ScoreCalculator.calculate(saved)!! > 79)
+        assertEquals(60, ScoreCalculator.calculate(site(3).map { it.copy(rulesVersion = ScoreWeights.LIMITS_1_2) }))
+    }
+
+    @Test fun aBareIpAddressIsNeverGood() {
+        val owner = pt.ismai.farol.domain.evaluators.IpOwnerEvaluator(TestTexts).evaluate("Someone", null)
+        val checks = listOf(ExposureEvaluator(TestTexts).evaluate(listOf(80, 443), emptyList()), owner)
+        assertEquals(60, ScoreCalculator.calculate(checks))
+        assertEquals(CapReason.IP_ADDRESS, ScoreCalculator.cap(checks)?.reason)
+    }
+
+    @Test fun weakSettingsAloneAreNotCritical() {
+        fun company(vararg other: Check) = listOf(
+            CertificateEvaluator(TestTexts).evaluate(true, 90, null, null),
+            AgeEvaluator(TestTexts).evaluate(3650),
+            HeadersEvaluator(TestTexts).evaluate(emptyMap()),
+            EmailEvaluator(TestTexts).evaluate(null, null),
+        ) + other
+        val ports = ExposureEvaluator(TestTexts).evaluate(listOf(21, 25, 110, 143, 3306), emptyList())
+        assertEquals(50, ScoreCalculator.calculate(company(ports)))
+        assertEquals(50, ScoreCalculator.raisedTo(company(ports)))
+        assertEquals(45, ScoreCalculator.calculate(company(ports), settings(rules(ScoreRule.FLOOR to 0))))
+        val flaws = ExposureEvaluator(TestTexts).evaluate(listOf(80), listOf("CVE-1"))
+        assertEquals(50, ScoreCalculator.calculate(company(flaws)))
+        // With any sign of a scam the score is what the checks give.
+        assertNull(ScoreCalculator.raisedTo(company(ports), imitation = true))
+        assertNull(ScoreCalculator.raisedTo(company(ports, ReputationEvaluator(TestTexts).evaluate(0, 1))))
+        assertNull(ScoreCalculator.raisedTo(company(ports).map { if (it.id == CheckId.AGE) AgeEvaluator(TestTexts).evaluate(40) else it }))
+        assertNull(ScoreCalculator.raisedTo(flagged(0)))
+        // Nor when nobody knows how old the domain is.
+        assertNull(ScoreCalculator.raisedTo(company(ports).map { if (it.id == CheckId.AGE) AgeEvaluator(TestTexts).evaluate(null) else it }))
+    }
+
+    @Test fun aLowerGoodNeverHidesWhatFarolWouldNotCallGood() {
+        val free = ScoreSettings.NO_LIMITS
+        val scam = flagged(0, free.rules).map { if (it.id == CheckId.AGE) AgeEvaluator(TestTexts).evaluate(40, rules = free.rules) else it }
+        val score = ScoreCalculator.calculate(scam, free)!!
+        val levels = free.rules.levels
+        assertEquals(CheckState.OK, levels.state(score))
+        listOf(79, 70).forEach {
+            assertFalse(levels.isGood(score, false, it))
+            assertEquals(R.string.verdict_warning, levels.text(score, false, it))
+        }
+        // The same for a score saved with the recommended settings, which has no reference.
+        assertFalse(levels.isGood(79, false, null))
+        assertTrue(levels.isGood(80, false, null))
+        // A stricter level of the user still counts.
+        assertFalse(ScoreSettings.STRICT.rules.levels.isGood(85, false, 100))
+    }
+
+    @Test fun eachProfileChangesEveryPartAndSurvivesSaving() {
+        val profiles = listOf(ScoreSettings.TECHNICAL, ScoreSettings.SIMPLE, ScoreSettings.STRICT, ScoreSettings.NO_LIMITS)
+        profiles.forEach {
+            assertEquals(it, ScoreSettings.decode(it.encode()))
+            assertNotEquals(recommended.caps, it.caps)
+            assertNotEquals(ScoreRules.DEFAULT.levels, it.rules.levels)
+            assertFalse(it.rules.sameEvaluation(ScoreRules.DEFAULT))
+        }
+        // Only one of them can make a site look better than Farol recommends, and it says so.
+        assertEquals(listOf(ScoreSettings.NO_LIMITS), profiles.filter { it.isMoreLenient })
+    }
+
+    @Test fun whatTheProfilesSayAboutThemselvesIsTrue() {
+        fun score(profile: ScoreSettings, ageDays: Long, malicious: Int): Int {
+            val rules = profile.rules
+            val checks = flagged(malicious, rules).map {
+                if (it.id == CheckId.AGE) AgeEvaluator(TestTexts).evaluate(ageDays, rules = rules) else it
+            }
+            return ScoreCalculator.calculate(checks, profile)!!
+        }
+        val simple = ScoreSettings.SIMPLE
+        assertEquals(CheckState.OK, simple.rules.levels.state(score(simple, 4000, 0)))
+        assertEquals(CheckState.WARNING, simple.rules.levels.state(score(simple, 120, 0)))
+        assertEquals(CheckState.FAIL, simple.rules.levels.state(score(simple, 4000, 1)))
+        val strict = ScoreSettings.STRICT
+        assertEquals(CheckState.OK, strict.rules.levels.state(score(strict, 4000, 0)))
+        assertEquals(CheckState.FAIL, strict.rules.levels.state(score(strict, 60, 0)))
+        val free = ScoreSettings.NO_LIMITS
+        assertEquals(CheckState.OK, free.rules.levels.state(score(free, 4000, 9)))
+        assertTrue(score(strict, 400, 0) < score(recommended, 400, 0))
+    }
+
     @Test fun theReportSaysWhatFarolWouldGive() {
         val off = settings(ScoreRules(limitsOn = false))
         val checks = flagged()

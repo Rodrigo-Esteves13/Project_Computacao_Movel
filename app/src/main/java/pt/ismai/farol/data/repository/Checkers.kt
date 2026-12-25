@@ -158,9 +158,11 @@ internal class Checkers(
         }
         val days = daysRemaining(r.expiresAt, now())
         val lifetime = r.issuedAt?.let { daysRemaining(r.expiresAt, it) }
-        val cert = certificateEvaluator.evaluate(
-            r.certValid, days, issuerName(r.issuer), r.sslError, r.downgradedToHttp, r.tlsVersion, lifetime, rules,
-        )
+        val cert = judge(rules) {
+            certificateEvaluator.evaluate(
+                r.certValid, days, issuerName(r.issuer), r.sslError, r.downgradedToHttp, r.tlsVersion, lifetime, it,
+            )
+        }
         val unreadable = when {
             !r.certValid -> texts.noHeaders
             // The headers of a block or error page are not the site's.
@@ -169,12 +171,23 @@ internal class Checkers(
             else -> null
         }
         val headers = if (unreadable == null) {
-            headersEvaluator.evaluate(r.headers, rules)
+            judge(rules) { headersEvaluator.evaluate(r.headers, it) }
         } else {
             Checks.unavailable(domainTexts, CheckId.HEADERS, unreadable)
         }
         val redirect = r.redirectedElsewhere?.let { redirectEvaluator.evaluate(it) }
         return listOfNotNull(cert, withRedirectNote(headers, domain, r.finalHost), redirect)
+    }
+
+    /**
+     * The check under the user's [rules]. When they are not Farol's, it also keeps what Farol's would
+     * give for the same data, so the result can show the recommended score exactly.
+     */
+    private inline fun judge(rules: ScoreRules, evaluate: (ScoreRules) -> Check): Check {
+        val check = evaluate(rules)
+        if (rules.sameEvaluation(ScoreRules.DEFAULT)) return check
+        val farol = evaluate(ScoreRules.DEFAULT)
+        return check.copy(recommended = Check.Judged(farol.state, farol.points, farol.weight, farol.flag))
     }
 
     private fun bothUnavailable(reason: String) = listOf(
@@ -221,7 +234,7 @@ internal class Checkers(
         return if (found == null) {
             Checks.unavailable(domainTexts, CheckId.AGE, if (down) texts.registryDown else texts.noRdap)
         } else {
-            ageEvaluator.evaluate(found.first, found.second, rules)
+            judge(rules) { ageEvaluator.evaluate(found.first, found.second, it) }
         }
     }
 
@@ -306,11 +319,13 @@ internal class Checkers(
             return Checks.unavailable(domainTexts, CheckId.EMAIL, texts.noDns)
         }
         // Two records of the same kind are an error that receivers answer by ignoring both.
-        val evaluated = emailEvaluator.evaluate(
-            spf.records.singleOrNull(), dmarc.records.singleOrNull(), dmarcInherited,
-            spfDuplicated = spf.records.size > 1, dmarcDuplicated = dmarc.records.size > 1,
-            noMail = mx?.isEmpty() == true, rules = rules,
-        )
+        val evaluated = judge(rules) {
+            emailEvaluator.evaluate(
+                spf.records.singleOrNull(), dmarc.records.singleOrNull(), dmarcInherited,
+                spfDuplicated = spf.records.size > 1, dmarcDuplicated = dmarc.records.size > 1,
+                noMail = mx?.isEmpty() == true, rules = it,
+            )
+        }
         val base = if (extras == null) evaluated else evaluated.copy(detail = evaluated.detail + "\n" + extras)
         val note = when {
             mx == null -> return base
@@ -390,8 +405,10 @@ internal class Checkers(
         return try {
             val record = knownRecord(ip)
                 ?: return Checks.unavailable(domainTexts, CheckId.EXPOSURE, texts.noExposureData)
-            val expected = if (Cloudflare.owns(ip)) rules.ports + Cloudflare.WEB_PORTS else rules.ports
-            exposureEvaluator.evaluate(record.ports.orEmpty(), record.vulns.orEmpty(), rules, expected)
+            val alsoExpected = if (Cloudflare.owns(ip)) Cloudflare.WEB_PORTS else emptySet()
+            judge(rules) {
+                exposureEvaluator.evaluate(record.ports.orEmpty(), record.vulns.orEmpty(), it, it.ports + alsoExpected)
+            }
         } catch (e: FarolException) {
             val reason = if (e.type == ErrorType.RATE_LIMITED) texts.rateLimited else texts.error
             Checks.unavailable(domainTexts, CheckId.EXPOSURE, reason)
@@ -418,7 +435,7 @@ internal class Checkers(
             }
             val stats = response.bodyOrNull()?.data?.attributes?.stats
                 ?: return Checks.unavailable(domainTexts, CheckId.REPUTATION, texts.error)
-            reputationEvaluator.evaluate(stats.malicious, stats.suspicious, rules)
+            judge(rules) { reputationEvaluator.evaluate(stats.malicious, stats.suspicious, it) }
         } catch (e: FarolException) {
             Checks.unavailable(domainTexts, CheckId.REPUTATION, texts.error)
         }

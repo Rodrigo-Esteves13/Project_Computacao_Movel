@@ -1,5 +1,6 @@
 package pt.ismai.farol.domain.model
 
+import pt.ismai.farol.domain.ScoreWeights
 
 /** State of a check. It is never conveyed by color alone: see StateIcon. */
 enum class CheckState { OK, WARNING, FAIL, UNAVAILABLE }
@@ -35,9 +36,17 @@ data class Check(
     val weight: Int = 0,
     /** Something the score rules and the favorite alerts need that the state does not say. */
     val flag: String? = null,
-    /** Set when a result saved under older rules is read back: the newer score limits do not apply. */
-    val beforeLimits: Boolean = false,
+    /** Lower when a result saved under older rules is read back: the newer score limits do not apply. */
+    val rulesVersion: Int = ScoreWeights.RULES_VERSION,
+    /** What Farol's own rules give for the same data; only set when the user changed the rules. */
+    val recommended: Judged? = null,
 ) {
+    data class Judged(val state: CheckState, val points: Int, val weight: Int, val flag: String?)
+
+    /** This check as Farol's own rules see it. */
+    fun asRecommended(): Check =
+        recommended?.let { copy(state = it.state, points = it.points, weight = it.weight, flag = it.flag, recommended = null) } ?: this
+
     companion object {
         const val FLAG_HTTP_DOWNGRADE = "http_downgrade"
         const val FLAG_SHARED_HOST = "shared_host"

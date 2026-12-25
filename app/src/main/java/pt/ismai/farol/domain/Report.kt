@@ -42,8 +42,9 @@ fun reportText(r: AnalysisResult, texts: Texts, levels: VerdictLevels = VerdictL
         if (r.score != null) {
             val coverage = ScoreCalculator.coverage(r.checks, settings)
             if (r.scoreSettings != null) appendLine(texts.get(R.string.report_custom_weights))
-            reference?.let { appendLine(texts.get(ReferenceText.of(settings), it)) }
+            reference?.let { appendLine(texts.get(ReferenceText.of(settings, r.checks), it)) }
             appendLine(texts.get(R.string.report_basis, coverage.available, coverage.total))
+            ScoreCalculator.raisedTo(r.checks, settings, imitation)?.let { appendLine(texts.get(R.string.score_raised, it)) }
             ScoreCalculator.cap(r.checks, settings, imitation)?.let {
                 appendLine(texts.get(ScoreCapText.of(it), it.limit))
             }
@@ -60,10 +61,12 @@ private fun line(v: Check, texts: Texts): String =
 
 /** The sentence with the score Farol's own settings would give; "%1$d" is that score. */
 object ReferenceText {
-    /** With other rules for the checks the points are not the same, so the number is only close. */
+    /** Only close when [checks] were saved under other rules without what Farol's own would give. */
     @StringRes
-    fun of(settings: ScoreSettings?): Int =
-        if (settings == null || settings.rules.sameEvaluation(ScoreRules.DEFAULT)) R.string.score_reference else R.string.score_reference_about
+    fun of(settings: ScoreSettings?, checks: List<Check>): Int {
+        val exact = settings == null || settings.rules.sameEvaluation(ScoreRules.DEFAULT) || checks.any { it.recommended != null }
+        return if (exact) R.string.score_reference else R.string.score_reference_about
+    }
 }
 
 /** The same state names the screens use. */

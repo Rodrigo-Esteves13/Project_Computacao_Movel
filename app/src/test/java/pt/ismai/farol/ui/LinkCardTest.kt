@@ -148,4 +148,35 @@ class LinkCardTest {
         click("Sign in or create account")
         assertEquals(1, signIns)
     }
+
+    private fun ask(site: String) = compose.setContent {
+        FarolTheme { LinkDialog(site, "https://$site/", emptyList(), {}, {}, {}) }
+    }
+
+    private fun says(part: String) = compose.onNodeWithText(part, substring = true)
+
+    @Test fun beforeAnalyzing_anImitatedNameIsAlreadyPointedOut() {
+        ask("ctt-entrega.com")
+        says("The name looks like ctt").assertExists()
+    }
+
+    @Test fun beforeAnalyzing_aShortLinkIsAlreadyPointedOut() {
+        ask("bit.ly")
+        says("it hides where it leads").assertExists()
+    }
+
+    @Test fun beforeAnalyzing_aFreeHostIsAlreadyPointedOut() {
+        ask("page.web.app")
+        says("Anyone can publish a page").assertExists()
+    }
+
+    @Test fun beforeAnalyzing_anIpAddressIsAlreadyPointedOut() {
+        ask("203.0.113.7")
+        says("an IP address instead of a name").assertExists()
+    }
+
+    @Test fun beforeAnalyzing_anOrdinaryNameGetsNoWarning() {
+        ask("example.com")
+        listOf("may be imitating", "hides where", "Anyone can publish", "IP address instead").forEach { says(it).assertDoesNotExist() }
+    }
 }

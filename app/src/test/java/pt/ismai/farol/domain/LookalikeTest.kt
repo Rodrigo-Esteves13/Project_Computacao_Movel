@@ -110,6 +110,25 @@ class LookalikeTest {
         listOf("paypay.pt", "www.finance.gov.au", "finance.pt", "amazone.de").forEach { assertNull(it, Lookalike.detect(it)) }
     }
 
+    @Test fun portugueseNamesNextToABaitWordAreCaught() {
+        assertEquals("ctt", brandOf("ctt-entrega.com"))
+        assertEquals("ctt", brandOf("cttencomenda.com"))
+        assertEquals("ctt", brandOf("taxa-ctt.info"))
+        assertEquals("financas", brandOf("financas-reembolso.com"))
+        assertEquals("edp", brandOf("fatura-edp.net"))
+        assertEquals("multibanco", brandOf("multibanc0.com"))
+        assertEquals("ctt", brandOf("ctt.pt.evil.net"))
+        assertEquals("dhl", brandOf("dhl.top"))
+    }
+
+    @Test fun realSitesNearThePortugueseNamesAreNotAccused() {
+        listOf(
+            "ctt.pt", "www.ctt.pt", "cttexpresso.com", "www.portaldasfinancas.gov.pt", "faturas.nos.pt", "edp.pt",
+            "clientes.edp.pt", "dhl.shop.example.com", "nos.example.com", "continent.com", "morten.dk", "worden.com",
+            "applepay.com", "googlesupport.com", "financas.example.com", "nostalgia.pt", "bpi.pt", "meo.pt", "olx.pt",
+        ).forEach { assertNull(it, Lookalike.detect(it)) }
+    }
+
     @Test fun aBrandUnderAnEndingItDoesNotUseIsSuspicious() {
         assertEquals("paypal", brandOf("paypal.top"))
         assertEquals("mbway", brandOf("www.mbway.xyz"))

@@ -25,8 +25,9 @@ data class VerdictLevels(val goodFrom: Int = Verdict.GOOD_FROM, val warningFrom:
         else -> CheckState.FAIL
     }
 
+    /** Good for the user and, whatever level they set, also for Farol. */
     fun isGood(score: Int?, imitation: Boolean, reference: Int? = score): Boolean =
-        score != null && minOf(score, reference ?: score) >= goodFrom && !imitation
+        score != null && score >= goodFrom && (reference ?: score) >= Verdict.GOOD_FROM && !imitation
 
     /** Farol says not to open the address. */
     fun isCritical(score: Int?): Boolean = score != null && score < warningFrom

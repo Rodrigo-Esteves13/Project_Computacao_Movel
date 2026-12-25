@@ -20,7 +20,7 @@ class ScoreSettingsTest {
 
     @Test
     fun presetsAreValid() {
-        listOf(ScoreSettings.RECOMMENDED, ScoreSettings.TECHNICAL, ScoreSettings.SIMPLE)
+        listOf(ScoreSettings.RECOMMENDED, ScoreSettings.TECHNICAL, ScoreSettings.SIMPLE, ScoreSettings.STRICT, ScoreSettings.NO_LIMITS)
             .forEach { assertTrue(it.isValid) }
     }
 

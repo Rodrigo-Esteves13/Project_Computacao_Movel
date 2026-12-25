@@ -27,6 +27,9 @@
     <string name="link_known_critical">Farol analyzed this site before and found serious problems. Do not open it.</string>
     <string name="link_critical_open">I want to open it anyway</string>
     <string name="link_critical_title">Are you sure?</string>
-    <string name="link_critical_text">Farol found serious problems with this site. It may try to steal passwords, card details or money. Continue only if you know who runs it.</string>
+    <string name="link_critical_text">Farol says not to open this site. If it is fake, it can steal passwords, card details or money. Continue only if you know who runs it.</string>
     <string name="link_critical_confirm">I am sure</string>
+    <string name="link_name_shortener">This is a short link: it hides where it leads.</string>
+    <string name="link_name_free_host">Anyone can publish a page at this address, for free.</string>
+    <string name="link_name_ip">This link has an IP address instead of a name. Honest sites rarely send links like this.</string>
 </resources>
