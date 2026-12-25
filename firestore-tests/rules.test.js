@@ -142,6 +142,26 @@ test('score settings are saved only in their encoded form', async () => {
   await assertFails(setDoc(ref, { score: 100 }, { merge: true }));
 });
 
+test('the rules of the calculation may follow the score settings', async () => {
+  const path = 'users/alice/settings/preferences';
+  const base = '21.8,17.4,17.4,17.4,13.0,13.0,40,60,40,60';
+  const rules = '60,60,60,60,79,80,50,3,30,7,15,5,365,90,30,12,6,6,3,180,5,3,3,3,80,8,4,6,6,3,10,3,1,8,3,2';
+  const ports = '22;80;443;8080;8443';
+  const withRules = (limits, values, open) => save(owner, path, { score: `${base},${limits},${values},${open}` });
+  await assertSucceeds(withRules(1, rules, ports));
+  await assertSucceeds(withRules(0, rules, ''));
+  await assertSucceeds(withRules(0, rules, Array(30).fill('65535').join(';')));
+  await assertFails(withRules(2, rules, ports));
+  await assertFails(withRules(1, `${rules},1`, ports));
+  await assertFails(withRules(1, rules.replace('60,', ''), ports));
+  await assertFails(withRules(1, rules, '22,80'));
+  await assertFails(withRules(1, rules, Array(31).fill('80').join(';')));
+  await assertFails(withRules(1, rules.replace('60,', '101,'), ports));
+  // "Warning" above "Good".
+  await assertFails(withRules(1, rules.replace('80,50,', '40,50,'), ports));
+  await assertFails(save(owner, path, { score: `${base},1` }));
+});
+
 test('only the owner lists history, favorites and settings, and nobody across accounts', async () => {
   await seed('users/alice/analyses/1', analysis);
   for (const name of ['analyses', 'favorites', 'settings']) {

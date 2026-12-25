@@ -2,7 +2,8 @@ package pt.ismai.farol.domain
 
 /**
  * Score weights and thresholds (section 4 of the guide). A single place for all the numbers
- * used by the evaluators in `domain/evaluators`.
+ * used by the evaluators in `domain/evaluators`. They are the recommendation: the user may set others
+ * (see [ScoreSettings] and [ScoreRules]).
  */
 object ScoreWeights {
     // Maximum weight of each check (they add up to 115 for a domain, but the score is always normalized over the checks that answered).
@@ -30,7 +31,7 @@ object ScoreWeights {
     /** A redirect that leaves the registered domain is not followed, and holds the score down. */
     const val CAP_REDIRECT_ELSEWHERE = 60
 
-    // Limits the user cannot change: each page they cover gets its other signals for free.
+    // Each page these limits cover gets its other signals for free.
     const val CAP_AGE_RECENT = 60
     const val CAP_SHARED_HOST = 60
     const val CAP_FEW_MALICIOUS = 60
@@ -70,11 +71,15 @@ object ScoreWeights {
     const val HEADER_HSTS_WEAK = 3
     /** HSTS shorter than 180 days (in seconds) protects too briefly to count in full. */
     const val HSTS_MIN_MAX_AGE_S = 15_552_000L
+    /** HSTS shorter than this protects too briefly to count in full. */
+    const val HSTS_MIN_DAYS = 180
     const val HEADER_CSP = 5
     const val HEADER_CONTENT_TYPE = 3
     const val HEADER_FRAME = 3
     const val HEADER_REFERRER = 3
     const val HEADERS_THRESHOLD_OK = 16
+    /** Share of the header points from which the check reads as fine (16 of 20). */
+    const val HEADERS_OK_PERCENT = 80
 
     // Email anti-spoofing (they add up to 20).
     const val EMAIL_SPF = 8
@@ -92,6 +97,8 @@ object ScoreWeights {
     // have open. SSH (22) is expected: servers are managed through it, and github.com also serves git on it.
     // 8080 and 8443 are the alternative web ports, open on every site behind services such as Cloudflare.
     const val EXPOSURE_PORT_PENALTY = 3
+    /** From this many possible flaws the exposure is critical. */
+    const val EXPOSURE_CRITICAL_CVES = 1
     val EXPECTED_PORTS: Set<Int> = setOf(22, 80, 443, 8080, 8443)
     /** At home nobody manages a server from outside: SSH or an alternative web port deserves a look. */
     val EXPECTED_PORTS_HOME: Set<Int> = setOf(80, 443)
