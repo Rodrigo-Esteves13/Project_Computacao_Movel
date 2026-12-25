@@ -16,7 +16,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pt.ismai.farol.domain.SharedText
+import pt.ismai.farol.domain.ScoreSettings
 import pt.ismai.farol.domain.model.ThemePref
+import pt.ismai.farol.ui.components.LocalVerdictLevels
 import pt.ismai.farol.ui.navigation.MainProgram
 import pt.ismai.farol.ui.theme.FarolTheme
 import pt.ismai.farol.util.OutsideUriHandler
@@ -73,7 +75,11 @@ class MainActivity : ComponentActivity() {
                     onDispose {}
                 }
                 FarolTheme(preferred) {
-                    CompositionLocalProvider(LocalUriHandler provides remember { OutsideUriHandler(this) }) {
+                    val score by container.scoreSettings.scoreSettings.collectAsStateWithLifecycle(ScoreSettings.RECOMMENDED)
+                    CompositionLocalProvider(
+                        LocalUriHandler provides remember { OutsideUriHandler(this) },
+                        LocalVerdictLevels provides score.rules.levels,
+                    ) {
                         MainProgram(
                             container,
                             sharedTargets = sharedTargets,

@@ -169,7 +169,7 @@ private fun ShortcutCard(icon: ImageVector, @StringRes name: Int, @StringRes how
 private fun AnalysisListItem(analysis: AnalysisSummary, onClick: () -> Unit) {
     ListItem(
         modifier = Modifier.clickable(onClick = onClick),
-        leadingContent = { StateIcon(analysis.score?.let(::stateForScore) ?: CheckState.UNAVAILABLE) },
+        leadingContent = { StateIcon(analysis.score?.let { stateForScore(it) } ?: CheckState.UNAVAILABLE) },
         headlineContent = { Text(analysis.target) },
         supportingContent = { Text(formatDate(analysis.date)) },
         trailingContent = {

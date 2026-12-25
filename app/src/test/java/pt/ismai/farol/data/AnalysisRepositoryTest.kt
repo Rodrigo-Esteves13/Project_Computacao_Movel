@@ -46,7 +46,8 @@ import pt.ismai.farol.data.repository.FAVORITE_GAP_MS
 import pt.ismai.farol.domain.ScoreSettings
 import pt.ismai.farol.data.repository.InMemoryAnalysisStore
 import pt.ismai.farol.domain.ANALYSES_PER_TARGET
-import pt.ismai.farol.domain.lastScore
+import pt.ismai.farol.domain.VerdictLevels
+import pt.ismai.farol.domain.wasCritical
 import pt.ismai.farol.domain.model.AnalysisResult
 import pt.ismai.farol.domain.model.CheckId
 import pt.ismai.farol.domain.model.CheckState
@@ -541,16 +542,17 @@ class AnalysisRepositoryTest {
         assertTrue(setup(store = store).repo.analyze("8.8.8.8", force = true).last().finished)
     }
 
-    @Test fun theLastScoreOfASite_isTheNewestOne_andNullWhenThereIsNone() = runTest {
+    @Test fun aSiteWasCritical_byItsNewestAnalysis_andNotWhenThereIsNone() = runTest {
         val s = setup()
         s.repo.analyze("8.8.8.8", force = true).last()
-        val shown = s.repo.history().first().first { it.target == "8.8.8.8" }.score
-        assertEquals(shown, s.repo.lastScore("8.8.8.8", 1_000))
-        assertEquals(null, s.repo.lastScore("9.9.9.9", 1_000))
+        val shown = s.repo.history().first().first { it.target == "8.8.8.8" }.score!!
+        assertTrue(s.repo.wasCritical("8.8.8.8", VerdictLevels(100, shown + 1), 1_000))
+        assertFalse(s.repo.wasCritical("8.8.8.8", VerdictLevels(100, shown), 1_000))
+        assertFalse(s.repo.wasCritical("9.9.9.9", VerdictLevels(100, 100), 1_000))
         val stuck = object : AnalysisStore by InMemoryAnalysisStore() {
             override val analyses: Flow<List<AnalysisResult>> = flow { kotlinx.coroutines.awaitCancellation() }
         }
-        assertEquals(null, setup(store = stuck).repo.lastScore("8.8.8.8", 1_000))
+        assertFalse(setup(store = stuck).repo.wasCritical("8.8.8.8", VerdictLevels(100, 100), 1_000))
     }
 
     /** Behaves like the Firestore store: it only writes for the account given as owner. */

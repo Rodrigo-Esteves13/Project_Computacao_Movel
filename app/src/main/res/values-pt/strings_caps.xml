@@ -4,9 +4,9 @@
     <string name="cap_exposure">Pontuação limitada a %1$d porque o servidor pode ter software desatualizado com falhas conhecidas.</string>
     <string name="cap_reputation">Pontuação limitada a %1$d porque vários motores de segurança do VirusTotal assinalam este site.</string>
     <string name="cap_redirect">Pontuação limitada a %1$d porque o site redireciona para outro endereço.</string>
-    <string name="cap_age_recent">Pontuação limitada a %1$d porque o domínio foi registado há menos de um mês.</string>
+    <string name="cap_age_recent">Pontuação limitada a %1$d porque o domínio foi registado há muito pouco tempo.</string>
     <string name="cap_shared_host">Pontuação limitada a %1$d porque qualquer pessoa pode publicar uma página neste serviço de alojamento.</string>
-    <string name="cap_few_engines">Pontuação limitada a %1$d porque um motor de segurança do VirusTotal assinala este site como malicioso.</string>
+    <string name="cap_few_engines">Pontuação limitada a %1$d porque pelo menos um motor de segurança do VirusTotal assinala este site como malicioso.</string>
     <string name="cap_http_downgrade">Pontuação limitada a %1$d porque o site envia os visitantes para uma página sem encriptação.</string>
     <string name="cap_imitation">Pontuação limitada a %1$d porque o nome é parecido com um nome conhecido.</string>
 </resources>

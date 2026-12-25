@@ -26,7 +26,7 @@ import pt.ismai.farol.ui.components.stateForScore
 /** Small version of ScoreGauge for lists: the number in a coloured circle and, under it, the verdict. */
 @Composable
 fun CompactScore(score: Int?, modifier: Modifier = Modifier) {
-    val state = score?.let(::stateForScore) ?: CheckState.UNAVAILABLE
+    val state = score?.let { stateForScore(it) } ?: CheckState.UNAVAILABLE
     val color = state.color()
     val verdict = stringResource(
         when (state) {

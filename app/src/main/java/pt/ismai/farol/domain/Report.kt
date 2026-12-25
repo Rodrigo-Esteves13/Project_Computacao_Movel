@@ -13,7 +13,7 @@ import pt.ismai.farol.R
 private const val DATE_FORMAT = "dd/MM/yyyy HH:mm"
 
 /** Plain text for the Share menu. */
-fun reportText(r: AnalysisResult, texts: Texts): String {
+fun reportText(r: AnalysisResult, texts: Texts, levels: VerdictLevels = VerdictLevels.DEFAULT): String {
     val date = SimpleDateFormat(DATE_FORMAT, Locale.forLanguageTag("pt-PT")).format(Date(r.date))
     val type = when (r.type) {
         TargetType.DOMAIN -> texts.get(R.string.report_type_domain)
@@ -22,12 +22,14 @@ fun reportText(r: AnalysisResult, texts: Texts): String {
     val score = r.score?.let { texts.get(R.string.report_score_value, it, ScoreWeights.SCALE) }
         ?: texts.get(R.string.report_no_score)
     val imitation = r.type == TargetType.DOMAIN && Lookalike.detect(r.target) != null
-    val band = r.score?.let { texts.get(R.string.report_summary_score, texts.get(band(it)), it) }
+    val settings = ScoreSettings.decode(r.scoreSettings)
+    val reference = ScoreCalculator.reference(r.checks, settings, imitation)
+    val band = r.score?.let { texts.get(R.string.report_summary_score, texts.get(label(levels.state(it))), it) }
         ?: texts.get(R.string.report_no_score)
     return buildString {
         appendLine(texts.get(R.string.report_header))
         appendLine(texts.get(R.string.report_summary, r.target, band))
-        appendLine(texts.get(Verdict.text(r.score, imitation)))
+        appendLine(texts.get(levels.text(r.score, imitation, reference)))
         appendLine()
         appendLine(texts.get(R.string.report_target, r.target, type))
         appendLine(texts.get(R.string.report_date, date))
@@ -38,10 +40,11 @@ fun reportText(r: AnalysisResult, texts: Texts): String {
             }
         }
         if (r.score != null) {
-            val coverage = ScoreCalculator.coverage(r.checks, ScoreSettings.decode(r.scoreSettings))
+            val coverage = ScoreCalculator.coverage(r.checks, settings)
             if (r.scoreSettings != null) appendLine(texts.get(R.string.report_custom_weights))
+            reference?.let { appendLine(texts.get(ReferenceText.of(settings), it)) }
             appendLine(texts.get(R.string.report_basis, coverage.available, coverage.total))
-            ScoreCalculator.cap(r.checks, ScoreSettings.decode(r.scoreSettings), imitation)?.let {
+            ScoreCalculator.cap(r.checks, settings, imitation)?.let {
                 appendLine(texts.get(ScoreCapText.of(it), it.limit))
             }
         }
@@ -55,14 +58,13 @@ fun reportText(r: AnalysisResult, texts: Texts): String {
 private fun line(v: Check, texts: Texts): String =
     texts.get(R.string.report_check_line, v.title, texts.get(label(v.state)), v.summary)
 
-@StringRes
-private fun band(score: Int): Int = label(
-    when {
-        score >= Verdict.GOOD_FROM -> CheckState.OK
-        score >= Verdict.WARNING_FROM -> CheckState.WARNING
-        else -> CheckState.FAIL
-    },
-)
+/** The sentence with the score Farol's own settings would give; "%1$d" is that score. */
+object ReferenceText {
+    /** With other rules for the checks the points are not the same, so the number is only close. */
+    @StringRes
+    fun of(settings: ScoreSettings?): Int =
+        if (settings == null || settings.rules.sameEvaluation(ScoreRules.DEFAULT)) R.string.score_reference else R.string.score_reference_about
+}
 
 /** The same state names the screens use. */
 @StringRes

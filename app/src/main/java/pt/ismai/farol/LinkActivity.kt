@@ -10,9 +10,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.first
 import pt.ismai.farol.domain.TargetNormalizer
-import pt.ismai.farol.domain.Verdict
-import pt.ismai.farol.domain.lastScore
+import pt.ismai.farol.domain.wasCritical
 import pt.ismai.farol.domain.model.ThemePref
 import pt.ismai.farol.ui.screens.link.LinkDialog
 import pt.ismai.farol.ui.theme.FarolTheme
@@ -39,8 +39,8 @@ class LinkActivity : ComponentActivity() {
             val browsers = remember { browsers() }
             // null until the history was read: a site known to be bad must not offer a browser meanwhile.
             val critical by produceState<Boolean?>(initialValue = null) {
-                val score = target?.let { app.container.analysisRepository.lastScore(it, HISTORY_WAIT_MS) }
-                value = Verdict.isCritical(score)
+                val levels = app.container.scoreSettings.scoreSettings.first().rules.levels
+                value = target != null && app.container.analysisRepository.wasCritical(target, levels, HISTORY_WAIT_MS)
             }
             theme?.let {
                 FarolTheme(it) {

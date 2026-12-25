@@ -94,6 +94,8 @@ data class ScoreRules(
     val headerPoints: Int get() = ScoreRule.HEADER_PARTS.sumOf { get(it) }
     val emailPoints: Int get() = ScoreRule.EMAIL_PARTS.sumOf { get(it) }
 
+    val levels: VerdictLevels get() = VerdictLevels(get(ScoreRule.GOOD_FROM), get(ScoreRule.WARNING_FROM))
+
     /** The rules that cannot be saved as they are. */
     val problems: List<ScoreRule>
         get() = ScoreRule.entries.filter { get(it) !in it.min..it.max } +

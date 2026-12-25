@@ -33,12 +33,21 @@ data class ScoreCoverage(val available: Int, val total: Int)
  *
  * A link shortener never gets a number: nothing is known about where it leads.
  *
- * The user's own [ScoreSettings] may replace the weights and the caps; null means the recommendation.
+ * The user's own [ScoreSettings] may replace the weights, the caps and every rule, and may switch the
+ * caps off; null means the recommendation.
  */
 object ScoreCalculator {
     /** [imitation]: the name looks like a known one (see [Lookalike]). */
     fun calculate(checks: List<Check>, settings: ScoreSettings? = null, imitation: Boolean = false): Int? =
-        if (hasEnoughData(checks)) cappedScore(checks, settings, imitation) else null
+        if (hasEnoughData(checks, settings)) cappedScore(checks, settings, imitation) else null
+
+    /**
+     * What the score would be with the recommended weights and limits; null when that is what
+     * [settings] already are. The points each check earned are kept, so with other rules for the
+     * checks this is only close (see [ScoreRules.sameEvaluation]).
+     */
+    fun reference(checks: List<Check>, settings: ScoreSettings?, imitation: Boolean): Int? =
+        if (settings == null) null else calculate(checks, null, imitation)
 
     /**
      * The score of whatever answered, without asking for a minimum. Only for comparing two analyses
@@ -49,24 +58,27 @@ object ScoreCalculator {
         return minOf(raw, lowestCap(checks, settings, imitation)?.limit ?: ScoreWeights.SCALE)
     }
 
-    private fun hasEnoughData(checks: List<Check>): Boolean {
+    private fun hasEnoughData(checks: List<Check>, settings: ScoreSettings?): Boolean {
         if (checks.any { it.flag == Check.FLAG_SHORTENER }) return false
         val certificate = checks.firstOrNull { it.id == CheckId.CERTIFICATE } ?: return true // an IP address
         return certificate.state != CheckState.UNAVAILABLE &&
-            coverage(checks).available >= ScoreWeights.MIN_ANSWERED_CHECKS
+            coverage(checks).available >= rulesOf(settings)[ScoreRule.MIN_CHECKS]
     }
+
+    private fun rulesOf(settings: ScoreSettings?): ScoreRules = settings?.rules ?: ScoreRules.DEFAULT
 
     /** The score before any cap; null if no check with a weight answered. */
     private fun rawScore(checks: List<Check>, settings: ScoreSettings?): Int? {
         val counted = checks.filter { it.state != CheckState.UNAVAILABLE && it.weight > 0 }
         // The recommended weights are the exact points of each check; custom ones rescale them.
         val custom = settings?.takeUnless { it.hasRecommendedWeights }
-        val weights = counted.sumOf { custom?.weight(it.id) ?: it.weight }
+        // A check may earn up to another number of points under the user's rules: that is not its weight.
+        fun weightOf(check: Check) = custom?.weight(check.id) ?: BASE_WEIGHTS[check.id] ?: check.weight
+        val weights = counted.sumOf(::weightOf)
         if (weights <= 0) return null
         val points = counted.sumOf {
             val earned = it.points.coerceIn(0, it.weight)
-            val weight = custom?.weight(it.id) ?: it.weight
-            earned.toDouble() * weight / it.weight
+            earned.toDouble() * weightOf(it) / it.weight
         }
         return (points / weights * ScoreWeights.SCALE).roundToInt()
     }
@@ -86,21 +98,26 @@ object ScoreCalculator {
      * A result saved before the newer limits existed keeps the score it had, so they do not apply.
      */
     private fun lowestCap(checks: List<Check>, settings: ScoreSettings?, imitation: Boolean): ScoreCap? {
+        val rules = rulesOf(settings)
+        if (!rules.limitsOn) return null
         val old = checks.any { it.beforeLimits }
         val found = CAPS.filter { rule -> (rule.userCap || !old) && checks.any { it.id == rule.id && rule.matches(it) } }
             .map { ScoreCap(it.id, limitOf(it, settings), it.reason) }
-        val name = ScoreCap(IMITATION_ID, ScoreWeights.CAP_IMITATION, CapReason.IMITATION).takeIf { imitation && !old }
+        val name = ScoreCap(IMITATION_ID, imitationLimit(rules), CapReason.IMITATION).takeIf { imitation && !old }
         return (found + listOfNotNull(name)).minByOrNull { it.limit }
     }
 
+    /** While this limit is on, an imitated name stays under the user's own "Good" too. */
+    private fun imitationLimit(rules: ScoreRules): Int {
+        val limit = rules[ScoreRule.CAP_IMITATION]
+        return if (limit == ScoreSettings.MAX_CAP) limit else minOf(limit, rules.levels.goodFrom - 1)
+    }
+
     private fun limitOf(rule: CapRule, settings: ScoreSettings?): Int {
-        val user = settings?.cap(rule.id) ?: return rule.limit
-        return when {
-            rule.userCap -> user
-            // A few detections are never held tighter than what the user allows for a flagged domain.
-            rule.reason == CapReason.FEW_ENGINES -> maxOf(rule.limit, user)
-            else -> rule.limit
-        }
+        if (rule.rule == null) return settings?.cap(rule.id) ?: rule.limit
+        val limit = rulesOf(settings)[rule.rule]
+        // A few detections are never held tighter than what the user allows for a flagged domain.
+        return if (rule.reason == CapReason.FEW_ENGINES) maxOf(limit, settings?.capReputation ?: 0) else limit
     }
 
     /** Scored checks that answered, out of all scored checks (informative ones are not counted). */
@@ -118,38 +135,54 @@ object ScoreCalculator {
         CheckId.REPUTATION,
     )
 
+    /** What each check weighs in the recommendation, whatever number of points it can earn. */
+    private val BASE_WEIGHTS = mapOf(
+        CheckId.HEADERS to ScoreWeights.HEADERS,
+        CheckId.EMAIL to ScoreWeights.EMAIL,
+    )
+
     /** The imitation warning is about the name, not about a check. */
     private const val IMITATION_ID = "imitation"
 
-    /** A result of check [id] that [matches] keeps the score at [limit] or below. */
+    /**
+     * A result of check [id] that [matches] keeps the score at [limit] or below, unless the user set
+     * another number: in [rule], or in the four main limits when it is null.
+     */
     private class CapRule(
         val id: String,
         val reason: CapReason,
         val limit: Int,
-        val userCap: Boolean = false,
+        val rule: ScoreRule? = null,
         val matches: (Check) -> Boolean,
-    )
+    ) {
+        val userCap: Boolean get() = rule == null
+    }
 
     private val CAPS = listOf(
-        CapRule(CheckId.CERTIFICATE, CapReason.CERTIFICATE, ScoreWeights.CAP_CERTIFICATE_FAIL, true) {
+        CapRule(CheckId.CERTIFICATE, CapReason.CERTIFICATE, ScoreWeights.CAP_CERTIFICATE_FAIL) {
             it.state == CheckState.FAIL
         },
-        CapRule(CheckId.EXPOSURE, CapReason.EXPOSURE, ScoreWeights.CAP_EXPOSURE_FAIL, true) {
+        CapRule(CheckId.EXPOSURE, CapReason.EXPOSURE, ScoreWeights.CAP_EXPOSURE_FAIL) {
             it.state == CheckState.FAIL
         },
-        CapRule(CheckId.REPUTATION, CapReason.REPUTATION, ScoreWeights.CAP_REPUTATION_FAIL, true) {
+        CapRule(CheckId.REPUTATION, CapReason.REPUTATION, ScoreWeights.CAP_REPUTATION_FAIL) {
             it.state == CheckState.FAIL
         },
-        CapRule(CheckId.REDIRECT, CapReason.REDIRECT, ScoreWeights.CAP_REDIRECT_ELSEWHERE, true) {
+        CapRule(CheckId.REDIRECT, CapReason.REDIRECT, ScoreWeights.CAP_REDIRECT_ELSEWHERE) {
             it.state == CheckState.WARNING
         },
-        CapRule(CheckId.AGE, CapReason.RECENT_DOMAIN, ScoreWeights.CAP_AGE_RECENT) { it.state == CheckState.FAIL },
-        CapRule(CheckId.AGE, CapReason.SHARED_HOST, ScoreWeights.CAP_SHARED_HOST) { it.flag == Check.FLAG_SHARED_HOST },
-        // Only "suspicious" is worth more points than one or two "malicious".
-        CapRule(CheckId.REPUTATION, CapReason.FEW_ENGINES, ScoreWeights.CAP_FEW_MALICIOUS) {
-            it.state == CheckState.WARNING && it.points == ScoreWeights.REPUTATION_POINTS_FEW_MALICIOUS
+        CapRule(CheckId.AGE, CapReason.RECENT_DOMAIN, ScoreWeights.CAP_AGE_RECENT, ScoreRule.CAP_RECENT) {
+            it.state == CheckState.FAIL
         },
-        CapRule(CheckId.CERTIFICATE, CapReason.HTTP_DOWNGRADE, ScoreWeights.CAP_HTTP_DOWNGRADE) {
+        CapRule(CheckId.AGE, CapReason.SHARED_HOST, ScoreWeights.CAP_SHARED_HOST, ScoreRule.CAP_SHARED_HOST) {
+            it.flag == Check.FLAG_SHARED_HOST
+        },
+        // Results saved before 2.0 have no flag, but only these detections were worth that many points.
+        CapRule(CheckId.REPUTATION, CapReason.FEW_ENGINES, ScoreWeights.CAP_FEW_MALICIOUS, ScoreRule.CAP_FEW_ENGINES) {
+            it.flag == Check.FLAG_FEW_ENGINES || it.state == CheckState.WARNING && it.flag == null &&
+                it.points == ScoreWeights.REPUTATION_POINTS_FEW_MALICIOUS
+        },
+        CapRule(CheckId.CERTIFICATE, CapReason.HTTP_DOWNGRADE, ScoreWeights.CAP_HTTP_DOWNGRADE, ScoreRule.CAP_HTTP) {
             it.flag == Check.FLAG_HTTP_DOWNGRADE
         },
     )

@@ -59,10 +59,19 @@ interface AnalysisRepository {
     suspend fun cveDetails(id: String): CveDetails?
 }
 
-/** The score of the latest saved analysis of [target]; null if there is none or it cannot be read in time. */
-suspend fun AnalysisRepository.lastScore(target: String, waitMs: Long): Int? = withTimeoutOrNull(waitMs) {
-    history().catch { emit(emptyList()) }.first().filter { it.target == target }.maxByOrNull { it.date }?.score
-}
+/**
+ * True if the latest saved analysis of [target] was critical, for the user or for Farol itself (see
+ * [VerdictLevels.needsConfirmation]); false if there is none or it cannot be read in time.
+ */
+suspend fun AnalysisRepository.wasCritical(target: String, levels: VerdictLevels, waitMs: Long): Boolean =
+    withTimeoutOrNull(waitMs) {
+        val last = history().catch { emit(emptyList()) }.first().filter { it.target == target }.maxByOrNull { it.date }
+            ?: return@withTimeoutOrNull false
+        val reference = getAnalysis(last.id)?.let {
+            ScoreCalculator.reference(it.checks, ScoreSettings.decode(it.scoreSettings), Lookalike.detect(it.target) != null)
+        }
+        levels.needsConfirmation(last.score, reference)
+    } ?: false
 
 /** The user's own VirusTotal API key, kept with the account. */
 interface ApiKeyRepository {

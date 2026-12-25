@@ -56,7 +56,9 @@ import pt.ismai.farol.domain.LookalikeWarning
 import pt.ismai.farol.domain.ScoreCalculator
 import pt.ismai.farol.domain.ScoreCapText
 import pt.ismai.farol.domain.ScoreSettings
-import pt.ismai.farol.domain.Verdict
+import androidx.compose.ui.graphics.Color
+import pt.ismai.farol.domain.ReferenceText
+import pt.ismai.farol.ui.components.LocalVerdictLevels
 import pt.ismai.farol.domain.model.AnalysisProgress
 import pt.ismai.farol.domain.model.Check
 import pt.ismai.farol.domain.model.CheckId
@@ -104,6 +106,7 @@ fun ResultScreen(
     val context = LocalContext.current
     val title = stringResource(R.string.result_share)
     val offline by viewModel.offline.collectAsStateWithLifecycle()
+    val levels = LocalVerdictLevels.current
     Scaffold(
         topBar = {
             BackTopBar(target, onBack) {
@@ -112,7 +115,7 @@ fun ResultScreen(
                     ResultActions(
                         favorite = favorite,
                         onToggle = { if (onSignIn != null) askingToSignIn = true else viewModel.toggleFavorite() },
-                        onShare = { viewModel.report(AndroidTexts(context))?.let { share(context, it, title) } },
+                        onShare = { viewModel.report(AndroidTexts(context), levels)?.let { share(context, it, title) } },
                     )
                 }
             }
@@ -122,7 +125,7 @@ fun ResultScreen(
             state, offline, viewModel::reanalyze, viewModel::retry, onDetail,
             Modifier.padding(padding).readableWidth(),
             addKey = onAddKey?.let { { AddKeyNote(hasKey, it) } },
-            next = link?.let { { score, imitation -> LinkCard(it, score, imitation, onLeave) } },
+            next = link?.let { { score, imitation, reference -> LinkCard(it, score, imitation, reference, onLeave) } },
         )
     }
     if (askingToSignIn && onSignIn != null) {
@@ -165,7 +168,7 @@ private fun ResultContent(
     /** Shown where a missing VirusTotal answer is explained. */
     addKey: (@Composable () -> Unit)? = null,
     /** What to do next, under the conclusion of a finished analysis. */
-    next: (@Composable (score: Int?, imitation: Boolean) -> Unit)? = null,
+    next: (@Composable (score: Int?, imitation: Boolean, reference: Int?) -> Unit)? = null,
 ) {
     when (state) {
         ResultUiState.Loading -> Box(modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
@@ -182,11 +185,15 @@ private fun ResultList(
     onDetail: (Long, String) -> Unit,
     modifier: Modifier = Modifier,
     addKey: (@Composable () -> Unit)? = null,
-    next: (@Composable (score: Int?, imitation: Boolean) -> Unit)? = null,
+    next: (@Composable (score: Int?, imitation: Boolean, reference: Int?) -> Unit)? = null,
 ) {
     var technicalOpen by rememberSaveable { mutableStateOf(false) }
     val lookalike = remember(progress.target, progress.type) {
         if (progress.type == TargetType.DOMAIN) Lookalike.detect(progress.target) else null
+    }
+    val settings = remember(progress.scoreSettings) { ScoreSettings.decode(progress.scoreSettings) }
+    val reference = remember(progress) {
+        if (progress.finished) ScoreCalculator.reference(progress.completed, settings, lookalike != null) else null
     }
     val (technical, essential) = progress.completed.partition { isTechnical(it, progress.type) }
     val (technicalPending, essentialPending) = progress.pending.partition { isTechnical(it, progress.type) }
@@ -197,12 +204,12 @@ private fun ResultList(
     ) {
         item {
             ScoreGauge(progress.score, Modifier.fillMaxWidth(), analyzing = !progress.finished) {
-                if (progress.finished) Conclusion(progress.score, imitation = lookalike != null)
+                if (progress.finished) Conclusion(progress.score, lookalike != null, settings, reference)
             }
         }
         lookalike?.let { warning -> item { LookalikeCard(warning) } }
         if (progress.finished) {
-            next?.let { item { it(progress.score, lookalike != null) } }
+            next?.let { item { it(progress.score, lookalike != null, reference) } }
             item {
                 ScoreBasis(progress.completed, progress.score, progress.scoreSettings, imitation = lookalike != null, addKey)
             }
@@ -235,9 +242,20 @@ private fun LazyListScope.checks(
 
 /** What the number means for someone about to open the address, and its limit. */
 @Composable
-private fun Conclusion(score: Int?, imitation: Boolean) {
+private fun Conclusion(score: Int?, imitation: Boolean, settings: ScoreSettings?, reference: Int?) {
+    // Next to the number, because it changes what the number means.
+    if (score != null && settings != null) {
+        val own = stringResource(R.string.result_custom_weights)
+        Text(
+            if (reference == null) own else own + " " + stringResource(ReferenceText.of(settings), reference),
+            modifier = Modifier.padding(top = 8.dp),
+            textAlign = TextAlign.Center,
+            color = if (reference != null && reference < score) MaterialTheme.colorScheme.error else Color.Unspecified,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
     Text(
-        stringResource(Verdict.text(score, imitation)),
+        stringResource(LocalVerdictLevels.current.text(score, imitation, reference)),
         modifier = Modifier.padding(top = 12.dp),
         textAlign = TextAlign.Center,
         style = MaterialTheme.typography.bodyLarge,
@@ -324,9 +342,6 @@ private fun ScoreBasis(
             stringResource(R.string.result_basis, coverage.available, coverage.total),
             style = MaterialTheme.typography.bodyMedium,
         )
-        if (parameters != null) {
-            Text(stringResource(R.string.result_custom_weights), style = MaterialTheme.typography.bodyMedium)
-        }
         ScoreCalculator.cap(checks, settings, imitation = imitation)?.let { cap ->
             Text(stringResource(ScoreCapText.of(cap), cap.limit), style = MaterialTheme.typography.bodyMedium)
         }

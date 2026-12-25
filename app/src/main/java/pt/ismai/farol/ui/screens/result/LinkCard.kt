@@ -24,7 +24,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import pt.ismai.farol.R
-import pt.ismai.farol.domain.Verdict
+import pt.ismai.farol.ui.components.LocalVerdictLevels
 import pt.ismai.farol.ui.components.neonEdge
 import pt.ismai.farol.ui.screens.common.ConfirmDialog
 import pt.ismai.farol.ui.screens.link.BrowserButtons
@@ -37,10 +37,12 @@ private const val LINK_LINES = 3
 /**
  * The link the user came from, after its site was analyzed: not opening it is the main answer.
  * Opening it asks again unless the result was good, and after a critical one no browser is offered
- * until the user says they are sure. [onLeave] goes back to the other app.
+ * until the user says they are sure. [reference] is the score with Farol's own settings, if the user
+ * changed them: it also counts here. [onLeave] goes back to the other app.
  */
 @Composable
-internal fun LinkCard(link: String, score: Int?, imitation: Boolean, onLeave: () -> Unit) {
+internal fun LinkCard(link: String, score: Int?, imitation: Boolean, reference: Int? = null, onLeave: () -> Unit) {
+    val levels = LocalVerdictLevels.current
     val context = LocalContext.current
     val browsers = remember(context) { context.browsers() }
     // The package name, because it survives a rotation.
@@ -63,11 +65,11 @@ internal fun LinkCard(link: String, score: Int?, imitation: Boolean, onLeave: ()
             Button(onClick = onLeave, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.result_link_leave))
             }
-            if (Verdict.isCritical(score)) {
+            if (levels.needsConfirmation(score, reference)) {
                 GuardedBrowserButtons(link, browsers) { open(it.packageName) }
             } else {
                 BrowserButtons(browsers) { browser ->
-                    if (Verdict.isGood(score, imitation)) open(browser.packageName) else confirming = browser.packageName
+                    if (levels.isGood(score, imitation, reference)) open(browser.packageName) else confirming = browser.packageName
                 }
             }
         }
@@ -75,7 +77,7 @@ internal fun LinkCard(link: String, score: Int?, imitation: Boolean, onLeave: ()
     confirming?.let { packageName ->
         ConfirmDialog(
             title = R.string.result_link_confirm_title,
-            target = stringResource(Verdict.text(score, imitation)),
+            target = stringResource(levels.text(score, imitation, reference)),
             onConfirm = {
                 confirming = null
                 open(packageName)

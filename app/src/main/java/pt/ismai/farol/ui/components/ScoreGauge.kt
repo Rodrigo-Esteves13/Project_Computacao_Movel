@@ -2,7 +2,9 @@ package pt.ismai.farol.ui.components
 
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.State
-import pt.ismai.farol.domain.Verdict
+import pt.ismai.farol.domain.VerdictLevels
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -54,12 +56,13 @@ private const val TICKS = 60
 private const val SCAN_MS = 1400
 private const val START_ANGLE = -90f
 
-/** Critical 0-49, Warning 50-79, Good 80-100. */
-fun stateForScore(score: Int): CheckState = when {
-    score >= Verdict.GOOD_FROM -> CheckState.OK
-    score >= Verdict.WARNING_FROM -> CheckState.WARNING
-    else -> CheckState.FAIL
-}
+/** The user's own levels: every screen reads a score with the same ones, whenever it was saved. */
+val LocalVerdictLevels = staticCompositionLocalOf { VerdictLevels.DEFAULT }
+
+/** Critical 0-49, Warning 50-79, Good 80-100, unless the user set other levels. */
+@Composable
+@ReadOnlyComposable
+fun stateForScore(score: Int): CheckState = LocalVerdictLevels.current.state(score)
 
 /**
  * Large number + icon + label. score == null shows a dash; [analyzing] shows
@@ -78,7 +81,7 @@ fun ScoreGauge(
     analyzing: Boolean = false,
     below: @Composable ColumnScope.() -> Unit = {},
 ) {
-    val state = score?.let(::stateForScore) ?: CheckState.UNAVAILABLE
+    val state = score?.let { stateForScore(it) } ?: CheckState.UNAVAILABLE
     val shown by animateIntAsState(score ?: 0, tween(COUNT_UP_MS), label = "score")
     ResultTone(score, analyzing)
     // Announced when it changes, so the score is read as soon as the analysis finishes.
@@ -116,6 +119,7 @@ fun ScoreGauge(
 @Composable
 private fun ResultTone(score: Int?, analyzing: Boolean) {
     val feedback = rememberFeedback()
+    val levels = LocalVerdictLevels.current
     var waiting by remember { mutableStateOf(analyzing) }
     LaunchedEffect(analyzing) {
         if (analyzing) {
@@ -124,7 +128,7 @@ private fun ResultTone(score: Int?, analyzing: Boolean) {
             waiting = false
             if (score != null) {
                 feedback.play(
-                    when (stateForScore(score)) {
+                    when (levels.state(score)) {
                         CheckState.OK -> Cue.SUCCESS
                         CheckState.FAIL -> Cue.ERROR
                         else -> Cue.WARNING
