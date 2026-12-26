@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- %1$s: the address of a site. -->
+    <string name="trust_title">Sites de confiança</string>
+    <string name="trust_summary">Os links para estes sites abrem logo no seu browser principal, sem perguntar.</string>
+    <string name="trust_open">Gerir sites de confiança</string>
+    <string name="trust_intro">Os links para estes sites abrem logo no seu browser principal: o Farol não pergunta nem analisa. Adicione só sites que conhece. A pergunta volta se o link levar a outro site, ou se uma análise posterior encontrar problemas graves. Com conta, a lista fica guardada nela e acompanha-o noutros telemóveis. Sem conta, fica neste telemóvel e não passa para uma conta.</string>
+    <string name="trust_empty">Ainda não há sites de confiança. Adicione um aqui ou no resultado de uma análise.</string>
+    <string name="trust_refused">O Farol não pode confiar neste endereço: esconde o destino, ou qualquer pessoa pode ter lá uma página.</string>
+    <string name="trust_card_title">Abre este site muitas vezes?</string>
+    <string name="trust_card_on">Confia neste site</string>
+    <string name="trust_card_text">Pode confiar nele: os links em que tocar noutras aplicações passam a abrir logo, sem perguntar.</string>
+    <string name="trust_add">Confiar neste site</string>
+    <string name="trust_remove_site">Deixar de confiar em %1$s</string>
+    <string name="trust_only_site">Só %1$s</string>
+    <string name="trust_with_subdomains">%1$s e todos os subdomínios</string>
+    <string name="trust_dialog_title">Confiar em %1$s?</string>
+    <string name="trust_dialog_text">O Farol deixa de perguntar antes de abrir links para este site e deixa de os analisar. Um site conhecido também pode ser atacado. Pode mudar isto nas Definições, em Sites de confiança.</string>
+    <string name="trust_confirm">Confiar</string>
+    <string name="trust_confirm_anyway">Confiar mesmo assim</string>
+    <string name="trust_elsewhere">Confia neste site, mas este link pode levar a outro: %1$s.</string>
+    <string name="trust_elsewhere_unknown">Confia neste site, mas o link também tem outro endereço, que o Farol não consegue ler.</string>
+    <string name="trust_choose_browser">Confia neste site. O browser que escolher agora passa a ser o principal e, da próxima vez, o link abre logo.</string>
+    <string name="main_browser_title">Browser principal</string>
+    <string name="main_browser_text">O Farol pergunta primeiro. Este é o browser a que entrega os links: aparece em primeiro lugar na pergunta, e os sites de confiança abrem nele.</string>
+    <string name="main_browser_none">O Farol não encontrou nenhum browser neste telemóvel.</string>
+    <string name="trust_unconfirmed">Confia neste site e nos subdomínios, mas o Farol não conseguiu confirmar que este link não leva a outro site.</string>
+    <string name="trust_checking">A confirmar que este link não leva a outro site.</string>
+    <string name="trust_subdomains_note">Antes de abrir um subdomínio, o Farol contacta-o para ver se o envia para outro site. Se enviar, ou se o Farol não conseguir saber, pergunta-lhe.</string>
+    <string name="trust_subdomains_danger">Perigo: um subdomínio pode ser de outra pessoa ou ser tomado por burlões, e o nome continua a parecer certo. Se tiver dúvidas, confie só no site.</string>
+    <string name="trust_subdomains_risk">Mais arriscado: inclui subdomínios</string>
+    <string name="trust_full">A lista de sites de confiança está cheia. Retire um primeiro.</string>
+</resources>

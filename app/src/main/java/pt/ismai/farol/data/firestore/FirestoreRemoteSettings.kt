@@ -22,7 +22,7 @@ private const val PREFERENCES = "preferences"
 private const val RETRY_MS = 30_000L
 
 /**
- * The settings that follow the account (theme and timeout), in users/{uid}/settings/preferences.
+ * The settings that follow the account (theme, timeout, score parameters and trusted sites), in users/{uid}/settings/preferences.
  * The security rules already cover this path: only the owner reads and writes it.
  */
 @OptIn(ExperimentalCoroutinesApi::class)

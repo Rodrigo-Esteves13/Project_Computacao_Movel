@@ -10,6 +10,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -52,6 +53,8 @@ internal fun LinkDialog(
     onCancel: () -> Unit,
     /** Farol analyzed this site before and says not to open it. */
     critical: Boolean = false,
+    /** Why a site the user trusts is asked about. */
+    note: String? = null,
 ) {
     val feedback = rememberFeedback()
     val parsed = linkHost(link)
@@ -72,6 +75,7 @@ internal fun LinkDialog(
                 Text(link, maxLines = LINK_LINES, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
                 if (critical) Text(stringResource(R.string.link_known_critical), color = MaterialTheme.colorScheme.error)
                 if (site != null) NameWarning(site)
+                if (note != null) Text(note, color = MaterialTheme.colorScheme.primary)
                 Text(stringResource(if (target == null) R.string.link_no_target else R.string.link_text))
                 if (target != null) {
                     Button(onClick = { feedback.play(Cue.TAP); onAnalyze() }, modifier = Modifier.fillMaxWidth()) {
@@ -79,6 +83,22 @@ internal fun LinkDialog(
                     }
                 }
                 if (critical) GuardedBrowserButtons(link, browsers, onBrowser) else BrowserButtons(browsers, onBrowser)
+            }
+        },
+        confirmButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.share_confirm_cancel)) } },
+    )
+}
+
+/** A subdomain of a trusted site is asked where the link leads: a moment, and it can be stopped. */
+@Composable
+internal fun CheckingDialog(site: String, onCancel: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(site) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.trust_checking))
+                LinearProgressIndicator(Modifier.fillMaxWidth())
             }
         },
         confirmButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.share_confirm_cancel)) } },
@@ -101,20 +121,18 @@ private fun NameWarning(site: String) {
 
 @Composable
 internal fun BrowserButtons(browsers: List<Browser>, onBrowser: (Browser) -> Unit) {
-    // Two apps with the same name: the package tells which is which.
-    val repeated = browsers.groupBy { it.name }.filterValues { it.size > 1 }.keys
     browsers.forEach { browser ->
         OutlinedButton(onClick = { onBrowser(browser) }, modifier = Modifier.fillMaxWidth()) {
             AppIcon(browser.packageName)
-            val name = if (browser.name in repeated) {
-                stringResource(R.string.link_browser_package, browser.name, browser.packageName)
-            } else {
-                browser.name
-            }
-            Text(stringResource(R.string.link_open_in, name))
+            Text(stringResource(R.string.link_open_in, browser.nameAmong(browsers)))
         }
     }
 }
+
+/** Two apps with the same name: the package tells which is which. */
+@Composable
+internal fun Browser.nameAmong(browsers: List<Browser>): String =
+    if (browsers.count { it.name == name } > 1) stringResource(R.string.link_browser_package, name, packageName) else name
 
 /**
  * For a site Farol says not to open: no browser is offered until the user says they are sure.

@@ -23,13 +23,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pt.ismai.farol.R
+import pt.ismai.farol.data.repository.mainBrowserFlow
 import pt.ismai.farol.ui.components.LocalVerdictLevels
 import pt.ismai.farol.ui.components.neonEdge
 import pt.ismai.farol.ui.screens.common.ConfirmDialog
 import pt.ismai.farol.ui.screens.link.BrowserButtons
 import pt.ismai.farol.ui.screens.link.GuardedBrowserButtons
 import pt.ismai.farol.util.browsers
+import pt.ismai.farol.util.mainFirst
 import pt.ismai.farol.util.openIn
 
 private const val LINK_LINES = 3
@@ -44,7 +47,8 @@ private const val LINK_LINES = 3
 internal fun LinkCard(link: String, score: Int?, imitation: Boolean, reference: Int? = null, onLeave: () -> Unit) {
     val levels = LocalVerdictLevels.current
     val context = LocalContext.current
-    val browsers = remember(context) { context.browsers() }
+    val main by remember(context) { context.mainBrowserFlow() }.collectAsStateWithLifecycle(initialValue = null)
+    val browsers = remember(context, main) { context.browsers().mainFirst(main) }
     // The package name, because it survives a rotation.
     var confirming by rememberSaveable(link) { mutableStateOf<String?>(null) }
     fun open(packageName: String) {

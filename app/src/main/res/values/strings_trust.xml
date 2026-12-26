@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- %1$s: the address of a site. -->
+    <string name="trust_title">Trusted sites</string>
+    <string name="trust_summary">Links to these sites open at once in your main browser, without a question.</string>
+    <string name="trust_open">Manage trusted sites</string>
+    <string name="trust_intro">Links to these sites open at once in your main browser: Farol does not ask and does not analyze. Add only sites you know. The question comes back if the link leads to another site, or if a later analysis finds serious problems. With an account, the list is saved in it and follows you to other phones. Without one, it stays on this phone and is not moved to an account.</string>
+    <string name="trust_empty">No trusted sites yet. Add one here, or from the result of an analysis.</string>
+    <string name="trust_refused">Farol cannot trust this address: it hides where it leads, or anyone can have a page on it.</string>
+    <string name="trust_card_title">Do you open this site often?</string>
+    <string name="trust_card_on">You trust this site</string>
+    <string name="trust_card_text">You can trust it: the links you tap in other apps then open at once, without a question.</string>
+    <string name="trust_add">Trust this site</string>
+    <string name="trust_remove_site">Stop trusting %1$s</string>
+    <string name="trust_only_site">Only %1$s</string>
+    <string name="trust_with_subdomains">%1$s and all its subdomains</string>
+    <string name="trust_dialog_title">Trust %1$s?</string>
+    <string name="trust_dialog_text">Farol will no longer ask before opening links to this site, nor analyze them. A site you know can also be attacked. You can change this in Settings, under Trusted sites.</string>
+    <string name="trust_confirm">Trust</string>
+    <string name="trust_confirm_anyway">Trust anyway</string>
+    <string name="trust_elsewhere">You trust this site, but this link can lead to another one: %1$s.</string>
+    <string name="trust_elsewhere_unknown">You trust this site, but the link also has another address, which Farol cannot read.</string>
+    <string name="trust_choose_browser">You trust this site. The browser you choose now becomes your main one, and next time the link opens at once.</string>
+    <string name="main_browser_title">Main browser</string>
+    <string name="main_browser_text">Farol asks first. This is the browser it hands links over to: it comes first in the question, and trusted sites open in it.</string>
+    <string name="main_browser_none">Farol found no browser on this phone.</string>
+    <string name="trust_unconfirmed">You trust this site and its subdomains, but Farol could not confirm that this link does not lead to another site.</string>
+    <string name="trust_checking">Checking that this link does not lead to another site.</string>
+    <string name="trust_subdomains_note">Before opening a subdomain, Farol contacts it to see whether it sends you to another site. If it does, or if Farol cannot tell, it asks you.</string>
+    <string name="trust_subdomains_danger">Danger: a subdomain can belong to someone else or be taken over by scammers, and the name still looks right. If you are not sure, trust only the site.</string>
+    <string name="trust_subdomains_risk">Riskier: subdomains included</string>
+    <string name="trust_full">The list of trusted sites is full. Remove one first.</string>
+</resources>

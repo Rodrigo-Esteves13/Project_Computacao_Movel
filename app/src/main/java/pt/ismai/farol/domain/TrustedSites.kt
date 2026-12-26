@@ -30,6 +30,9 @@ object TrustedSites {
     private const val CRITICAL = "critical"
     private const val WWW = "www."
 
+    /** The longest list, as text, that the account accepts. */
+    const val MAX_LENGTH = 10_000
+
     /** More layers of encoding than this only make sense to hide something. */
     private const val MAX_DECODING = 4
 
@@ -103,15 +106,17 @@ object TrustedSites {
     private fun isOfSomebodyElse(host: String): Boolean =
         KnownHosts.isFreeHost(host) || SHARED.any { host.endsWith(".$it") }
 
-    fun encode(site: TrustedSite): String = listOfNotNull(
-        site.host,
-        SUBDOMAINS.takeIf { site.withSubdomains },
-        CRITICAL.takeIf { site.evenIfCritical },
-    ).joinToString(SEPARATOR.toString())
-
-    fun decode(text: String): TrustedSite? {
-        val parts = text.split(SEPARATOR)
-        if (parts.first().isEmpty()) return null
-        return TrustedSite(parts.first(), SUBDOMAINS in parts, CRITICAL in parts)
+    /** The whole list as one text, the way it is saved; the security rules check this same shape. */
+    fun encode(sites: Collection<TrustedSite>): String = sites.joinToString(",") { site ->
+        listOfNotNull(site.host, SUBDOMAINS.takeIf { site.withSubdomains }, CRITICAL.takeIf { site.evenIfCritical })
+            .joinToString(SEPARATOR.toString())
     }
+
+    /** Never trusts what was saved more than the screens would: anything they refuse is dropped. */
+    fun decode(text: String): List<TrustedSite> = text.split(',').mapNotNull { entry ->
+        val parts = entry.split(SEPARATOR)
+        val host = parts.first()
+        if (TargetNormalizer.parse(host)?.value != host || hostOf(host) != host || !canTrust(host)) return@mapNotNull null
+        TrustedSite(host, SUBDOMAINS in parts && canIncludeSubdomains(host), CRITICAL in parts)
+    }.distinctBy { it.host }
 }

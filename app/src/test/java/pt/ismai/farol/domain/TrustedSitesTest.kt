@@ -2,7 +2,6 @@ package pt.ismai.farol.domain
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -84,9 +83,16 @@ class TrustedSitesTest {
     }
 
     @Test fun theListSurvivesBeingSaved() {
-        listOf(alone, family, TrustedSite("a.pt", evenIfCritical = true), TrustedSite("a.pt", true, true)).forEach {
-            assertEquals(it, TrustedSites.decode(TrustedSites.encode(it)))
-        }
-        assertNull(TrustedSites.decode(""))
+        val sites = listOf(family, TrustedSite("a.pt", evenIfCritical = true), TrustedSite("b.pt", true, true), TrustedSite("8.8.8.8"))
+        assertEquals("github.com subdomains,a.pt critical,b.pt subdomains critical,8.8.8.8", TrustedSites.encode(sites))
+        assertEquals(sites, TrustedSites.decode(TrustedSites.encode(sites)))
+        assertEquals(emptyList<TrustedSite>(), TrustedSites.decode(TrustedSites.encode(emptyList())))
+    }
+
+    @Test fun whatTheScreensRefuse_isDroppedFromASavedList() {
+        assertEquals(
+            listOf(alone, TrustedSite("github.io")),
+            TrustedSites.decode("github.com,github.com critical,bit.ly,sites.google.com,github.io subdomains,www.a.pt,A.pt,a b,,https://a.pt"),
+        )
     }
 }

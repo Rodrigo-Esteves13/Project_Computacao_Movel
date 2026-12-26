@@ -34,6 +34,7 @@ import pt.ismai.farol.data.remote.ConfigurableTimeout
 import pt.ismai.farol.data.remote.CveDbApi
 import pt.ismai.farol.data.remote.DnsApi
 import pt.ismai.farol.data.remote.HttpChecker
+import pt.ismai.farol.data.remote.RedirectProbe
 import pt.ismai.farol.data.remote.InternetDbApi
 import pt.ismai.farol.data.remote.IpifyApi
 import pt.ismai.farol.data.remote.PtWhoisClient
@@ -55,6 +56,7 @@ import pt.ismai.farol.domain.AuthRepository
 import pt.ismai.farol.domain.AuthSession
 import pt.ismai.farol.domain.ScoreSettingsRepository
 import pt.ismai.farol.domain.SettingsRepository
+import pt.ismai.farol.domain.TrustedSitesRepository
 import pt.ismai.farol.util.AndroidTexts
 import pt.ismai.farol.util.Connectivity
 import pt.ismai.farol.work.DailyCheckJob
@@ -75,7 +77,7 @@ class AppContainer(context: Context) {
     private val appContext = context.applicationContext
 
     /** Lives as long as the app. A failure in it (for example a DataStore error in sync) is logged, never a crash. */
-    private val scope = CoroutineScope(
+    internal val scope = CoroutineScope(
         SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, error -> Log.e(TAG, "Background work failed", error) },
     )
     private val timeout = ConfigurableTimeout()
@@ -86,12 +88,17 @@ class AppContainer(context: Context) {
     /** The same store, seen as the score parameters. */
     val scoreSettings: ScoreSettingsRepository by lazy { settingsStore }
 
+    /** And as the list of trusted sites. */
+    val trustedSites: TrustedSitesRepository by lazy { settingsStore }
+
     private val settingsStore: SettingsRepositoryImpl by lazy {
         val remote = if (firebaseConfigured) FirestoreRemoteSettings(FirebaseFirestore.getInstance(), signedInUid, ::saveRefused) { firestoreStore.erasing } else null
         SettingsRepositoryImpl(appContext.farolDataStore, remote).also { repository ->
             if (remote != null) scope.launch { repository.sync() }
         }
     }
+
+    internal val redirectProbe: RedirectProbe by lazy { RedirectProbe(okHttp) }
 
     val dailyCheck: DailyCheckJob by lazy { DailyCheckScheduler(appContext) }
 
@@ -125,9 +132,11 @@ class AppContainer(context: Context) {
                 scoreSettings.forgetScoreSettings()
                 dailyCheck.disable()
                 settings.setDailyCheck(false)
+                trustedSites.forgetTrustedSites()
             },
             arrive = {
                 scoreSettings.forgetScoreSettings()
+                trustedSites.forgetTrustedSites()
                 guestStore.clear()
             },
             remember = { uid ->

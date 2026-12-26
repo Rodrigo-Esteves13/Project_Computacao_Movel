@@ -199,3 +199,17 @@ test('the three preferences are saved together, at their limits', async () => {
     await assertFails(save(owner, path, { score: parts.join(',') }));
   }
 });
+
+test('the trusted sites are saved only in their encoded form, next to the other preferences', async () => {
+  const path = 'users/alice/settings/preferences';
+  const trust = (trusted) => setDoc(doc(owner, path), { trusted }, { merge: true });
+  await assertSucceeds(save(owner, path, { theme: 'DARK', timeoutSeconds: 15 }));
+  await assertSucceeds(trust('github.com subdomains critical,umaia.pt,xn--caf-dma.pt critical,8.8.8.8'));
+  await assertSucceeds(trust('a'.repeat(10000)));
+  await assertSucceeds(trust(''));
+  await assertSucceeds(setDoc(doc(owner, path), { theme: 'LIGHT' }, { merge: true }));
+  for (const wrong of ['GitHub.com', 'a.pt,', ',a.pt', 'a.pt b.pt', 'a.pt critical subdomains', 'https://a.pt', 'a'.repeat(10001), 5, ['a.pt']]) {
+    await assertFails(trust(wrong));
+  }
+  await assertFails(setDoc(doc(stranger, path), { trusted: 'evil.example' }, { merge: true }));
+});

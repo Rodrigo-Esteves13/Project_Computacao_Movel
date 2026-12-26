@@ -22,6 +22,9 @@ fun Context.browsers(): List<Browser> =
         .distinctBy { it.activityInfo.packageName }
         .map { Browser(it.loadLabel(packageManager).toString(), it.activityInfo.packageName) }
 
+/** The one the user chose comes first. */
+fun List<Browser>.mainFirst(packageName: String?): List<Browser> = sortedByDescending { it.packageName == packageName }
+
 /** Whether a link tapped in another app comes to Farol first. */
 fun Context.opensLinksByDefault(): Boolean =
     packageManager.resolveActivity(webIntent(anySite), PackageManager.MATCH_DEFAULT_ONLY)
@@ -33,10 +36,10 @@ fun Context.openIn(browser: Browser, link: Uri): Boolean = runCatching {
 }.isSuccess
 
 /** For the links of Farol's own screens: as the default for links, Farol would only ask about itself. */
-class OutsideUriHandler(private val context: Context) : UriHandler {
+class OutsideUriHandler(private val context: Context, private val mainBrowser: () -> String? = { null }) : UriHandler {
     override fun openUri(uri: String) {
         val link = uri.toUri()
-        val other = if (context.opensLinksByDefault()) context.browsers().firstOrNull() else null
+        val other = if (context.opensLinksByDefault()) context.browsers().mainFirst(mainBrowser()).firstOrNull() else null
         if (other == null || !context.openIn(other, link)) context.startActivity(webIntent(link))
     }
 }

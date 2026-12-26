@@ -93,10 +93,10 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['key'])
           && request.resource.data.key is string
           && request.resource.data.key.matches('^[A-Za-z0-9]{1,128}$');
-        // A save of the preferences may carry only one of the two fields (merge).
+        // A save of the preferences may carry only some of the fields (merge).
         allow create, update: if isOwner()
           && settingsId == 'preferences'
-          && request.resource.data.keys().hasOnly(['theme', 'timeoutSeconds', 'score'])
+          && request.resource.data.keys().hasOnly(['theme', 'timeoutSeconds', 'score', 'trusted'])
           && (!('theme' in request.resource.data)
             || request.resource.data.theme in ['SYSTEM', 'DARK', 'LIGHT'])
           && (!('timeoutSeconds' in request.resource.data)
@@ -106,7 +106,12 @@ service cloud.firestore {
           // Score parameters: six weights with one decimal that add up to 100.0 and four whole caps
           // of at most 100, and optionally the user's own rules (see ScoreSettings.encode).
           && (!('score' in request.resource.data)
-            || validScore(request.resource.data.score));
+            || validScore(request.resource.data.score))
+          // Trusted sites: names separated by commas, each with its options (see TrustedSites.encode).
+          && (!('trusted' in request.resource.data)
+            || (request.resource.data.trusted is string
+              && request.resource.data.trusted.size() <= 10000
+              && request.resource.data.trusted.matches('^([a-z0-9.-]+( subdomains)?( critical)?(,[a-z0-9.-]+( subdomains)?( critical)?)*)?$')));
       }
     }
   }

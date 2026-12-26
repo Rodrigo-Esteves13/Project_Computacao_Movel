@@ -98,6 +98,17 @@ interface SettingsRepository {
     suspend fun setDailyCheck(enabled: Boolean)
 }
 
+/** The sites whose links open without a question. They follow the account, like the theme. */
+interface TrustedSitesRepository {
+    /** In alphabetical order. If the list cannot be read, no site is trusted. */
+    val trustedSites: Flow<List<TrustedSite>>
+    /** Replaces what was said before about the same site. False if the list is full. */
+    suspend fun trust(site: TrustedSite): Boolean
+    suspend fun stopTrusting(host: String)
+    /** Forgets the device's copy only (another account): the account keeps its own. */
+    suspend fun forgetTrustedSites()
+}
+
 /** The user's own score parameters. They follow the account, like the theme. */
 interface ScoreSettingsRepository {
     val scoreSettings: Flow<ScoreSettings>

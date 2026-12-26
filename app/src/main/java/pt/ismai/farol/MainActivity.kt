@@ -22,6 +22,7 @@ import pt.ismai.farol.ui.components.LocalVerdictLevels
 import pt.ismai.farol.ui.navigation.MainProgram
 import pt.ismai.farol.ui.theme.FarolTheme
 import pt.ismai.farol.util.OutsideUriHandler
+import pt.ismai.farol.data.repository.mainBrowserFlow
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalUriHandler
 import pt.ismai.farol.ui.theme.isDark
@@ -76,8 +77,9 @@ class MainActivity : ComponentActivity() {
                 }
                 FarolTheme(preferred) {
                     val score by container.scoreSettings.scoreSettings.collectAsStateWithLifecycle(ScoreSettings.RECOMMENDED)
+                    val mainBrowser by remember { mainBrowserFlow() }.collectAsStateWithLifecycle(initialValue = null)
                     CompositionLocalProvider(
-                        LocalUriHandler provides remember { OutsideUriHandler(this) },
+                        LocalUriHandler provides remember { OutsideUriHandler(this) { mainBrowser } },
                         LocalVerdictLevels provides score.rules.levels,
                     ) {
                         MainProgram(
