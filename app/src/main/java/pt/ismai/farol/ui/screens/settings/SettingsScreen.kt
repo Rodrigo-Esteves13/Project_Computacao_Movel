@@ -129,6 +129,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onScoreSettings: () -> Unit = {},
     onSignIn: () -> Unit = {},
+    onTrusted: () -> Unit = {},
 ) {
     val vm: SettingsViewModel = viewModel(factory = SettingsViewModel.factory(container))
     val state by vm.state.collectAsStateWithLifecycle()
@@ -140,6 +141,8 @@ fun SettingsScreen(
             if (state is SettingsUiState.Ready) {
                 val ready = state as SettingsUiState.Ready
                 SettingsCard { LinksSection() }
+                SettingsCard { MainBrowserSection() }
+                SettingsCard { TrustedSection(onTrusted) }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) SettingsCard { LanguageSection() }
                 SettingsCard { ThemeSection(ready.theme, vm::chooseTheme) }
                 if (ready.session is AuthSession.SignedOut) AccountNote(R.string.settings_account_none, onSignIn)
@@ -499,7 +502,7 @@ internal fun SectionTitle(@StringRes title: Int, icon: ImageVector) {
 }
 
 @Composable
-private fun RadioOption(label: String, selected: Boolean, onChoose: () -> Unit) {
+internal fun RadioOption(label: String, selected: Boolean, onChoose: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().selectable(selected, onClick = onChoose, role = Role.RadioButton),
         verticalAlignment = Alignment.CenterVertically,

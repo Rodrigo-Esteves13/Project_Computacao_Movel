@@ -45,6 +45,7 @@ import pt.ismai.farol.AcceptedLink
 import pt.ismai.farol.AppContainer
 import pt.ismai.farol.R
 import pt.ismai.farol.domain.AnalysisRepository
+import pt.ismai.farol.domain.TrustedSitesRepository
 import pt.ismai.farol.domain.AuthSession
 import pt.ismai.farol.ui.screens.auth.AuthScreen
 import pt.ismai.farol.ui.screens.auth.AuthViewModel
@@ -61,6 +62,7 @@ import pt.ismai.farol.ui.screens.result.ResultViewModel
 import pt.ismai.farol.ui.screens.score.ScoreSettingsScreen
 import pt.ismai.farol.ui.screens.settings.SettingsScreen
 import pt.ismai.farol.ui.screens.settings.VirusTotalScreen
+import pt.ismai.farol.ui.screens.trust.TrustedSitesScreen
 
 /**
  * The scaffold of the app: the bottom bar and, above it, the current screen. An account is optional,
@@ -176,6 +178,7 @@ fun AppNavigation(
         result(
             navController, container.analysisRepository, container.offlineChanges, signedOut,
             hasKey = container.hasVirusTotalKey,
+            trusted = container.trustedSites,
         )
         detail(navController, container)
         secondary(navController, container, signedOut)
@@ -202,6 +205,7 @@ internal fun NavGraphBuilder.result(
     signedOut: () -> Boolean = { false },
     /** Whether the account has a VirusTotal key; null if this build has no accounts to keep one. */
     hasKey: Flow<Boolean>? = null,
+    trusted: TrustedSitesRepository? = null,
 ) {
     composable(
         Routes.RESULT,
@@ -232,6 +236,7 @@ internal fun NavGraphBuilder.result(
             onLeave = { activity?.moveTaskToBack(true) },
             onSignIn = if (signedOut()) ({ nav.goTo(entry, Routes.AUTH) }) else null,
             onAddKey = hasKey?.let { { nav.goTo(entry, if (signedOut()) Routes.AUTH else Routes.VIRUSTOTAL) } },
+            trusted = trusted,
         )
     }
 }
@@ -276,7 +281,11 @@ private fun NavGraphBuilder.secondary(nav: NavHostController, container: AppCont
             onBack = { nav.goBack(entry) },
             onScoreSettings = { nav.goTo(entry, Routes.SCORE_SETTINGS) },
             onSignIn = { nav.goTo(entry, Routes.AUTH) },
+            onTrusted = { nav.goTo(entry, Routes.TRUSTED) },
         )
+    }
+    composable(Routes.TRUSTED) { entry ->
+        TrustedSitesScreen(container.trustedSites, container.analysisRepository, onBack = { nav.goBack(entry) })
     }
     composable(Routes.VIRUSTOTAL) { entry -> VirusTotalScreen(container, onBack = { nav.goBack(entry) }) }
     composable(Routes.SCORE_SETTINGS) { entry ->

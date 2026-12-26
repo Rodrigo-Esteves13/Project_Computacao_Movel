@@ -4,16 +4,22 @@
 
 Android app (Kotlin + Jetpack Compose) for non-intrusive reconnaissance of domains and IPs. It uses public data only (DNS, RDAP, the .PT registry over WHOIS, InternetDB, a normal HTTPS request to the site). It does not do port scanning.
 
-Current version: **2.0** (Android 8.0 or later). Signed APKs of releases are on the GitHub Releases page.
+Current version: **2.1.0** (Android 8.0 or later). Signed APKs of releases are on the GitHub Releases page.
 
 ## Features
 - A score from 0 to 100 for a domain or IPv4 address (for an IPv4 address it rests only on the server exposure and is 60 at most), with a sentence that says what it means and a plain explanation of each check: secure connection, browser protections, domain age, fake email protection, server exposure and reputation. A link shortener gets no number.
 - **Your own score settings:** six weights that add up to 100%, five profiles that set everything at once (recommended, everyday user, technical, strict, no limits), all the limits, the levels of Good and Warning and the rules of each check (days, points, normal ports, detections). The limits can also be switched off. The result then shows the score Farol's own settings would give, and Farol still asks before opening a site it considers critical.
 - **Ask before a link opens:** make Farol your default app for links (Settings > Links in other apps). When you tap a link in another app, Farol shows the real domain first: analyze it, open it in your browser, or cancel. Farol offers this once, on the first use.
+- **Trusted sites:** links to the sites you choose open at once in your main browser (Settings > Trusted sites, or the button under a result). Only the site itself is trusted, unless you also accept the risk of its subdomains.
 - **Check a copied message:** copy a message, then tap the card on Home. You can also share text with Farol or pick "Open with Farol" in the text selection menu. If the text has several addresses, you choose one.
 - Works without an account. With one, Farol keeps your history (the last 20 analyses of each address) and favorites with an optional daily re-check.
 - "My network" for your public IP.
 - Sounds and vibration, each with its own switch.
+
+### New in 2.1.0
+- Trusted sites. Each account has its own list, which follows it to other phones; without an account the list stays on the phone. The question comes back if a link carries the address of another site, or if the latest analysis found serious problems. Short links cannot be trusted.
+- Before a trusted subdomain opens, Farol asks it, without the part after `?`, whether it redirects to another site. If it does, or if there is no answer in 5 seconds, you are asked. A page that redirects with JavaScript is not noticed.
+- Main browser: the one Farol hands links over to, listed first in every question.
 
 ### New in 2.0
 - An account is optional: the app opens on the home screen. Without one, the analyses are kept in memory and are gone when the app closes. They are not moved to an account.
@@ -71,11 +77,12 @@ Debug APK: `./gradlew :app:assembleDebug` (output in `app/build/outputs/apk/debu
 | Same target twice within 10 min | Result comes from the cache |
 | Copy a text with two links, then "Check a copied message" | Asks which address to analyze |
 | Tap a link in another app, with Farol as the default for links | "Look before you click" with the real domain; nothing is contacted before an answer |
+| Trust `github.com` with its subdomains, then tap a link to `status.github.com` | Farol asks, because it redirects to `www.githubstatus.com` |
 
 ## Privacy and ethics
 - Non-intrusive only (Portuguese Law no. 109/2009, art. 6): the app reads public data and sends ordinary requests to the site's home page. It does not scan ports or try to get in.
-- Searched targets are sent to third parties: Google (DNS), Shodan (InternetDB), RDAP registries, DNS.PT (.pt domains only, over WHOIS, which is not encrypted), VirusTotal (only if you save your own key), the analyzed site itself, Shodan CVEDB (a CVE you open) and your device's DNS resolver. ipify sees your public IP in "My network". With an account, history, favorites and settings are kept in Firebase. The app has no server of its own.
-- The clipboard is read only when you tap "Check a copied message". A link tapped in another app is not contacted until you answer.
+- Searched targets are sent to third parties: Google (DNS), Shodan (InternetDB), RDAP registries, DNS.PT (.pt domains only, over WHOIS, which is not encrypted), VirusTotal (only if you save your own key), the analyzed site itself, Shodan CVEDB (a CVE you open) and your device's DNS resolver. ipify sees your public IP in "My network". With an account, history, favorites, trusted sites and settings are kept in Firebase. The app has no server of its own.
+- The clipboard is read only when you tap "Check a copied message". A link tapped in another app is not contacted until you answer, except a subdomain you chose to trust: it is asked whether it redirects.
 - Accounts (email and password) are handled by Firebase Authentication in the United States; the account can be deleted in Settings.
 - Without an account, the analyses stay in the memory of the phone. With one, history, favorites and settings are stored per account in Cloud Firestore (EU region). Other users cannot read them (`firestore.rules`), but whoever manages the Firebase project can. They are removed when the account is deleted.
 - A high score does not guarantee that a site is legitimate.

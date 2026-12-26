@@ -56,6 +56,7 @@ import pt.ismai.farol.domain.LookalikeWarning
 import pt.ismai.farol.domain.ScoreCalculator
 import pt.ismai.farol.domain.ScoreCapText
 import pt.ismai.farol.domain.ScoreSettings
+import pt.ismai.farol.domain.TrustedSitesRepository
 import androidx.compose.ui.graphics.Color
 import pt.ismai.farol.domain.ReferenceText
 import pt.ismai.farol.ui.components.LocalVerdictLevels
@@ -74,6 +75,7 @@ import pt.ismai.farol.ui.screens.common.ConfirmDialog
 import pt.ismai.farol.ui.screens.common.formatDate
 import pt.ismai.farol.ui.screens.common.readableWidth
 import pt.ismai.farol.ui.theme.FarolTheme
+import pt.ismai.farol.ui.screens.trust.TrustCard
 import pt.ismai.farol.util.AndroidTexts
 
 private val SPACING = 16.dp
@@ -98,6 +100,8 @@ fun ResultScreen(
     onSignIn: (() -> Unit)? = null,
     /** Leads to where the user can add their own VirusTotal key; null if this build cannot keep one. */
     onAddKey: (() -> Unit)? = null,
+    /** Where the user can add the site to the ones that open without a question. */
+    trusted: TrustedSitesRepository? = null,
 ) {
     val hasKey by viewModel.hasVirusTotalKey.collectAsStateWithLifecycle()
     var askingToSignIn by rememberSaveable { mutableStateOf(false) }
@@ -126,6 +130,7 @@ fun ResultScreen(
             Modifier.padding(padding).readableWidth(),
             addKey = onAddKey?.let { { AddKeyNote(hasKey, it) } },
             next = link?.let { { score, imitation, reference -> LinkCard(it, score, imitation, reference, onLeave) } },
+            trusted = trusted,
         )
     }
     if (askingToSignIn && onSignIn != null) {
@@ -169,11 +174,12 @@ private fun ResultContent(
     addKey: (@Composable () -> Unit)? = null,
     /** What to do next, under the conclusion of a finished analysis. */
     next: (@Composable (score: Int?, imitation: Boolean, reference: Int?) -> Unit)? = null,
+    trusted: TrustedSitesRepository? = null,
 ) {
     when (state) {
         ResultUiState.Loading -> Box(modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
         is ResultUiState.Error -> ErrorContent(state.message, onRetry, modifier)
-        is ResultUiState.Success -> ResultList(state.progress, offline, onReanalyze, onDetail, modifier, addKey, next)
+        is ResultUiState.Success -> ResultList(state.progress, offline, onReanalyze, onDetail, modifier, addKey, next, trusted)
     }
 }
 
@@ -186,6 +192,7 @@ private fun ResultList(
     modifier: Modifier = Modifier,
     addKey: (@Composable () -> Unit)? = null,
     next: (@Composable (score: Int?, imitation: Boolean, reference: Int?) -> Unit)? = null,
+    trusted: TrustedSitesRepository? = null,
 ) {
     var technicalOpen by rememberSaveable { mutableStateOf(false) }
     val lookalike = remember(progress.target, progress.type) {
@@ -212,6 +219,9 @@ private fun ResultList(
             next?.let { item { it(progress.score, lookalike != null, reference) } }
             item {
                 ScoreBasis(progress.completed, progress.score, progress.scoreSettings, imitation = lookalike != null, addKey)
+            }
+            if (trusted != null && progress.type == TargetType.DOMAIN) {
+                item { TrustCard(trusted, progress.target, progress.score, lookalike != null, reference) }
             }
         }
         progress.date?.let { date -> item { SavedDataNote(date, offline) } }

@@ -12,6 +12,7 @@ object Routes {
     const val SETTINGS = "settings"
     const val SCORE_SETTINGS = "score_settings"
     const val VIRUSTOTAL = "virustotal"
+    const val TRUSTED = "trusted"
 
     const val ARG_TARGET = "target"
     const val ARG_ANALYSIS_ID = "analysisId"
