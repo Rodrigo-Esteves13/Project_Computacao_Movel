@@ -23,6 +23,9 @@ object KnownHosts {
     fun isFreeHost(domain: String): Boolean =
         domain in PATH_HOSTS || FREE_HOSTS.any { domain.endsWith(".$it") && domain != "www.$it" }
 
+    /** Everybody's pages share this very name, so it says nothing about who made one. */
+    fun hasPagesOfAnyone(domain: String): Boolean = domain in PATH_HOSTS
+
     fun isShortener(domain: String): Boolean = domain.removePrefix("www.") in SHORTENERS
 }
 

@@ -21,7 +21,7 @@ import okhttp3.Response
 
 private const val MAX_CAUSES = 10
 private const val MAX_REDIRECTS = 3
-private val REDIRECT_CODES = setOf(301, 302, 303, 307, 308)
+internal val REDIRECT_CODES = setOf(301, 302, 303, 307, 308)
 
 data class HttpResult(
     val certValid: Boolean,
@@ -163,17 +163,17 @@ class HttpChecker(client: OkHttpClient) {
             issuedAt = cert?.notBefore?.toInstant(),
         )
     }
+}
 
-    private suspend fun Call.await(): Response = suspendCancellableCoroutine { cont ->
-        cont.invokeOnCancellation { cancel() }
-        enqueue(object : Callback {
-            override fun onFailure(call: Call, e: IOException) {
-                if (cont.isActive) cont.resumeWithException(e)
-            }
+internal suspend fun Call.await(): Response = suspendCancellableCoroutine { cont ->
+    cont.invokeOnCancellation { cancel() }
+    enqueue(object : Callback {
+        override fun onFailure(call: Call, e: IOException) {
+            if (cont.isActive) cont.resumeWithException(e)
+        }
 
-            override fun onResponse(call: Call, response: Response) {
-                if (cont.isActive) cont.resume(response) else response.close()
-            }
-        })
-    }
+        override fun onResponse(call: Call, response: Response) {
+            if (cont.isActive) cont.resume(response) else response.close()
+        }
+    })
 }
