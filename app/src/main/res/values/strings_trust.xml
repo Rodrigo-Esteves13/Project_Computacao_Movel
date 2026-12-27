@@ -3,6 +3,11 @@
     <!-- %1$s: the address of a site. -->
     <string name="trust_title">Trusted sites</string>
     <string name="trust_summary">Links to these sites open at once in your main browser, without a question.</string>
+    <string name="trust_count_none">No sites yet</string>
+    <plurals name="trust_count">
+        <item quantity="one">%1$d site</item>
+        <item quantity="other">%1$d sites</item>
+    </plurals>
     <string name="trust_open">Manage trusted sites</string>
     <string name="trust_intro">Links to these sites open at once in your main browser: Farol does not ask and does not analyze. Add only sites you know. The question comes back if the link leads to another site, or if a later analysis finds serious problems. With an account, the list is saved in it and follows you to other phones. Without one, it stays on this phone and is not moved to an account.</string>
     <string name="trust_empty">No trusted sites yet. Add one here, or from the result of an analysis.</string>

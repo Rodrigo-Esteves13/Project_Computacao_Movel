@@ -91,6 +91,11 @@ private const val API_KEY_MAX_LENGTH = 128
 fun cleanApiKey(raw: String): String =
     raw.filter { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' }.take(API_KEY_MAX_LENGTH)
 
+private val VIRUSTOTAL_KEY = Regex("[0-9a-fA-F]{64}")
+
+/** Whether [raw] has the usual shape of a VirusTotal key. Only worth a warning: the shape may change. */
+fun looksLikeVirusTotalKey(raw: String): Boolean = VIRUSTOTAL_KEY.matches(cleanApiKey(raw))
+
 interface SettingsRepository {
     val theme: Flow<ThemePref>
     val timeoutSeconds: Flow<Int>

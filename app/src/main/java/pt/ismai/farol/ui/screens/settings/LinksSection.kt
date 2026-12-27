@@ -18,6 +18,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -73,9 +74,16 @@ internal fun MainBrowserSection() {
     }
 }
 
+/** [count]: how many sites there are; null while the list is not read yet. */
 @Composable
-internal fun TrustedSection(onOpen: () -> Unit) {
+internal fun TrustedSection(count: Int?, onOpen: () -> Unit) {
     SectionTitle(R.string.trust_title, Icons.Filled.VerifiedUser)
+    if (count != null) {
+        Text(
+            if (count == 0) stringResource(R.string.trust_count_none) else pluralStringResource(R.plurals.trust_count, count, count),
+            style = MaterialTheme.typography.titleSmall,
+        )
+    }
     Text(stringResource(R.string.trust_summary), style = MaterialTheme.typography.bodyMedium)
     OutlinedButton(onClick = onOpen, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.trust_open))

@@ -3,6 +3,11 @@
     <!-- %1$s: the address of a site. -->
     <string name="trust_title">Sites de confiança</string>
     <string name="trust_summary">Os links para estes sites abrem logo no seu browser principal, sem perguntar.</string>
+    <string name="trust_count_none">Ainda sem sites</string>
+    <plurals name="trust_count">
+        <item quantity="one">%1$d site</item>
+        <item quantity="other">%1$d sites</item>
+    </plurals>
     <string name="trust_open">Gerir sites de confiança</string>
     <string name="trust_intro">Os links para estes sites abrem logo no seu browser principal: o Farol não pergunta nem analisa. Adicione só sites que conhece. A pergunta volta se o link levar a outro site, ou se uma análise posterior encontrar problemas graves. Com conta, a lista fica guardada nela e acompanha-o noutros telemóveis. Sem conta, fica neste telemóvel e não passa para uma conta.</string>
     <string name="trust_empty">Ainda não há sites de confiança. Adicione um aqui ou no resultado de uma análise.</string>

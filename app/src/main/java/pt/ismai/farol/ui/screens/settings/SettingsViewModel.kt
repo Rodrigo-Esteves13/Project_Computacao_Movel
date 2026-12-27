@@ -5,12 +5,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
@@ -34,10 +37,13 @@ sealed interface SettingsUiState {
         val timeoutSeconds: Int,
         val session: AuthSession,
         val dailyCheck: Boolean,
-        /** Only whether there is a key: its value never reaches the screen. */
-        val hasVirusTotalKey: Boolean = false,
+        /** Only whether there is a key: its value never reaches the screen. Null while it is not known. */
+        val hasVirusTotalKey: Boolean? = null,
     ) : SettingsUiState
 }
+
+/** How the last change of the VirusTotal key ended. */
+enum class KeyChange { SAVED, REMOVED, FAILED }
 
 /** What the daily check row shows. [blocked]: notifications are off, so explain and offer the settings. */
 data class DailyCheckView(val checked: Boolean, val blocked: Boolean)
@@ -63,16 +69,21 @@ class SettingsViewModel(
     private val dailyCheck: DailyCheckJob,
     private val apiKeys: ApiKeyRepository,
     private val scoreSettings: ScoreSettingsRepository? = null,
+    /** One value each time the server refuses to save something in the account. */
+    private val saveFailures: Flow<Unit> = emptyFlow(),
 ) : ViewModel() {
     val state: StateFlow<SettingsUiState> =
         combine(settings.theme, settings.timeoutSeconds, auth.session, settings.dailyCheck, apiKeys.virusTotalKey) {
                 theme, timeout, session, daily, key ->
-            SettingsUiState.Ready(theme, timeout, session, daily, !key.isNullOrEmpty()) as SettingsUiState
+            SettingsUiState.Ready(theme, timeout, session, daily, key?.isNotEmpty()) as SettingsUiState
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_TIMEOUT_MS), SettingsUiState.Loading)
 
     private val errorHandler = CoroutineExceptionHandler { _, error ->
         Log.e("Farol", "Error in settings", error)
     }
+
+    private val _keyChange = MutableStateFlow<KeyChange?>(null)
+    val keyChange: StateFlow<KeyChange?> = _keyChange.asStateFlow()
 
     private val _accountError = MutableStateFlow<AuthError?>(null)
     val accountError: StateFlow<AuthError?> = _accountError.asStateFlow()
@@ -87,6 +98,10 @@ class SettingsViewModel(
                 _deleting.value = it.running
                 _accountError.value = it.error
             }
+        }
+        // The server answers after the change is shown, without saying what it refused.
+        viewModelScope.launch(errorHandler) {
+            saveFailures.collect { if (_keyChange.value != null) _keyChange.value = KeyChange.FAILED }
         }
     }
 
@@ -165,7 +180,22 @@ class SettingsViewModel(
 
     /** A blank key removes the saved one. */
     fun saveVirusTotalKey(key: String) {
-        viewModelScope.launch(errorHandler) { apiKeys.setVirusTotalKey(key) }
+        viewModelScope.launch(errorHandler) {
+            _keyChange.value = if (key.isBlank()) KeyChange.REMOVED else KeyChange.SAVED
+            try {
+                apiKeys.setVirusTotalKey(key)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _keyChange.value = KeyChange.FAILED
+                throw e
+            }
+        }
+    }
+
+    /** The user starts another change: what is said about the last one is no longer news. */
+    fun forgetKeyChange() {
+        _keyChange.value = null
     }
 
     fun chooseTimeout(seconds: Int) {
@@ -178,7 +208,7 @@ class SettingsViewModel(
         fun factory(container: AppContainer) = viewModelFactory {
             initializer { SettingsViewModel(
                     container.settings, container.auth, container.dailyCheck, container.apiKeys,
-                    container.scoreSettings,
+                    container.scoreSettings, container.analysisRepository.saveFailures,
                 )
             }
         }

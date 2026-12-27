@@ -282,12 +282,15 @@ private fun NavGraphBuilder.secondary(nav: NavHostController, container: AppCont
             onScoreSettings = { nav.goTo(entry, Routes.SCORE_SETTINGS) },
             onSignIn = { nav.goTo(entry, Routes.AUTH) },
             onTrusted = { nav.goTo(entry, Routes.TRUSTED) },
+            onVirusTotal = { nav.goTo(entry, Routes.VIRUSTOTAL) },
         )
     }
     composable(Routes.TRUSTED) { entry ->
         TrustedSitesScreen(container.trustedSites, container.analysisRepository, onBack = { nav.goBack(entry) })
     }
-    composable(Routes.VIRUSTOTAL) { entry -> VirusTotalScreen(container, onBack = { nav.goBack(entry) }) }
+    composable(Routes.VIRUSTOTAL) { entry ->
+        VirusTotalScreen(container, onBack = { nav.goBack(entry) }, onSignIn = { nav.goTo(entry, Routes.AUTH) })
+    }
     composable(Routes.SCORE_SETTINGS) { entry ->
         ScoreSettingsScreen(container, onBack = { nav.goBack(entry) })
     }

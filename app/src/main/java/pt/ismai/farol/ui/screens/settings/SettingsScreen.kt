@@ -29,7 +29,6 @@ import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
@@ -62,7 +61,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -84,11 +82,9 @@ import pt.ismai.farol.AppContainer
 import pt.ismai.farol.R
 import pt.ismai.farol.domain.AuthSession
 import pt.ismai.farol.domain.AuthUser
-import pt.ismai.farol.domain.cleanApiKey
 import pt.ismai.farol.domain.model.CheckState
 import pt.ismai.farol.domain.model.ThemePref
 import pt.ismai.farol.ui.components.Cue
-import pt.ismai.farol.ui.components.StateIcon
 import pt.ismai.farol.ui.components.color
 import pt.ismai.farol.ui.components.neonEdge
 import pt.ismai.farol.ui.components.rememberFeedback
@@ -103,9 +99,6 @@ import pt.ismai.farol.ui.screens.common.AccountNote
 import pt.ismai.farol.ui.screens.common.BackTopBar
 import pt.ismai.farol.ui.screens.common.readableWidth
 import pt.ismai.farol.work.favoriteAlertsAllowed
-
-/** VirusTotal shows the signed-in user their key here, after the sign-in page if needed. */
-private const val VT_KEY_PAGE = "https://www.virustotal.com/gui/my-apikey"
 
 private data class AboutSection(@StringRes val title: Int, @StringRes val text: Int)
 
@@ -130,9 +123,11 @@ fun SettingsScreen(
     onScoreSettings: () -> Unit = {},
     onSignIn: () -> Unit = {},
     onTrusted: () -> Unit = {},
+    onVirusTotal: () -> Unit = {},
 ) {
     val vm: SettingsViewModel = viewModel(factory = SettingsViewModel.factory(container))
     val state by vm.state.collectAsStateWithLifecycle()
+    val trusted by container.trustedSites.trustedSites.collectAsStateWithLifecycle(initialValue = null)
     Scaffold(topBar = { BackTopBar(stringResource(R.string.settings_title), onBack) }) { padding ->
         Column(
             Modifier.padding(padding).readableWidth().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -140,15 +135,15 @@ fun SettingsScreen(
         ) {
             if (state is SettingsUiState.Ready) {
                 val ready = state as SettingsUiState.Ready
+                SettingsCard { TrustedSection(trusted?.size, onTrusted) }
                 SettingsCard { LinksSection() }
                 SettingsCard { MainBrowserSection() }
-                SettingsCard { TrustedSection(onTrusted) }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) SettingsCard { LanguageSection() }
                 SettingsCard { ThemeSection(ready.theme, vm::chooseTheme) }
                 if (ready.session is AuthSession.SignedOut) AccountNote(R.string.settings_account_none, onSignIn)
                 // Before the advanced cards: most people who change anything here are after the key.
                 if (ready.session is AuthSession.SignedIn) {
-                    SettingsCard { VirusTotalSection(ready.hasVirusTotalKey, vm::saveVirusTotalKey) }
+                    SettingsCard { VirusTotalSection(ready.hasVirusTotalKey, onVirusTotal) }
                 }
                 SettingsCard { TimeoutSection(ready.timeoutSeconds, vm::chooseTimeout) }
                 SettingsCard { ScoreSection(onScoreSettings) }
@@ -269,48 +264,6 @@ private fun ScoreSection(onOpen: () -> Unit) {
     Text(stringResource(R.string.score_settings_summary), style = MaterialTheme.typography.bodyMedium)
     OutlinedButton(onClick = onOpen, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.score_settings_open))
-    }
-}
-
-/** The user's own VirusTotal key. The saved value is never shown again. */
-@Composable
-internal fun VirusTotalSection(hasKey: Boolean, onSave: (String) -> Unit) {
-    // remember, not rememberSaveable: a secret is never written to the saved state.
-    var key by remember { mutableStateOf("") }
-    val browser = LocalUriHandler.current
-    SectionTitle(R.string.settings_vt_title, Icons.Filled.Key)
-    // A saved key is shown as done, so it is clear at a glance that there is nothing left to do.
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        if (hasKey) StateIcon(CheckState.OK, Modifier.padding(end = 8.dp), withDescription = false)
-        Text(
-            stringResource(if (hasKey) R.string.settings_vt_saved else R.string.settings_vt_text),
-            style = MaterialTheme.typography.bodyMedium,
-        )
-    }
-    Text(stringResource(R.string.settings_vt_steps), style = MaterialTheme.typography.bodyMedium)
-    TextButton(onClick = { runCatching { browser.openUri(VT_KEY_PAGE) } }) {
-        Text(stringResource(R.string.settings_vt_open))
-    }
-    OutlinedTextField(
-        value = key,
-        onValueChange = { key = it },
-        label = { Text(stringResource(R.string.settings_vt_field)) },
-        singleLine = true,
-        visualTransformation = PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-        modifier = Modifier.fillMaxWidth(),
-    )
-    Button(
-        onClick = { onSave(key); key = "" },
-        enabled = cleanApiKey(key).isNotEmpty(),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Text(stringResource(R.string.settings_vt_save))
-    }
-    if (hasKey) {
-        OutlinedButton(onClick = { onSave("") }, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.settings_vt_remove))
-        }
     }
 }
 

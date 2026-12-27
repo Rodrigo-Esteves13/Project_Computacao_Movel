@@ -11,12 +11,26 @@
     <string name="settings_daily_text">Once a day, with an internet connection, Farol re-checks your favorites in the background and notifies you if a score changed. Each check sends them again to the services listed below and contacts the sites themselves.</string>
     <string name="settings_vt_title">VirusTotal key</string>
     <string name="settings_vt_text">Optional. With your own free key from virustotal.com, Farol also checks the reputation of a domain. The key is saved in your account.</string>
-    <string name="settings_vt_saved">A key is saved in your account. To change it, type the new one.</string>
+    <string name="settings_vt_loading">Checking whether your account has a key…</string>
+    <string name="settings_vt_saved">A key is saved in your account. Farol uses it to check the reputation of domains, and never shows it.</string>
+    <string name="settings_vt_account">The VirusTotal key is saved in an account. Sign in or create one to add it.</string>
+    <string name="settings_vt_add">Add key</string>
+    <string name="settings_vt_manage">Manage key</string>
     <string name="settings_vt_steps">How to get a key:\n1. Create a free account on virustotal.com, or sign in.\n2. Open the menu on your profile and choose API key (the link below goes there).\n3. Copy the key, paste it below and tap Save key.</string>
     <string name="settings_vt_open">Get your free key</string>
     <string name="settings_vt_field">API key</string>
     <string name="settings_vt_save">Save key</string>
+    <string name="settings_vt_unusual">This does not look like a VirusTotal key, which has 64 characters, only digits and letters between A and F. Check that you copied all of it. You can save it anyway.</string>
+    <string name="settings_vt_replace">Change key</string>
+    <string name="settings_vt_replace_text">The new key takes the place of the saved one. Farol cannot show you the old key or bring it back afterwards. Until you save the new one, the current key stays in use.</string>
+    <string name="settings_vt_keep">Keep the current key</string>
     <string name="settings_vt_remove">Remove key</string>
+    <string name="settings_vt_remove_title">Remove the VirusTotal key?</string>
+    <string name="settings_vt_remove_text">Farol will no longer check the reputation of domains, and new scores will rest on the other checks. The analyses you already have stay as they are.\n\nThis does not cancel the key at VirusTotal: that is done on their site. To use it in Farol again, you will have to paste it here.</string>
+    <string name="settings_vt_remove_confirm">Remove</string>
+    <string name="settings_vt_change_saved">The new key is saved and is now the one in use.</string>
+    <string name="settings_vt_change_removed">The key was removed.</string>
+    <string name="settings_vt_change_failed">Could not save the change. What you had before stays as it was.</string>
     <string name="settings_about">About and privacy</string>
 
     <string name="settings_about_passive_title">Non-intrusive checks only</string>
@@ -26,7 +40,7 @@
     <string name="settings_about_third_parties_text">To get the data, your searches are sent to external services: Google DNS sees the domains queried, Shodan InternetDB sees the IP addresses, rdap.org and the RDAP registry it forwards to see the domain or IP whose ownership or registration is looked up, the .PT registry may see the .pt domains you analyze (over WHOIS, which is not encrypted), and VirusTotal (only if you save your own key) sees the domains you analyze. With the My network option, the ipify service sees your public IP and InternetDB is asked about it; an address you look up there goes to InternetDB (a domain also to Google DNS), and a CVE you open goes to Shodan CVEDB. For a domain, the DNS resolver of your device also sees its name and the site receives the connection requests. Each of these services also sees your IP address.</string>
 
     <string name="settings_about_data_title">Your data</string>
-    <string name="settings_about_data_text">Farol is an academic project at ISMAI. Its author is responsible for your data; you can reach the author through the project page on GitHub. Without an account, your analyses stay in the memory of this phone until Farol closes. With one, your history and favorites are stored in it, in Firebase (Google Cloud) in the European Union, so they follow you across your devices. They are kept until you delete them, except that only the last 20 analyses of each address are kept, and you can ask for a copy or a correction. The security rules keep other users out, but whoever manages the Firebase project, and Google, can access the stored data. You can delete any item, the whole history, or your account and the data stored under it. A local cache and your preferences may stay on this device until you clear the app data or uninstall it. Sign-in is handled by Google (Firebase Authentication) in the United States, which receives your email, password and IP address. Your theme, timeout, score settings and trusted sites are saved in your account too, and so is your VirusTotal key if you add one (whoever manages the Firebase project can read it); the daily check switch stays on each device. The app has no server of its own and no analytics. Requests use HTTPS, except the .pt registry lookup (WHOIS).</string>
+    <string name="settings_about_data_text">Farol is an academic project at ISMAI. Its author is responsible for your data; you can reach the author through the project page on GitHub. Without an account, your analyses stay in the memory of this phone until Farol closes. With one, your history and favorites are stored in it, in Firebase (Google Cloud) in the European Union, so they follow you across your devices. They are kept until you delete them, except that only the last 500 analyses are kept, and the last 20 of each address, and you can ask for a copy or a correction. The security rules keep other users out, but whoever manages the Firebase project, and Google, can access the stored data. You can delete any item, the whole history, or your account and the data stored under it. A local cache and your preferences may stay on this device until you clear the app data or uninstall it. Sign-in is handled by Google (Firebase Authentication) in the United States, which receives your email, password and IP address. Your theme, timeout, score settings and trusted sites are saved in your account too, and so is your VirusTotal key if you add one (whoever manages the Firebase project can read it); the daily check switch stays on each device. The app has no server of its own and no analytics. Requests use HTTPS, except the .pt registry lookup (WHOIS).</string>
 
     <string name="settings_about_limits_title">Limitations</string>
     <string name="settings_about_limits_text">A high score does not guarantee that a site is legitimate: a scam site can have a valid certificate. External databases may be out of date, and the absence of open ports or known vulnerabilities does not mean they do not exist. Use Farol as decision support, not as a verdict.</string>
