@@ -36,7 +36,10 @@ import pt.ismai.farol.ui.components.LocalVerdictLevels
 import pt.ismai.farol.ui.components.neonEdge
 import pt.ismai.farol.ui.screens.settings.RadioOption
 
-/** Under a finished result: stop asking about this site, or start again. */
+/**
+ * Under a finished result: stop asking about this site, or start again. A critical result does not invite
+ * the user to trust the site; one that is already trusted can still be removed.
+ */
 @Composable
 internal fun TrustCard(trusted: TrustedSitesRepository, target: String, score: Int?, imitation: Boolean, reference: Int?) {
     val context = LocalContext.current
@@ -45,7 +48,7 @@ internal fun TrustCard(trusted: TrustedSitesRepository, target: String, score: I
     val sites by trusted.trustedSites.collectAsStateWithLifecycle(initialValue = null)
     var asking by rememberSaveable(target) { mutableStateOf(false) }
     val covered = TrustedSites.find(target, sites ?: return)
-    if (covered == null && !TrustedSites.canTrust(target)) return
+    if (covered == null && (!TrustedSites.canTrust(target) || levels.needsConfirmation(score, reference))) return
     Card(Modifier.fillMaxWidth().neonEdge()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
@@ -67,13 +70,12 @@ internal fun TrustCard(trusted: TrustedSitesRepository, target: String, score: I
         }
     }
     if (asking) {
-        val critical = levels.needsConfirmation(score, reference)
         TrustDialog(
             host = TrustedSites.hostOf(target),
             warning = if (levels.isGood(score, imitation, reference)) null else levels.text(score, imitation, reference),
             onTrust = { subdomains ->
                 asking = false
-                scope.launch { trusted.add(TrustedSite(TrustedSites.hostOf(target), subdomains, critical), context) }
+                scope.launch { trusted.add(TrustedSite(TrustedSites.hostOf(target), subdomains), context) }
             },
             onCancel = { asking = false },
         )
