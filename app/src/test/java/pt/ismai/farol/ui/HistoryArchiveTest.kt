@@ -45,4 +45,10 @@ class HistoryArchiveTest {
         list.performScrollToNode(hasText("site17.com"))
         compose.onNodeWithText("site17.com").assertExists()
     }
+
+    @Test fun theLimitsAreExplained_evenWithNothingArchived() {
+        compose.setContent { FarolTheme { HistoryBody(ready(1), Modifier, { _, _ -> }, {}) } }
+        compose.onNodeWithText("up to 500, and for each address up to 20", substring = true).assertExists()
+        compose.onNodeWithText("archived", substring = true).assertDoesNotExist()
+    }
 }

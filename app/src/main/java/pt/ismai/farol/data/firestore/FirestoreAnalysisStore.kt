@@ -2,6 +2,7 @@ package pt.ismai.farol.data.firestore
 
 import android.util.Log
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.QuerySnapshot
 import com.google.firebase.firestore.Source
@@ -18,7 +19,9 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import pt.ismai.farol.data.repository.AnalysisStore
 import pt.ismai.farol.domain.model.AnalysisResult
 import pt.ismai.farol.domain.model.ErrorType
@@ -60,6 +63,19 @@ internal suspend fun deleteInPages(pageSize: Int, page: suspend () -> Int) {
     } while (deleted >= pageSize)
 }
 
+/** Hands [ids] to [delete] at most [size] at a time, asking [allowed] before each part: the account may change. */
+internal suspend fun deleteInBatches(
+    ids: List<Long>,
+    size: Int = BATCH_LIMIT,
+    allowed: suspend () -> Boolean,
+    delete: (List<Long>) -> Unit,
+) {
+    for (part in ids.chunked(size)) {
+        if (!allowed()) return
+        delete(part)
+    }
+}
+
 /**
  * History and favorites in Firestore, one private branch per account: users/{uid}/analyses and
  * users/{uid}/favorites (the security rules only let the owner touch it).
@@ -95,11 +111,7 @@ internal class FirestoreAnalysisStore(
         if (id == null) {
             flowOf(emptyList())
         } else {
-            listen(analysesOf(id)) { snapshot ->
-                snapshot.documents.mapNotNull { doc ->
-                    doc.id.toLongOrNull()?.let { AnalysisMapper.fromMap(it, doc.data.orEmpty()) }
-                }
-            }
+            listen(analysesOf(id), ::analysesIn)
         }
     }
 
@@ -107,11 +119,16 @@ internal class FirestoreAnalysisStore(
         if (id == null) {
             flowOf(emptyList())
         } else {
-            listen(favoritesOf(id).orderBy(FIELD_ADDED_AT)) { snapshot ->
-                snapshot.documents.mapNotNull { it.getString(FIELD_TARGET) }
-            }
+            listen(favoritesOf(id).orderBy(FIELD_ADDED_AT), ::targetsIn)
         }
     }
+
+    private fun analysesIn(snapshot: QuerySnapshot): List<AnalysisResult> = snapshot.documents.mapNotNull { doc ->
+        doc.id.toLongOrNull()?.let { AnalysisMapper.fromMap(it, doc.data.orEmpty()) }
+    }
+
+    private fun targetsIn(snapshot: QuerySnapshot): List<String> =
+        snapshot.documents.mapNotNull { it.getString(FIELD_TARGET) }
 
     override suspend fun owner(): String? = uid.first()
 
@@ -134,6 +151,24 @@ internal class FirestoreAnalysisStore(
     override suspend fun clear() {
         val owner = uid.first() ?: return
         deleteAll(analysesOf(owner), waitForServer = false)
+    }
+
+    /**
+     * Decides only with lists the server confirmed. The offline cache can miss a favorite, or still count
+     * what another phone deleted. Without an answer in time, the next analysis tries again.
+     */
+    override suspend fun trim(owner: String?, surplus: (List<AnalysisResult>, List<String>) -> List<Long>) {
+        if (owner == null) return
+        val (saved, favorites) = withTimeoutOrNull(PAGE_TIMEOUT_MS) {
+            confirmed(analysesOf(owner)) to confirmed(favoritesOf(owner))
+        } ?: return
+        val old = withContext(Dispatchers.Default) { surplus(analysesIn(saved), targetsIn(favorites)) }
+        deleteInBatches(old, allowed = { canWrite(uid.first(), owner, erasing) }) { ids ->
+            val batch = db.batch()
+            ids.forEach { batch.delete(analysesOf(owner).document(it.toString())) }
+            // Nobody asked for this: a failure is not worth a message.
+            batch.commit().addOnFailureListener { Log.w(TAG, "Could not trim the history", it) }
+        }
     }
 
     override suspend fun setFavorite(target: String, favorite: Boolean) {
@@ -199,8 +234,18 @@ internal class FirestoreAnalysisStore(
      * list that would look like lost data.
      */
     private fun <T> listen(query: Query, transform: (QuerySnapshot) -> List<T>): Flow<List<T>> =
-        callbackFlow<QuerySnapshot> {
-            val registration = query.addSnapshotListener { snapshot, error ->
+        snapshots(query)
+            // Firestore answers on the main thread; reading the stored JSON happens elsewhere.
+            .map(transform)
+            .flowOn(Dispatchers.Default)
+
+    /** What [query] gives once it is up to date with the server, this phone's own writes included. */
+    private suspend fun confirmed(query: Query): QuerySnapshot =
+        snapshots(query, MetadataChanges.INCLUDE).first { !it.metadata.isFromCache && !it.metadata.hasPendingWrites() }
+
+    private fun snapshots(query: Query, changes: MetadataChanges = MetadataChanges.EXCLUDE): Flow<QuerySnapshot> =
+        callbackFlow {
+            val registration = query.addSnapshotListener(changes) { snapshot, error ->
                 if (error != null) {
                     Log.w(TAG, "Listener failed", error)
                     close(FarolException(ErrorType.DATA_UNAVAILABLE, error))
@@ -210,7 +255,4 @@ internal class FirestoreAnalysisStore(
             }
             awaitClose { registration.remove() }
         }
-            // Firestore answers on the main thread; reading the stored JSON happens elsewhere.
-            .map(transform)
-            .flowOn(Dispatchers.Default)
 }

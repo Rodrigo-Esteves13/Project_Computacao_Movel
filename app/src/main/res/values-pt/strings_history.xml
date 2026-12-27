@@ -7,7 +7,8 @@
     <string name="history_delete_failed">Não foi possível eliminar. Tente de novo.</string>
     <string name="history_archive_show">Mostrar arquivadas (%1$d)</string>
     <string name="history_archive_hide">Ocultar arquivadas (%1$d)</string>
-    <string name="history_archive_note">As análises anteriores às %1$d mais recentes são arquivadas aqui automaticamente. O Farol guarda só as últimas %2$d análises de cada endereço.</string>
+    <string name="history_archive_note">As análises anteriores às %1$d mais recentes são arquivadas aqui automaticamente.</string>
+    <string name="history_limits">O Farol guarda as suas análises mais recentes, até %1$d, e de cada endereço até %2$d. A partir daí, as mais antigas são eliminadas. A última de cada favorito fica sempre.</string>
     <string name="history_dialog_title">Eliminar todo o histórico?</string>
     <string name="history_dialog_text">Todas as suas análises, incluindo as arquivadas, serão eliminadas. Não é possível anular esta ação.</string>
     <string name="history_dialog_confirm">Eliminar tudo</string>

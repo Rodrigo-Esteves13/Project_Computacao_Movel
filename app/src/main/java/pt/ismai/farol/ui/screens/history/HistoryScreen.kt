@@ -45,6 +45,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import pt.ismai.farol.AppContainer
 import pt.ismai.farol.R
+import pt.ismai.farol.domain.ANALYSES_IN_HISTORY
 import pt.ismai.farol.domain.ANALYSES_PER_TARGET
 import pt.ismai.farol.domain.model.AnalysisSummary
 import pt.ismai.farol.ui.components.EmptyState
@@ -59,6 +60,7 @@ import pt.ismai.farol.ui.screens.common.readableWidth
 
 private const val ARCHIVE_KEY = "archive"
 private const val ACCOUNT_KEY = "account"
+private const val LIMITS_KEY = "limits"
 
 @Composable
 fun HistoryScreen(
@@ -145,10 +147,16 @@ internal fun HistoryBody(
                     item(key = ARCHIVE_KEY) {
                         ArchiveHeader(state.archived.size, showArchived) { showArchived = !showArchived }
                     }
-                    if (showArchived) {
-                        items(state.archived, key = { it.id }) { item ->
-                            HistoryItem(item, { onOpen(item.id, item.target) }, { deletingId = item.id })
-                        }
+                }
+                item(key = LIMITS_KEY) {
+                    Text(
+                        stringResource(R.string.history_limits, ANALYSES_IN_HISTORY, ANALYSES_PER_TARGET),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                if (showArchived) {
+                    items(state.archived, key = { it.id }) { item ->
+                        HistoryItem(item, { onOpen(item.id, item.target) }, { deletingId = item.id })
                     }
                 }
             }
@@ -180,7 +188,7 @@ private fun ArchiveHeader(count: Int, open: Boolean, onToggle: () -> Unit) {
         }
         if (open) {
             Text(
-                stringResource(R.string.history_archive_note, RECENT_ANALYSES, ANALYSES_PER_TARGET),
+                stringResource(R.string.history_archive_note, RECENT_ANALYSES),
                 style = MaterialTheme.typography.bodySmall,
             )
         }

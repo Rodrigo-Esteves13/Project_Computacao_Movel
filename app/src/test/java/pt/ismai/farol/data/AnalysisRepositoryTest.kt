@@ -45,6 +45,7 @@ import pt.ismai.farol.data.repository.AnalysisStore
 import pt.ismai.farol.data.repository.FAVORITE_GAP_MS
 import pt.ismai.farol.domain.ScoreSettings
 import pt.ismai.farol.data.repository.InMemoryAnalysisStore
+import pt.ismai.farol.domain.ANALYSES_IN_HISTORY
 import pt.ismai.farol.domain.ANALYSES_PER_TARGET
 import pt.ismai.farol.domain.ScoreCalculator
 import pt.ismai.farol.data.firestore.AnalysisMapper
@@ -539,9 +540,62 @@ class AnalysisRepositoryTest {
 
     @Test fun aHistoryThatCannotBeTrimmed_doesNotSpoilTheAnalysis() = runTest {
         val store = object : AnalysisStore by InMemoryAnalysisStore() {
-            override val analyses: Flow<List<AnalysisResult>> = flow { throw FarolException(ErrorType.DATA_UNAVAILABLE) }
+            override suspend fun trim(owner: String?, surplus: (List<AnalysisResult>, List<String>) -> List<Long>) =
+                throw FarolException(ErrorType.DATA_UNAVAILABLE)
         }
         assertTrue(setup(store = store).repo.analyze("8.8.8.8", force = true).last().finished)
+    }
+
+    /** Different addresses, the older the lower the number. */
+    private suspend fun AnalysisStore.fill(count: Int, owner: String? = null) = repeat(count) {
+        save(AnalysisResult("site$it.example", TargetType.DOMAIN, emptyList(), 80, date = it + 1L), owner)
+    }
+
+    private suspend fun AnalysisStore.targets() = analyses.first().map { it.target }
+
+    @Test fun theHistoryStopsAt500_andForgetsTheOldest() = runTest {
+        val s = setup()
+        s.store.fill(ANALYSES_IN_HISTORY - 1)
+        s.repo.analyze("8.8.8.8").last()
+        assertTrue("500 still fit", "site0.example" in s.store.targets())
+        s.repo.analyze("9.9.9.9").last()
+        assertEquals(ANALYSES_IN_HISTORY, s.store.targets().size)
+        assertFalse("site0.example" in s.store.targets())
+        assertTrue(s.store.targets().containsAll(listOf("site1.example", "8.8.8.8", "9.9.9.9")))
+    }
+
+    @Test fun aHistoryThatIsAlreadyTooLong_isCutTo500AtOnce_andTheFavoriteKeepsItsScore() = runTest {
+        val s = setup(store = AccountStore("A"))
+        s.store.fill(1_300, owner = "A")
+        s.repo.setFavorite("site0.example", true)
+        s.repo.analyze("8.8.8.8").last()
+        assertEquals(ANALYSES_IN_HISTORY, s.store.targets().size)
+        assertEquals(80, s.repo.favorites().first().single().score)
+    }
+
+    @Test fun reCheckingAnOldFavorite_stillSaysWhatChanged() = runTest {
+        val s = setup()
+        s.repo.setFavorite("8.8.8.8", true)
+        s.repo.analyze("8.8.8.8").last()
+        // Everything saved since then is newer, so the first analysis is now the oldest of all.
+        repeat(ANALYSES_IN_HISTORY) {
+            s.store.save(AnalysisResult("site$it.example", TargetType.DOMAIN, emptyList(), 80, s.clock[0] + 1 + it), null)
+        }
+        s.clock[0] += 60 * 60_000L
+        s.fakes.internetDb = { Response.success(InternetDbResponse(ports = listOf(443), vulns = listOf("CVE-2020-0001"))) }
+        s.repo.recheckFavorites().toList()
+        assertEquals(ANALYSES_IN_HISTORY, s.store.targets().size)
+        assertTrue(s.repo.favorites().first().single().changed)
+    }
+
+    @Test fun theHistoryIsTrimmedForTheAccountThatStartedTheAnalysis() = runTest {
+        val store = AccountStore("A")
+        store.fill(ANALYSES_IN_HISTORY + 5, owner = "A")
+        val s = setup(store = store)
+        store.onSaved = { store.current = "B" }
+        s.repo.analyze("8.8.8.8").last()
+        assertEquals(listOf<String?>("A"), store.trimmedFor)
+        assertEquals("B is signed in now", ANALYSES_IN_HISTORY + 6, store.targets().size)
     }
 
     @Test fun aSiteWasCritical_byItsNewestAnalysis_andNotWhenThereIsNone() = runTest {
@@ -561,13 +615,19 @@ class AnalysisRepositoryTest {
     private class AccountStore(var current: String?) : AnalysisStore {
         private val inner = InMemoryAnalysisStore()
         val savedFor = mutableListOf<String?>()
+        val trimmedFor = mutableListOf<String?>()
+        var onSaved: () -> Unit = {}
         override val analyses: Flow<List<AnalysisResult>> get() = inner.analyses
         override val favorites: Flow<List<String>> get() = inner.favorites
         override suspend fun owner(): String? = current
         override suspend fun save(result: AnalysisResult, owner: String?): Long? {
             if (current == null || current != owner) return null
             savedFor += owner
-            return inner.save(result, owner)
+            return inner.save(result, owner).also { onSaved() }
+        }
+        override suspend fun trim(owner: String?, surplus: (List<AnalysisResult>, List<String>) -> List<Long>) {
+            trimmedFor += owner
+            if (current == owner) inner.trim(owner, surplus)
         }
         override suspend fun delete(id: Long) = inner.delete(id)
         override suspend fun clear() = inner.clear()

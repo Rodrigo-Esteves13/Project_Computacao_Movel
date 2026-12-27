@@ -30,6 +30,12 @@ interface AnalysisStore {
     suspend fun delete(id: Long)
     suspend fun clear()
 
+    /**
+     * Deletes the analyses that [surplus] picks among everything [owner] has saved, given with their
+     * favorites. Nothing is deleted if the account changed, or if the lists may be incomplete.
+     */
+    suspend fun trim(owner: String?, surplus: (analyses: List<AnalysisResult>, favorites: List<String>) -> List<Long>)
+
     suspend fun setFavorite(target: String, favorite: Boolean)
 
     /** One value each time the server refuses a write. */
@@ -58,6 +64,12 @@ class InMemoryAnalysisStore : AnalysisStore {
     override suspend fun clear() {
         items.value = emptyList()
     }
+
+    override suspend fun trim(owner: String?, surplus: (List<AnalysisResult>, List<String>) -> List<Long>) =
+        items.update { list ->
+            val old = surplus(list, favoriteList.value).toSet()
+            list.filterNot { it.id in old }
+        }
 
     override suspend fun setFavorite(target: String, favorite: Boolean) = favoriteList.update { list ->
         if (favorite) (list - target) + target else list - target

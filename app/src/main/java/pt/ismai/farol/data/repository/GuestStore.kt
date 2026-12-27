@@ -41,5 +41,9 @@ internal class GuestStore(
 
     override suspend fun clear() = current().clear()
 
+    override suspend fun trim(owner: String?, surplus: (List<AnalysisResult>, List<String>) -> List<Long>) {
+        if (owner != null) account.trim(owner, surplus) else if (uid.first() == null) guest.trim(null, surplus)
+    }
+
     override suspend fun setFavorite(target: String, favorite: Boolean) = account.setFavorite(target, favorite)
 }

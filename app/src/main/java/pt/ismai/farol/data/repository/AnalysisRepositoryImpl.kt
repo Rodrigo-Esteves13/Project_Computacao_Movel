@@ -22,6 +22,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import pt.ismai.farol.data.remote.AddressGuard
+import pt.ismai.farol.domain.ANALYSES_IN_HISTORY
 import pt.ismai.farol.domain.ANALYSES_PER_TARGET
 import pt.ismai.farol.domain.AnalysisRepository
 import pt.ismai.farol.domain.Checks
@@ -199,13 +200,13 @@ internal class AnalysisRepositoryImpl(
         )
         val id = if (allUnavailable(ordered)) null else store.save(result, owner)
         send(partial(score = score, finished = true, id = id))
-        if (id != null) forgetOldest(target.value)
+        if (id != null) forgetOldest(target.value, id, owner)
     }
 
     /** Keeps the history from growing forever. Failing only means that the next analysis tries again. */
-    private suspend fun forgetOldest(target: String) {
+    private suspend fun forgetOldest(target: String, newest: Long, owner: String?) {
         try {
-            surplusOf(store.analyses.first(), target).forEach { store.delete(it) }
+            store.trim(owner) { analyses, favorites -> surplusOf(analyses, target, newest, favorites) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -369,9 +370,25 @@ internal class AnalysisRepositoryImpl(
     override suspend fun cveDetails(id: String): CveDetails? = withContext(Dispatchers.IO) { checkers.cve(id) }
 }
 
-/** The ids of the analyses of [target] older than its [ANALYSES_PER_TARGET] most recent. */
-internal fun surplusOf(all: List<AnalysisResult>, target: String): List<Long> =
-    all.filter { it.target == target }.sortedByDescending { it.date }.drop(ANALYSES_PER_TARGET).map { it.id }
+/**
+ * The ids of the analyses to delete after [newest], of [target], was saved: those of [target] beyond its
+ * [ANALYSES_PER_TARGET] most recent and then the oldest of all beyond [ANALYSES_IN_HISTORY]. Never
+ * [newest], even if the clock of the phone went back, nor the latest of a favorite, which gives it its
+ * score. The one before it says whether the favorite changed, so it only goes when nothing else can.
+ */
+internal fun surplusOf(all: List<AnalysisResult>, target: String, newest: Long, favorites: List<String>): List<Long> {
+    val newestFirst = all.sortedWith(
+        compareByDescending<AnalysisResult> { it.id == newest }.thenByDescending { it.date }.thenByDescending { it.id },
+    )
+    val ofTarget = newestFirst.filter { it.target == target }.drop(ANALYSES_PER_TARGET).map { it.id }.toSet()
+    val left = newestFirst.filterNot { it.id in ofTarget }
+    val ofFavorites = left.sortedByDescending { it.date }.groupBy { it.target }.filterKeys(favorites.toSet()::contains).values
+    val latest = ofFavorites.map { it.first().id }.toSet() + newest
+    val compared = ofFavorites.mapNotNull { it.getOrNull(1)?.id }.toSet()
+    val oldest = left.asReversed().filterNot { it.id in latest }.sortedBy { it.id in compared }
+        .take((left.size - ANALYSES_IN_HISTORY).coerceAtLeast(0))
+    return ofTarget.toList() + oldest.map { it.id }
+}
 
 /**
  * Newest saved analysis of [target] if it is at most 10 minutes old and had real data. A date in the

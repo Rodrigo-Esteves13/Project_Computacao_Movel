@@ -7,7 +7,8 @@
     <string name="history_delete_failed">Could not delete. Try again.</string>
     <string name="history_archive_show">Show archived (%1$d)</string>
     <string name="history_archive_hide">Hide archived (%1$d)</string>
-    <string name="history_archive_note">Analyses older than the %1$d most recent are archived here automatically. Farol keeps only the last %2$d analyses of each address.</string>
+    <string name="history_archive_note">Analyses older than the %1$d most recent are archived here automatically.</string>
+    <string name="history_limits">Farol keeps your latest analyses, up to %1$d, and for each address up to %2$d. Beyond that, the oldest are deleted. The latest of each favorite always stays.</string>
     <string name="history_dialog_title">Delete all history?</string>
     <string name="history_dialog_text">All your analyses, including the archived ones, will be deleted. This action cannot be undone.</string>
     <string name="history_dialog_confirm">Delete all</string>

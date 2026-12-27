@@ -16,6 +16,9 @@ import pt.ismai.farol.domain.model.ThemePref
 /** How many analyses of the same address the history keeps; older ones are deleted. */
 const val ANALYSES_PER_TARGET = 20
 
+/** How many analyses the history keeps in all; beyond that the oldest are deleted. */
+const val ANALYSES_IN_HISTORY = 500
+
 /** Contract between UI and data. Implementation: data/repository/AnalysisRepositoryImpl. */
 interface AnalysisRepository {
     /**
