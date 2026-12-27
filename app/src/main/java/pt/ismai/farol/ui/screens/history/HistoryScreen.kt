@@ -205,7 +205,7 @@ private fun HistoryItem(item: AnalysisSummary, onOpen: () -> Unit, onDelete: () 
             }
             CompactScore(item.score)
             IconButton(onClick = onDelete) {
-                Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.history_delete_one))
+                Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.history_delete_one, item.target))
             }
         }
     }

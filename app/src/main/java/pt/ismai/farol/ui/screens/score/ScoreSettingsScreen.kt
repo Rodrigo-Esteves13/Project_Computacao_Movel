@@ -281,18 +281,20 @@ fun ScoreSettingsScreen(container: AppContainer, onBack: () -> Unit) {
 @Composable
 private fun PresetsSection(draft: ScoreSettings, onApply: (ScoreSettings) -> Unit) {
     SectionTitle(R.string.score_presets_title)
+    // Not the round ends of a button: with a large font there are many lines, and they cut the letters.
+    val shape = MaterialTheme.shapes.large
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         PRESET_OPTIONS.forEach { preset ->
             val isSelected = draft == preset.settings
             // The check mark and the semantics say which one is on: the fill alone is too faint.
             val modifier = Modifier.fillMaxWidth().semantics { selected = isSelected }
             if (isSelected) {
-                FilledTonalButton(onClick = { onApply(preset.settings) }, modifier = modifier) {
+                FilledTonalButton(onClick = { onApply(preset.settings) }, modifier = modifier, shape = shape) {
                     Icon(Icons.Filled.Check, contentDescription = null, Modifier.padding(end = 8.dp))
                     PresetText(preset)
                 }
             } else {
-                OutlinedButton(onClick = { onApply(preset.settings) }, modifier = modifier) {
+                OutlinedButton(onClick = { onApply(preset.settings) }, modifier = modifier, shape = shape) {
                     PresetText(preset)
                 }
             }
@@ -323,6 +325,13 @@ private fun WhyRecommendedCard() {
     }
 }
 
+/** A weight as the language of the texts writes it: 21.8 in English, 21,8 in Portuguese. */
+@Composable
+internal fun weightFormat(): (Int) -> String {
+    val mark = stringResource(R.string.score_decimal_mark)
+    return { tenths -> ScoreSettings.format(tenths).replace(".", mark) }
+}
+
 @Composable
 private fun WeightsSection(
     draft: ScoreSettings,
@@ -330,16 +339,17 @@ private fun WeightsSection(
     rulesOf: @Composable (RuleGroup) -> Unit,
 ) {
     SectionTitle(R.string.score_weights_title)
+    val format = weightFormat()
     WEIGHT_SLIDERS.forEach { spec ->
         val value = spec.value(draft)
         val label = stringResource(spec.label)
         val contentDesc = stringResource(R.string.score_weight_slider_cd, label)
-        val stateDesc = stringResource(R.string.score_weight_slider_state, ScoreSettings.format(value))
+        val stateDesc = stringResource(R.string.score_weight_slider_state, format(value))
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             SliderHeader(label) {
                 NumberField(
                     value = value,
-                    format = ScoreSettings::format,
+                    format = format,
                     parse = ScoreSettings::parse,
                     max = ScoreSettings.TOTAL,
                     allowDecimal = true,
@@ -477,7 +487,8 @@ private fun ScoreBottomBar(
 ) {
     val total = draft.total
     val validTotal = total == ScoreSettings.TOTAL
-    Surface(tonalElevation = 3.dp, shadowElevation = 4.dp) {
+    val format = weightFormat()
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 4.dp) {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -492,7 +503,7 @@ private fun ScoreBottomBar(
             ) {
                 Text(stringResource(R.string.score_total_label), style = MaterialTheme.typography.titleMedium)
                 Text(
-                    stringResource(R.string.score_percent, ScoreSettings.format(total)),
+                    stringResource(R.string.score_percent, format(total)),
                     color = if (validTotal) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.titleLarge,
                 )
@@ -501,7 +512,7 @@ private fun ScoreBottomBar(
                 val diff = kotlin.math.abs(total - ScoreSettings.TOTAL)
                 val diffText = stringResource(
                     if (total > ScoreSettings.TOTAL) R.string.score_total_over else R.string.score_total_missing,
-                    ScoreSettings.format(diff),
+                    format(diff),
                 )
                 Text(
                     diffText,

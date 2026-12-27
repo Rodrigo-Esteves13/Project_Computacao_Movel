@@ -107,7 +107,7 @@ private fun AddForm(addField: AddFieldState, onChange: (String) -> Unit, onAdd: 
             modifier = Modifier.weight(1f),
             error = addField.error?.let { stringResource(it) },
         )
-        Button(onClick = onAdd, modifier = Modifier.padding(top = 8.dp)) {
+        Button(onClick = onAdd, modifier = Modifier.padding(top = 12.dp)) {
             Text(stringResource(R.string.favorites_add))
         }
     }
@@ -181,6 +181,7 @@ private fun FavoritesBody(
                 onRemove(target)
             },
             onCancel = { removing = null },
+            confirmLabel = R.string.favorites_remove_confirm,
         )
     }
 }
@@ -195,7 +196,7 @@ private fun FavoriteItem(info: FavoriteInfo, onOpen: () -> Unit, onRemove: () ->
                 ChangeDetail(info)
             }
             IconButton(onClick = onRemove) {
-                Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.favorites_remove))
+                Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.favorites_remove, info.target))
             }
         }
     }

@@ -38,12 +38,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -113,7 +115,7 @@ fun ResultScreen(
     val levels = LocalVerdictLevels.current
     Scaffold(
         topBar = {
-            BackTopBar(target, onBack) {
+            BackTopBar(target, onBack, TextOverflow.StartEllipsis) {
                 // Only a finished result can be kept or shared: not an error, not half an analysis.
                 if ((state as? ResultUiState.Success)?.progress?.finished == true) {
                     ResultActions(
@@ -270,7 +272,8 @@ private fun Conclusion(score: Int?, imitation: Boolean, settings: ScoreSettings?
         textAlign = TextAlign.Center,
         style = MaterialTheme.typography.bodyLarge,
     )
-    if (score != null) {
+    // Next to a critical result, a note about high scores only confuses.
+    if (score != null && !LocalVerdictLevels.current.needsConfirmation(score, reference)) {
         Text(
             stringResource(R.string.result_notice),
             modifier = Modifier.padding(top = 4.dp),
@@ -345,7 +348,7 @@ private fun ScoreBasis(
         val settings = ScoreSettings.decode(parameters)
         val coverage = ScoreCalculator.coverage(checks, settings)
         Text(
-            stringResource(R.string.result_basis, coverage.available, coverage.total),
+            pluralStringResource(R.plurals.result_basis, coverage.total, coverage.available, coverage.total),
             style = MaterialTheme.typography.bodyMedium,
         )
         ScoreCalculator.raisedTo(checks, settings, imitation)?.let {

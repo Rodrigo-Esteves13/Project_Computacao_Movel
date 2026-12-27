@@ -24,6 +24,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -117,6 +118,16 @@ class ResultRouteTest {
         share("first.example")
         compose.onNodeWithText("No warning signs found", substring = true).assertExists()
         compose.onNodeWithText("A high score does not guarantee", substring = true).assertExists()
+    }
+
+    @Test fun aCriticalResult_saysNothingAboutHighScores() {
+        start(object : NamingRepository() {
+            override fun analyze(input: String, force: Boolean): Flow<AnalysisProgress> =
+                super.analyze(input, force).map { it.copy(score = 10) }
+        })
+        share("first.example")
+        compose.onNodeWithText("A high score does not guarantee", substring = true).assertDoesNotExist()
+        shows("data of first.example")
     }
 
     @Test fun aNameThatImitatesABrand_neverGetsTheSentenceOfAGoodScore() {

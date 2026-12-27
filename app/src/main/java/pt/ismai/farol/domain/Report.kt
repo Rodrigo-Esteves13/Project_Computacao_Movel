@@ -43,7 +43,7 @@ fun reportText(r: AnalysisResult, texts: Texts, levels: VerdictLevels = VerdictL
             val coverage = ScoreCalculator.coverage(r.checks, settings)
             if (r.scoreSettings != null) appendLine(texts.get(R.string.report_custom_weights))
             reference?.let { appendLine(texts.get(ReferenceText.of(settings, r.checks), it)) }
-            appendLine(texts.get(R.string.report_basis, coverage.available, coverage.total))
+            appendLine(texts.plural(R.plurals.report_basis, coverage.total, coverage.available, coverage.total))
             ScoreCalculator.raisedTo(r.checks, settings, imitation)?.let { appendLine(texts.get(R.string.score_raised, it)) }
             ScoreCalculator.cap(r.checks, settings, imitation)?.let {
                 appendLine(texts.get(ScoreCapText.of(it), it.limit))

@@ -12,7 +12,10 @@
     <string name="lookalike_mixed">The name mixes letters from different alphabets and appears as %1$s. Attackers do this so a fake looks like a real site.</string>
     <string name="lookalike_other">The name uses another alphabet and appears as %1$s. Make sure it is the address you expect.</string>
     <string name="lookalike_brand">The name looks like %1$s. Make sure it is the address you expect.</string>
-    <string name="result_basis">Based on %1$d of %2$d checks.</string>
+    <plurals name="result_basis">
+        <item quantity="one">Based on %1$d of %2$d check.</item>
+        <item quantity="other">Based on %1$d of %2$d checks.</item>
+    </plurals>
     <string name="result_no_threat_lists">This address was not checked against known-threat lists (VirusTotal).</string>
     <string name="result_custom_weights">Calculated with your own score settings.</string>
     <string name="result_no_score">No score: too few checks could be completed. Try again later.</string>

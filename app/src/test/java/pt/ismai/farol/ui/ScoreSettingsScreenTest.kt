@@ -61,6 +61,16 @@ class ScoreSettingsScreenTest {
         field.assert(hasText("33,3"))
     }
 
+    @Config(qualifiers = "pt-rPT")
+    @Test
+    fun portugueseWritesTheWeightsWithAComma() {
+        val container = AppContainer(ApplicationProvider.getApplicationContext<Application>())
+        compose.setContent { ScoreSettingsScreen(container, onBack = {}) }
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Guardar")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("100,0%").assertExists()
+        compose.onNode(stateContains("Ligação segura") and stateContains("21,8")).assert(hasText("21,8"))
+    }
+
     private fun stateContains(part: String) = SemanticsMatcher("state description has $part") {
         it.config.getOrNull(SemanticsProperties.StateDescription)?.contains(part) == true
     }

@@ -28,12 +28,13 @@ class TextsTest {
         assertTrue(own.size > 150)
         own.forEach { assertEquals(it.name, texts.get(it.getInt(null)), TestTexts.get(it.getInt(null))) }
 
+        // Two arguments, for the texts that use both: the formatter ignores the spare one.
         val ownPlurals = R.plurals::class.java.fields
-            .filter { runCatching { TestTexts.plural(it.getInt(null), 1, 1) }.isSuccess }
-        assertEquals(10, ownPlurals.size)
+            .filter { runCatching { TestTexts.plural(it.getInt(null), 1, 1, 1) }.isSuccess }
+        assertEquals(12, ownPlurals.size)
         for (field in ownPlurals) {
             val id = field.getInt(null)
-            for (n in 0..3) assertEquals(field.name, texts.plural(id, n, n), TestTexts.plural(id, n, n))
+            for (n in 0..3) assertEquals(field.name, texts.plural(id, n, n, n), TestTexts.plural(id, n, n, n))
         }
     }
 

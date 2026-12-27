@@ -90,7 +90,7 @@ internal fun TrustedSitesScreen(trusted: TrustedSitesRepository, analyses: Analy
                         modifier = Modifier.weight(1f),
                         error = error?.let { stringResource(it) },
                     )
-                    Button(onClick = ::add, modifier = Modifier.padding(top = 8.dp)) {
+                    Button(onClick = ::add, modifier = Modifier.padding(top = 12.dp)) {
                         Text(stringResource(R.string.favorites_add))
                     }
                 }

@@ -19,10 +19,12 @@ import pt.ismai.farol.R
 fun BackTopBar(
     title: String,
     onBack: () -> Unit,
+    /** What a long title loses. An address loses its start: who owns the site is in the end of the name. */
+    overflow: TextOverflow = TextOverflow.Ellipsis,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     TopAppBar(
-        title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        title = { Text(title, maxLines = 1, overflow = overflow) },
         navigationIcon = {
             IconButton(onClick = onBack) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))

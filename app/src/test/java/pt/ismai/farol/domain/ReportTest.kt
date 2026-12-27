@@ -35,6 +35,16 @@ class ReportTest {
         assertTrue(text, text.endsWith("Non-intrusive analysis: no port scanning."))
     }
 
+    /** An IP address has a single check with a weight: "1 of 1 checks" was wrong. */
+    @Test
+    fun aSingleCheckIsNotAPlural() {
+        val exposure = ExposureEvaluator(TestTexts).evaluate(emptyList(), emptyList())
+        val ip = AnalysisResult("1.1.1.1", TargetType.IP, listOf(exposure), 100, 0L)
+        assertTrue(reportText(ip, TestTexts).contains("Based on 1 of 1 check\n"))
+        val domain = ip.copy(checks = listOf(exposure, Checks.unavailable(TestTexts, CheckId.AGE, "no data")))
+        assertTrue(reportText(domain, TestTexts).contains("Based on 1 of 2 checks\n"))
+    }
+
     @Test
     fun noScore() {
         val r = AnalysisResult("8.8.8.8", TargetType.IP, emptyList(), null, 0L)

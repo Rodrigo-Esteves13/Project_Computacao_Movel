@@ -4,7 +4,7 @@
 
 Android app (Kotlin + Jetpack Compose) for non-intrusive reconnaissance of domains and IPs. It uses public data only (DNS, RDAP, the .PT registry over WHOIS, InternetDB, a normal HTTPS request to the site). It does not do port scanning.
 
-Current version: **2.1.1** (Android 8.0 or later). Signed APKs of releases are on the GitHub Releases page.
+Current version: **2.2.0** (Android 8.0 or later). Signed APKs of releases are on the GitHub Releases page.
 
 ## Features
 - A score from 0 to 100 for a domain or IPv4 address (for an IPv4 address it rests only on the server exposure and is 60 at most), with a sentence that says what it means and a plain explanation of each check: secure connection, browser protections, domain age, fake email protection, server exposure and reputation. A link shortener gets no number.
@@ -12,9 +12,14 @@ Current version: **2.1.1** (Android 8.0 or later). Signed APKs of releases are o
 - **Ask before a link opens:** make Farol your default app for links (Settings > Links in other apps). When you tap a link in another app, Farol shows the real domain first: analyze it, open it in your browser, or cancel. Farol offers this once, on the first use.
 - **Trusted sites:** links to the sites you choose open at once in your main browser (Settings > Trusted sites, or the button under a result that is not critical). Only the site itself is trusted, unless you also accept the risk of its subdomains.
 - **Check a copied message:** copy a message, then tap the card on Home. You can also share text with Farol or pick "Open with Farol" in the text selection menu. If the text has several addresses, you choose one.
-- Works without an account. With one, Farol keeps your history (the last 20 analyses of each address) and favorites with an optional daily re-check.
+- Works without an account. With one, Farol keeps your history (the last 500 analyses, and the last 20 of each address) and favorites with an optional daily re-check.
 - "My network" for your public IP.
 - Sounds and vibration, each with its own switch.
+
+### New in 2.2.0
+- The history keeps the last 500 analyses and deletes the oldest, with or without an account. The latest analysis of each favorite always stays.
+- The VirusTotal key has its own screen, opened from Settings. The field only appears when there is no key or when you choose to change it, and Farol says what happens before a key is changed or removed.
+- Trusted sites come first in Settings, with how many there are.
 
 ### New in 2.1.1
 - A critical result no longer offers to trust the site. Before, that button appeared right under "Do not open this address".

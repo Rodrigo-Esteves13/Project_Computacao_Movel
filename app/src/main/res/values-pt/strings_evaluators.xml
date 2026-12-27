@@ -78,7 +78,7 @@
 
     <string name="exposure_explanation">Estes dados vêm de uma base de dados pública (Shodan InternetDB); a aplicação não faz varrimentos. Cada porta aberta é uma possível entrada. Portas que aqui contam como normais: %1$s.</string>
     <string name="exposure_summary_no_ports">Sem portas abertas conhecidas</string>
-    <string name="exposure_summary_web_only">Só as portas de que um site precisa</string>
+    <string name="exposure_summary_web_only">Só portas normais num site</string>
     <string name="exposure_flaws_detail">Possíveis falhas (CVE) deste endereço: %1$s. A base de dados deduz-as da versão de software que o servidor anuncia, por isso algumas podem já estar corrigidas. Isto não quer dizer que o link seja uma burla.</string>
     <string name="exposure_no_port_record">Não há registo de portas abertas.</string>
     <string name="exposure_open_ports">Portas abertas: %1$s.</string>

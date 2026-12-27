@@ -11,7 +11,10 @@
     <string name="report_score_value">%1$s/%2$s</string>
     <string name="report_no_score">dados insuficientes</string>
     <string name="report_warning">Aviso: %1$s</string>
-    <string name="report_basis">Com base em %1$s de %2$s verificações</string>
+    <plurals name="report_basis">
+        <item quantity="one">Com base em %1$s de %2$s verificação</item>
+        <item quantity="other">Com base em %1$s de %2$s verificações</item>
+    </plurals>
     <string name="report_custom_weights">Calculado com definições de pontuação próprias, não com a recomendação do Farol.</string>
     <string name="report_check_line">- %1$s: %2$s - %3$s</string>
     <string name="report_notice">Uma pontuação alta não garante que um site é legítimo. Uma pontuação baixa ou um aviso não prova que um site é fraudulento; as verificações automáticas podem errar. Análise não intrusiva: sem varrimento de portas.</string>

@@ -20,7 +20,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pt.ismai.farol.R
-import pt.ismai.farol.domain.ScoreSettings
 import pt.ismai.farol.domain.model.Check
 import pt.ismai.farol.ui.components.StateIcon
 import pt.ismai.farol.ui.components.color
@@ -28,6 +27,7 @@ import pt.ismai.farol.ui.components.labelRes
 import pt.ismai.farol.ui.screens.common.BackTopBar
 import pt.ismai.farol.ui.screens.common.readableWidth
 import pt.ismai.farol.ui.screens.result.ErrorContent
+import pt.ismai.farol.ui.screens.score.weightFormat
 
 private val SPACING = 16.dp
 
@@ -65,7 +65,7 @@ private fun DetailContent(v: Check, customWeight: Int?, modifier: Modifier = Mod
         if (v.weight > 0) {
             Text(stringResource(R.string.detail_points, v.points, v.weight), style = MaterialTheme.typography.bodyMedium)
             if (customWeight != null) {
-                Text(stringResource(R.string.detail_custom_weight, ScoreSettings.format(customWeight)), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.detail_custom_weight, weightFormat()(customWeight)), style = MaterialTheme.typography.bodyMedium)
             }
         }
         Text(v.detail, style = MaterialTheme.typography.bodyLarge)

@@ -5,6 +5,7 @@
     <string name="score_settings_open">Personalizar pontuação</string>
 
     <string name="score_settings_title">Definições da pontuação</string>
+    <string name="score_decimal_mark">,</string>
     <string name="score_percent">%1$s%%</string>
     <string name="score_total_label">Total</string>
     <string name="score_total_over">%1$s%% acima de 100%%.</string>

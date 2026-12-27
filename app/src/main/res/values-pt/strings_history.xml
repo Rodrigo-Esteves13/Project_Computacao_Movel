@@ -2,7 +2,7 @@
 <resources>
     <string name="history_title">Histórico</string>
     <string name="history_empty">Ainda não fez nenhuma análise. As suas análises aparecem aqui.</string>
-    <string name="history_delete_one">Eliminar esta análise</string>
+    <string name="history_delete_one">Eliminar a análise de %1$s</string>
     <string name="history_delete_all">Eliminar todo o histórico</string>
     <string name="history_delete_failed">Não foi possível eliminar. Tente de novo.</string>
     <string name="history_archive_show">Mostrar arquivadas (%1$d)</string>

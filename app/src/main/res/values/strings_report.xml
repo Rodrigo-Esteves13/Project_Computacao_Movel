@@ -11,7 +11,10 @@
     <string name="report_score_value">%1$s/%2$s</string>
     <string name="report_no_score">not enough data</string>
     <string name="report_warning">Warning: %1$s</string>
-    <string name="report_basis">Based on %1$s of %2$s checks</string>
+    <plurals name="report_basis">
+        <item quantity="one">Based on %1$s of %2$s check</item>
+        <item quantity="other">Based on %1$s of %2$s checks</item>
+    </plurals>
     <string name="report_custom_weights">Calculated with custom score settings, not the Farol recommendation.</string>
     <string name="report_check_line">- %1$s: %2$s - %3$s</string>
     <string name="report_notice">A high score does not guarantee that a site is legitimate. A low score or a warning does not prove that a site is fraudulent; automated checks can be wrong. Non-intrusive analysis: no port scanning.</string>

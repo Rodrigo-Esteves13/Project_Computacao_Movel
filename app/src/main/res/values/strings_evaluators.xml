@@ -78,7 +78,7 @@
 
     <string name="exposure_explanation">This data comes from a public database (Shodan InternetDB); the app does not run scans. Every open port is a possible entry point. Ports that count as normal here: %1$s.</string>
     <string name="exposure_summary_no_ports">No known open ports</string>
-    <string name="exposure_summary_web_only">Only the ports a website needs</string>
+    <string name="exposure_summary_web_only">Only ports that are normal for a website</string>
     <string name="exposure_flaws_detail">Possible flaws (CVE) for this address: %1$s. The database deduces them from the software version the server announces, so some may already be fixed. This does not mean the link is a scam.</string>
     <string name="exposure_no_port_record">There is no record of open ports.</string>
     <string name="exposure_open_ports">Open ports: %1$s.</string>

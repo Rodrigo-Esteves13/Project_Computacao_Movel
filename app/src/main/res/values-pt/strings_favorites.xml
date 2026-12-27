@@ -8,7 +8,8 @@
     <string name="favorites_progress_start">A verificar…</string>
     <string name="favorites_changed">Mudou desde a última verificação</string>
     <string name="favorites_score_change">Pontuação: %1$d → %2$d</string>
-    <string name="favorites_remove">Remover dos favoritos</string>
+    <string name="favorites_remove">Remover %1$s dos favoritos</string>
+    <string name="favorites_remove_confirm">Remover</string>
     <string name="favorites_empty">Ainda não tem favoritos. Adicione um domínio ou IP em cima, ou use a estrela no ecrã do resultado.</string>
     <string name="favorites_changed_checks">Mudou: %1$s</string>
     <string name="favorites_account_title">Os favoritos precisam de conta</string>
