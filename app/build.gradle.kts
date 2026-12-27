@@ -13,8 +13,8 @@ android {
         applicationId = "pt.ismai.farol"
         minSdk = 26
         targetSdk = 36
-        versionCode = 7
-        versionName = "2.2.0"
+        versionCode = 8
+        versionName = "3.0.0"
     }
 
     // Release signing comes from keystore.properties in the project root (never committed, see README).
@@ -98,6 +98,10 @@ dependencies {
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.auth)
     implementation(libs.firebase.firestore)
+    // App Check: Play Integrity in release builds; the debug provider exists only in debug builds (see src/debug, src/release).
+    implementation(libs.firebase.appcheck)
+    implementation(libs.firebase.appcheck.playintegrity)
+    debugImplementation(libs.firebase.appcheck.debug)
     debugImplementation(libs.okhttp.logging)
     debugImplementation(libs.androidx.compose.ui.tooling)
 

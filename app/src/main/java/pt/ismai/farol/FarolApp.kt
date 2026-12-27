@@ -14,4 +14,10 @@ class FarolApp : Application() {
     val acceptedLink = MutableStateFlow<AcceptedLink?>(null)
 
     val container: AppContainer by lazy { AppContainer(this) }
+
+    override fun onCreate() {
+        super.onCreate()
+        // Before the container exists: its first Firebase use (sign-in state, Firestore) must already carry App Check.
+        installAppCheck(this)
+    }
 }
