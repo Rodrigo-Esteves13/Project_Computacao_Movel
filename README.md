@@ -4,7 +4,7 @@
 
 Android app (Kotlin + Jetpack Compose) for non-intrusive reconnaissance of domains and IPs. It uses public data only (DNS, RDAP, the .PT registry over WHOIS, InternetDB, a normal HTTPS request to the site). It does not do port scanning.
 
-Current version: **3.0.0** (Android 8.0 or later). Signed APKs of releases are on the GitHub Releases page.
+Current version: **3.1.0** (Android 8.0 or later). Signed APKs of releases are on the GitHub Releases page.
 
 ## Features
 - A score from 0 to 100 for a domain or IPv4 address (for an IPv4 address it rests only on the server exposure and is 60 at most), with a sentence that says what it means and a plain explanation of each check: secure connection, browser protections, domain age, fake email protection, server exposure and reputation. A link shortener gets no number.
@@ -15,6 +15,11 @@ Current version: **3.0.0** (Android 8.0 or later). Signed APKs of releases are o
 - Works without an account. With one, Farol keeps your history (the last 500 analyses, and the last 20 of each address) and favorites with an optional daily re-check.
 - "My network" for your public IP.
 - Sounds and vibration, each with its own switch.
+
+### New in 3.1.0
+- The app itself works as in 3.0.0. This release is about checking it.
+- The tests of the Firestore security rules now run in the CI, on every push to `main` and on every pull request.
+- The score was measured on 120 real domains, without VirusTotal. Of the 54 phishing sites that got a score, 7 (13%) were rated Good, against 30 of the 50 popular and Portuguese sites (60%). The sample is small and the weights did not change. Anyone can repeat it with their own list (see `ScoreSampleTest` below).
 
 ### New in 3.0.0
 - Firebase App Check, with Google Play Integrity in the release APK, checks that requests to the account data come from the genuine app. Once that protection is turned on, versions up to 2.1.1 (the last published) can no longer reach the account, so they must be updated. Without an account nothing changes.
