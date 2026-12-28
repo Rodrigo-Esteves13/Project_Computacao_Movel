@@ -56,3 +56,38 @@ jobs:
           name: test-report
           path: app/build/reports/tests/
           retention-days: 7
+
+  # The security rules of the accounts, against the local Firestore emulator. The "demo-" project
+  # name keeps it offline: no Firebase project is touched and no credentials are needed.
+  rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: firestore-tests
+    steps:
+      - uses: actions/checkout@v4
+
+      # The emulator is a Java program.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      # @firebase/rules-unit-testing 6 needs Node 24.12 or newer.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: firestore-tests/package-lock.json
+
+      - name: Cache the Firestore emulator
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firestore-emulator-${{ hashFiles('firestore-tests/package-lock.json') }}
+
+      - run: npm ci
+
+      - name: Firestore rules tests
+        run: npm test

@@ -66,7 +66,8 @@ Current version: **3.0.0** (Android 8.0 or later). Signed APKs of releases are o
 3. ▶ Run (recommended AVD: Pixel, x86_64 image with Google APIs, API 36) or a phone over USB cable
 
 Unit tests (no emulator): `./gradlew :app:testDebugUnitTest`  
-Firestore rules tests (Node 20+ and Java 21+; local emulator, no Firebase project touched): `cd firestore-tests`, `npm install`, `npm test`
+Firestore rules tests (Node 24.12+ and Java 21+; local emulator, no Firebase project touched): `cd firestore-tests`, `npm install`, `npm test`  
+Score on a sample of real domains (uses the internet, so it is skipped unless asked for): put one `group,domain` per line in a file, with the group `phishing` for the dangerous ones, set the environment variable `FAROL_SAMPLE` to its full path and run `./gradlew :app:testDebugUnitTest --tests "*ScoreSampleTest" --rerun`. The results are written next to the file. It takes about 4 minutes for 120 domains, because rdap.org allows 10 requests in 10 seconds. It contacts every site in the file, as the app does, and reads only the certificate and headers.  
 Debug APK: `./gradlew :app:assembleDebug` (output in `app/build/outputs/apk/debug/`)
 
 ## Manual tests
